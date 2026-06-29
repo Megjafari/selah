@@ -22,6 +22,44 @@ namespace BibleStudy.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.Highlight", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Book")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Chapter")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EndVerse")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StartVerse")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Highlights");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Note", b =>
                 {
                     b.Property<int>("Id")
@@ -193,6 +231,17 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.Highlight", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.User", "User")
+                        .WithMany("Highlights")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Note", b =>
                 {
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
@@ -244,6 +293,8 @@ namespace BibleStudy.Infrastructure.Migrations
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.User", b =>
                 {
+                    b.Navigation("Highlights");
+
                     b.Navigation("Notes");
 
                     b.Navigation("Plans");
