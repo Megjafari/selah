@@ -1,7 +1,7 @@
+import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
 
 interface Verse {
   verse: number;
@@ -35,6 +35,12 @@ interface Note {
   endVerse: number;
 }
 
+interface ChapterProgress {
+  book: string;
+  chapter: number;
+  readAt: string;
+}
+
 @Component({
   selector: 'app-reader',
   imports: [],
@@ -52,11 +58,12 @@ export class Reader implements OnInit {
   translation = signal('kjv');
   highlightVerse = signal<number | null>(null);
   selectedNote = signal<Note | null>(null);
+  selectedHighlight = signal<Highlight | null>(null);
+  chapterRead = signal(false);
+
   noteDraft = signal<string>('');
   writingNote = signal(false);
-  selectedHighlight = signal<Highlight | null>(null);
 
-  // Drag selection state
   private dragging = signal(false);
   private dragStart = signal<number | null>(null);
   private dragEnd = signal<number | null>(null);
@@ -93,6 +100,25 @@ export class Reader implements OnInit {
     this.http
       .get<Note[]>(`${environment.apiUrl}/api/notes?book=${book}&chapter=${chapter}`)
       .subscribe((data) => this.notes.set(data));
+
+    this.http
+      .get<ChapterProgress[]>(`${environment.apiUrl}/api/readingprogress`)
+      .subscribe((data) => {
+        const read = data.some((p) => p.book === book && p.chapter === Number(chapter));
+        this.chapterRead.set(read);
+      });
+  }
+
+  toggleRead() {
+    const ch = this.chapter();
+    if (!ch) return;
+
+    this.http
+      .post<{ isRead: boolean }>(`${environment.apiUrl}/api/readingprogress/toggle`, {
+        book: ch.book,
+        chapter: ch.chapter,
+      })
+      .subscribe((res) => this.chapterRead.set(res.isRead));
   }
 
   startDrag(verse: number) {
@@ -148,31 +174,12 @@ export class Reader implements OnInit {
     return this.notes().find((n) => verse >= n.startVerse && verse <= n.endVerse) ?? null;
   }
 
-  selectVerse(verse: number) {
-    this.selectedNote.set(this.noteForVerse(verse));
-  }
-
-  closeNote() {
-    this.selectedNote.set(null);
-  }
-
-  colorForVerse(verse: number): string | null {
-    if (this.inDragRange(verse)) {
-      return '#d0d0d0';
-    }
-    if (this.noteForVerse(verse)) {
-      return '#cce5ff';
-    }
-    const match = this.highlights().find(
-      (h) => verse >= h.startVerse && verse <= h.endVerse,
-    );
-    return match ? match.color : null;
-  }
-
   clearSelection() {
     this.menuVerses.set(null);
     this.dragStart.set(null);
     this.dragEnd.set(null);
+    this.writingNote.set(false);
+    this.noteDraft.set('');
   }
 
   @HostListener('document:mousedown', ['$event'])
@@ -227,6 +234,14 @@ export class Reader implements OnInit {
       });
   }
 
+  selectVerse(verse: number) {
+    this.selectedNote.set(this.noteForVerse(verse));
+  }
+
+  closeNote() {
+    this.selectedNote.set(null);
+  }
+
   deleteNote() {
     const note = this.selectedNote();
     const ch = this.chapter();
@@ -251,6 +266,19 @@ export class Reader implements OnInit {
         this.load(ch.book, String(ch.chapter));
         this.selectedHighlight.set(null);
       });
+  }
+
+  colorForVerse(verse: number): string | null {
+    if (this.inDragRange(verse)) {
+      return '#d0d0d0';
+    }
+    if (this.noteForVerse(verse)) {
+      return '#cce5ff';
+    }
+    const match = this.highlights().find(
+      (h) => verse >= h.startVerse && verse <= h.endVerse,
+    );
+    return match ? match.color : null;
   }
 
   changeTranslation(value: string) {
