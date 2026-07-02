@@ -1,0 +1,11 @@
+using BibleStudy.Application.DTOs;
+
+namespace BibleStudy.Application.Interfaces;
+
+public interface IReadingProgressService
+{
+    Task<IEnumerable<ChapterProgressDto>> GetProgressAsync();
+    Task<bool> ToggleChapterAsync(ToggleChapterDto dto);
+    Task<ReadingStatsDto> GetStatsAsync();
+    Task<IEnumerable<ReadingActivityDto>> GetActivityAsync();
+}
