@@ -1,5 +1,9 @@
 <h1>{{ bookName() }}</h1>
 
+<button (click)="markBookRead()" [disabled]="bookMarked()">
+  {{ bookMarked() ? '✓ Book marked as read' : 'Mark whole book as read' }}
+</button>
+
 @if (info(); as i) {
   @if (i.author || i.background || i.related.length) {
     <div class="book-info">
