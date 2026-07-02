@@ -1,0 +1,107 @@
+using BibleStudy.Application.DTOs;
+using BibleStudy.Application.Interfaces;
+using BibleStudy.Application.Services;
+using BibleStudy.Domain.Entities;
+using NSubstitute;
+
+namespace BibleStudy.Tests;
+
+public class ReadingProgressServiceTests
+{
+    private readonly IChapterProgressRepository _progressRepository;
+    private readonly IReadingActivityRepository _activityRepository;
+    private readonly ICurrentUser _currentUser;
+    private readonly ReadingProgressService _service;
+    private const int TestUserId = 1;
+
+    public ReadingProgressServiceTests()
+    {
+        // Arrange (shared): mocked repositories and current user
+        _progressRepository = Substitute.For<IChapterProgressRepository>();
+        _activityRepository = Substitute.For<IReadingActivityRepository>();
+        _currentUser = Substitute.For<ICurrentUser>();
+        _currentUser.UserId.Returns(TestUserId);
+        _service = new ReadingProgressService(_progressRepository, _activityRepository, _currentUser);
+    }
+
+    [Fact]
+    public async Task ToggleChapterAsync_MarksAsRead_WhenNotYetRead()
+    {
+        // Arrange: chapter is not yet in progress
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", 1).Returns((ChapterProgress?)null);
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>());
+
+        // Act
+        var result = await _service.ToggleChapterAsync(new ToggleChapterDto("JHN", 1));
+
+        // Assert: returns true and a progress row is added
+        Assert.True(result);
+        await _progressRepository.Received(1).AddAsync(
+            Arg.Is<ChapterProgress>(cp => cp.Book == "JHN" && cp.Chapter == 1 && cp.UserId == TestUserId));
+    }
+
+    [Fact]
+    public async Task ToggleChapterAsync_Undoes_WhenAlreadyRead()
+    {
+        // Arrange: chapter is already read
+        var existing = new ChapterProgress { Id = 5, Book = "JHN", Chapter = 1, UserId = TestUserId };
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", 1).Returns(existing);
+
+        // Act
+        var result = await _service.ToggleChapterAsync(new ToggleChapterDto("JHN", 1));
+
+        // Assert: returns false and the progress row is removed
+        Assert.False(result);
+        await _progressRepository.Received(1).DeleteAsync(existing);
+    }
+
+    [Fact]
+    public async Task ToggleChapterAsync_CreatesActivityRow_WhenNoneExistsToday()
+    {
+        // Arrange: chapter unread, no activity today
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", 1).Returns((ChapterProgress?)null);
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>());
+        _activityRepository.GetByDateAsync(TestUserId, Arg.Any<DateOnly>()).Returns((ReadingActivity?)null);
+
+        // Act
+        await _service.ToggleChapterAsync(new ToggleChapterDto("JHN", 1));
+
+        // Assert: a new activity row is added with count 1
+        await _activityRepository.Received(1).AddAsync(
+            Arg.Is<ReadingActivity>(ra => ra.ChaptersRead == 1 && ra.UserId == TestUserId));
+    }
+
+    [Fact]
+    public async Task ToggleChapterAsync_DeletesActivityRow_WhenCountReachesZero()
+    {
+        // Arrange: undoing a read, today's activity is at 1
+        var existing = new ChapterProgress { Id = 5, Book = "JHN", Chapter = 1, UserId = TestUserId };
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", 1).Returns(existing);
+        var activity = new ReadingActivity { Id = 3, ChaptersRead = 1, UserId = TestUserId };
+        _activityRepository.GetByDateAsync(TestUserId, Arg.Any<DateOnly>()).Returns(activity);
+
+        // Act
+        await _service.ToggleChapterAsync(new ToggleChapterDto("JHN", 1));
+
+        // Assert: the activity row is deleted, not left at zero
+        await _activityRepository.Received(1).DeleteAsync(activity);
+    }
+
+    [Fact]
+    public async Task GetStatsAsync_ReturnsReadCountAndPercent()
+    {
+        // Arrange: two chapters read
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>
+        {
+            new() { Book = "JHN", Chapter = 1, UserId = TestUserId },
+            new() { Book = "JHN", Chapter = 2, UserId = TestUserId },
+        });
+
+        // Act
+        var stats = await _service.GetStatsAsync();
+
+        // Assert
+        Assert.Equal(2, stats.ChaptersRead);
+        Assert.Equal(1189, stats.TotalChapters);
+    }
+}

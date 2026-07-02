@@ -15,6 +15,8 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Highlight> Highlights => Set<Highlight>();
+    public DbSet<ChapterProgress> ChapterProgress => Set<ChapterProgress>();
+    public DbSet<ReadingActivity> ReadingActivities => Set<ReadingActivity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -40,6 +42,18 @@ public class AppDbContext : DbContext
             .HasMany(u => u.Highlights)
             .WithOne(h => h.User)
             .HasForeignKey(h => h.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<User>()
+            .HasMany(u => u.ChapterProgress)
+            .WithOne(cp => cp.User)
+            .HasForeignKey(cp => cp.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<User>()
+            .HasMany(u => u.ReadingActivities)
+            .WithOne(ra => ra.User)
+            .HasForeignKey(ra => ra.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<User>()

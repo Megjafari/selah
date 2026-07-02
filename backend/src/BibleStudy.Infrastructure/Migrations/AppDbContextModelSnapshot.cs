@@ -22,6 +22,34 @@ namespace BibleStudy.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.ChapterProgress", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Book")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Chapter")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ChapterProgress");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Highlight", b =>
                 {
                     b.Property<int>("Id")
@@ -166,6 +194,30 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.ToTable("Readings");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.ReadingActivity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChaptersRead")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ReadingActivities");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -231,6 +283,17 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.ChapterProgress", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.User", "User")
+                        .WithMany("ChapterProgress")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Highlight", b =>
                 {
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
@@ -275,6 +338,17 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Navigation("Plan");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.ReadingActivity", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.User", "User")
+                        .WithMany("ReadingActivities")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.RefreshToken", b =>
                 {
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
@@ -293,11 +367,15 @@ namespace BibleStudy.Infrastructure.Migrations
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.User", b =>
                 {
+                    b.Navigation("ChapterProgress");
+
                     b.Navigation("Highlights");
 
                     b.Navigation("Notes");
 
                     b.Navigation("Plans");
+
+                    b.Navigation("ReadingActivities");
 
                     b.Navigation("RefreshTokens");
                 });

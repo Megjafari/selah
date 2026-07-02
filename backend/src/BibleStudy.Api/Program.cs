@@ -32,12 +32,15 @@ builder.Services.AddScoped<IPlanRepository, PlanRepository>();
 builder.Services.AddScoped<INoteRepository, NoteRepository>();
 builder.Services.AddScoped<IHighlightRepository, HighlightRepository>();
 builder.Services.AddScoped<IReadingRepository, ReadingRepository>();
+builder.Services.AddScoped<IChapterProgressRepository, ChapterProgressRepository>();
+builder.Services.AddScoped<IReadingActivityRepository, ReadingActivityRepository>();
 
 // Services
 builder.Services.AddScoped<IPlanService, PlanService>();
 builder.Services.AddScoped<INoteService, NoteService>();
 builder.Services.AddScoped<IHighlightService, HighlightService>();
 builder.Services.AddScoped<IReadingService, ReadingService>();
+builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
 
 // Add services to the container.
 builder.Services.AddControllers();
