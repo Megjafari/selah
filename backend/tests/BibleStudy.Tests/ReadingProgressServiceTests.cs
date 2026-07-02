@@ -104,4 +104,42 @@ public class ReadingProgressServiceTests
         Assert.Equal(2, stats.ChaptersRead);
         Assert.Equal(1189, stats.TotalChapters);
     }
+
+    [Fact]
+    public async Task MarkBookReadAsync_AddsOnlyUnreadChapters()
+    {
+        // Arrange: chapter 1 already read, chapter 2 not
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", 1)
+            .Returns(new ChapterProgress { Book = "JHN", Chapter = 1, UserId = TestUserId });
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", 2)
+            .Returns((ChapterProgress?)null);
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>());
+        _activityRepository.GetByDateAsync(TestUserId, Arg.Any<DateOnly>()).Returns((ReadingActivity?)null);
+
+        // Act
+        await _service.MarkBookReadAsync(new MarkBookReadDto("JHN", new[] { 1, 2 }));
+
+        // Assert: only chapter 2 is added
+        await _progressRepository.Received(1).AddAsync(
+            Arg.Is<ChapterProgress>(cp => cp.Chapter == 2));
+        await _progressRepository.DidNotReceive().AddAsync(
+            Arg.Is<ChapterProgress>(cp => cp.Chapter == 1));
+    }
+
+    [Fact]
+    public async Task MarkBookReadAsync_BumpsActivityOnceForNewChapters()
+    {
+        // Arrange: both chapters unread
+        _progressRepository.GetByChapterAsync(TestUserId, "JHN", Arg.Any<int>())
+            .Returns((ChapterProgress?)null);
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>());
+        _activityRepository.GetByDateAsync(TestUserId, Arg.Any<DateOnly>()).Returns((ReadingActivity?)null);
+
+        // Act
+        await _service.MarkBookReadAsync(new MarkBookReadDto("JHN", new[] { 1, 2 }));
+
+        // Assert: one activity row created with count 2
+        await _activityRepository.Received(1).AddAsync(
+            Arg.Is<ReadingActivity>(ra => ra.ChaptersRead == 2));
+    }
 }
