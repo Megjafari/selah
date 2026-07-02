@@ -17,3 +17,7 @@ public record ReadingStatsDto(
 public record ReadingActivityDto(
     DateOnly Date,
     int ChaptersRead);
+
+public record MarkBookReadDto(
+    string Book,
+    IEnumerable<int> Chapters);

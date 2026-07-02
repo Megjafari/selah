@@ -8,4 +8,5 @@ public interface IReadingProgressService
     Task<bool> ToggleChapterAsync(ToggleChapterDto dto);
     Task<ReadingStatsDto> GetStatsAsync();
     Task<IEnumerable<ReadingActivityDto>> GetActivityAsync();
+    Task MarkBookReadAsync(MarkBookReadDto dto);
 }

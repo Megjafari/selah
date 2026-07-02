@@ -44,4 +44,11 @@ public class ReadingProgressController : ControllerBase
         var activity = await _service.GetActivityAsync();
         return Ok(activity);
     }
+
+    [HttpPost("mark-book")]
+    public async Task<IActionResult> MarkBook(MarkBookReadDto dto)
+    {
+        await _service.MarkBookReadAsync(dto);
+        return NoContent();
+    }
 }
