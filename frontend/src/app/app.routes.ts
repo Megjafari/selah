@@ -8,6 +8,7 @@ import { Reader } from './reader/reader';
 import { ReaderHome } from './reader-home/reader-home';
 import { BookChapters } from './book-chapters/book-chapters';
 import { Notes } from './notes/notes';
+import { ReadingHistory } from './reading-history/reading-history';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -18,4 +19,5 @@ export const routes: Routes = [
   { path: 'reader/:book/:chapter', component: Reader, canActivate: [authGuard] },
   { path: 'plans', component: Plans, canActivate: [authGuard] },
   { path: 'notes', component: Notes, canActivate: [authGuard] },
+  { path: 'history', component: ReadingHistory, canActivate: [authGuard] },
 ];

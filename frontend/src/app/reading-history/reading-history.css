@@ -1,0 +1,7 @@
+.chapter {
+  display: inline-block;
+  margin: 0.2rem;
+  padding: 0.2rem 0.5rem;
+  background: #eee;
+  border-radius: 4px;
+}

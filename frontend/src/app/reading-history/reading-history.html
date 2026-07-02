@@ -1,0 +1,14 @@
+<h1>Reading history</h1>
+
+@if (days().length === 0) {
+  <p>Nothing read yet.</p>
+}
+
+@for (day of days(); track day.date) {
+  <div class="day">
+    <h2>{{ day.date }}</h2>
+    @for (b of day.books; track b.book) {
+      <p class="chapter">{{ b.book }} {{ b.ranges }}</p>
+    }
+  </div>
+}
