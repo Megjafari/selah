@@ -9,4 +9,5 @@ public interface IReadingProgressService
     Task<ReadingStatsDto> GetStatsAsync();
     Task<IEnumerable<ReadingActivityDto>> GetActivityAsync();
     Task MarkBookReadAsync(MarkBookReadDto dto);
+    Task MarkAlreadyReadAsync(MarkBookReadDto dto);
 }

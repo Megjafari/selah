@@ -18,17 +18,20 @@ public class AuthService : IAuthService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly JwtSettings _jwtSettings;
+    private readonly ICurrentUser _currentUser;
 
     public AuthService(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
-        IOptions<JwtSettings> jwtSettings)
+        IOptions<JwtSettings> jwtSettings,
+        ICurrentUser currentUser)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
         _jwtSettings = jwtSettings.Value;
+        _currentUser = currentUser;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
@@ -93,6 +96,17 @@ public class AuthService : IAuthService
             stored.IsRevoked = true;
             await _refreshTokenRepository.UpdateAsync(stored);
         }
+    }
+
+    public async Task CompleteOnboardingAsync(OnboardingDto dto)
+    {
+        var user = await _userRepository.GetByIdAsync(_currentUser.UserId);
+        if (user is null)
+            throw new NotFoundException("User not found.");
+
+        user.Name = dto.Name;
+        user.HasOnboarded = true;
+        await _userRepository.UpdateAsync(user);
     }
 
     private async Task<AuthResponseDto> IssueTokensAsync(User user)

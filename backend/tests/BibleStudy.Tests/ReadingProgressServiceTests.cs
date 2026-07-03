@@ -142,4 +142,20 @@ public class ReadingProgressServiceTests
         await _activityRepository.Received(1).AddAsync(
             Arg.Is<ReadingActivity>(ra => ra.ChaptersRead == 2));
     }
+
+    [Fact]
+    public async Task MarkAlreadyReadAsync_AddsProgressWithoutTouchingActivity()
+    {
+        // Arrange: chapter unread
+        _progressRepository.GetByChapterAsync(TestUserId, "GEN", 1).Returns((ChapterProgress?)null);
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>());
+
+        // Act
+        await _service.MarkAlreadyReadAsync(new MarkBookReadDto("GEN", new[] { 1 }));
+
+        // Assert: progress added, but no activity row created or updated
+        await _progressRepository.Received(1).AddAsync(Arg.Is<ChapterProgress>(cp => cp.Chapter == 1));
+        await _activityRepository.DidNotReceive().AddAsync(Arg.Any<ReadingActivity>());
+        await _activityRepository.DidNotReceive().UpdateAsync(Arg.Any<ReadingActivity>());
+    }
 }

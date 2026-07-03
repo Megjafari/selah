@@ -51,4 +51,11 @@ public class ReadingProgressController : ControllerBase
         await _service.MarkBookReadAsync(dto);
         return NoContent();
     }
+
+    [HttpPost("mark-already-read")]
+    public async Task<IActionResult> MarkAlreadyRead(MarkBookReadDto dto)
+    {
+        await _service.MarkAlreadyReadAsync(dto);
+        return NoContent();
+    }
 }

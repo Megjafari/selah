@@ -90,6 +90,28 @@ public class ReadingProgressService : IReadingProgressService
         }
     }
 
+    public async Task MarkAlreadyReadAsync(MarkBookReadDto dto)
+    {
+        var userId = _currentUser.UserId;
+
+        foreach (var chapter in dto.Chapters)
+        {
+            var existing = await _progressRepository.GetByChapterAsync(userId, dto.Book, chapter);
+            if (existing is not null)
+                continue;
+
+            await _progressRepository.AddAsync(new ChapterProgress
+            {
+                Book = dto.Book,
+                Chapter = chapter,
+                ReadAt = DateTime.UtcNow,
+                UserId = userId
+            });
+        }
+
+        await ResetIfBibleCompleteAsync(userId);
+    }
+
     public async Task<ReadingStatsDto> GetStatsAsync()
     {
         var progress = await _progressRepository.GetAllByUserAsync(_currentUser.UserId);

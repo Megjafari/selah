@@ -2,6 +2,7 @@ using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
 using BibleStudy.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace BibleStudy.Api.Controllers;
 
@@ -63,5 +64,20 @@ public class AuthController : ControllerBase
     {
         await _authService.LogoutAsync(dto.RefreshToken);
         return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("onboarding")]
+    public async Task<IActionResult> CompleteOnboarding(OnboardingDto dto)
+    {
+        try
+        {
+            await _authService.CompleteOnboardingAsync(dto);
+            return NoContent();
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
     }
 }
