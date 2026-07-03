@@ -1,14 +1,22 @@
-<h1>Reading history</h1>
+<div class="space-y-6">
+  <h1 class="text-4xl font-bold">Reading history</h1>
 
-@if (days().length === 0) {
-  <p>Nothing read yet.</p>
-}
+  @if (days().length === 0) {
+    <p style="color: var(--color-muted)">Nothing read yet.</p>
+  }
 
-@for (day of days(); track day.date) {
-  <div class="day">
-    <h2>{{ day.date }}</h2>
-    @for (b of day.books; track b.book) {
-      <p class="chapter">{{ b.book }} {{ b.ranges }}</p>
+  <div class="space-y-4">
+    @for (day of days(); track day.date) {
+      <div class="rounded-xl p-4" style="background: var(--color-surface)">
+        <h2 class="text-sm font-semibold mb-2" style="color: var(--color-muted)">{{ day.date }}</h2>
+        <div class="flex flex-wrap gap-2">
+          @for (b of day.books; track b.book) {
+            <span class="rounded-lg px-3 py-1 text-sm" style="background: var(--color-bg)">
+              {{ b.book }} {{ b.ranges }}
+            </span>
+          }
+        </div>
+      </div>
     }
   </div>
-}
+</div>
