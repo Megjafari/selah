@@ -1,69 +1,116 @@
 @if (error()) {
-  <p>{{ error() }}</p>
+  <p class="rounded-lg p-3 text-center" style="background: var(--color-surface); color: var(--color-muted)">{{ error() }}</p>
 }
 
 @if (chapter(); as ch) {
-  <h1>{{ ch.reference }}</h1>
+  <div class="mb-6">
+    <div class="flex items-center justify-between mb-4">
+      <h1 class="text-3xl font-bold">{{ ch.reference }}</h1>
 
-  <button (click)="toggleRead()">
-    {{ chapterRead() ? '✓ Read' : 'Mark as read' }}
-  </button>
+      <button (click)="toggleRead()"
+        class="rounded-lg px-4 py-2 text-sm transition"
+        [style.background]="chapterRead() ? 'var(--color-accent)' : 'var(--color-surface)'"
+        [style.color]="chapterRead() ? '#fff' : 'var(--color-text)'">
+        {{ chapterRead() ? '✓ Read' : 'Mark as read' }}
+      </button>
+    </div>
 
-  <select [value]="translation()" (change)="changeTranslation($any($event.target).value)">
-    <option value="kjv">King James (KJV)</option>
-    <option value="skb">Swedish (SKB)</option>
-  </select>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="translation-dropdown relative">
+        <button (click)="translationOpen.set(!translationOpen())"
+          class="rounded-lg px-3 py-2 text-sm flex items-center gap-2"
+          style="background: var(--color-surface); color: var(--color-text)">
+          {{ translation() === 'kjv' ? 'King James (KJV)' : 'Swedish (SKB)' }}
+          <span style="color: var(--color-muted)">▾</span>
+        </button>
 
-  @for (v of ch.verses; track v.verse) {
-    <p [id]="'v' + v.verse"
-       [style.background]="colorForVerse(v.verse)"
-       (mousedown)="startDrag(v.verse)"
-       (mouseenter)="extendDrag(v.verse)"
-       (mouseup)="endDrag()">
-      <strong>{{ v.verse }}</strong> {{ v.text }}
-    </p>
-  }
+        @if (translationOpen()) {
+          <div class="absolute top-full left-0 mt-1 rounded-lg overflow-hidden shadow-lg z-50 min-w-full"
+               style="background: var(--color-surface); border: 1px solid var(--color-border)">
+            <button (click)="selectTranslation('kjv')"
+              class="block w-full text-left px-4 py-2 text-sm whitespace-nowrap hover:opacity-80"
+              [style.background]="translation() === 'kjv' ? 'var(--color-accent)' : 'transparent'"
+              [style.color]="translation() === 'kjv' ? '#fff' : 'var(--color-text)'">
+              King James (KJV)
+            </button>
+            <button (click)="selectTranslation('skb')"
+              class="block w-full text-left px-4 py-2 text-sm whitespace-nowrap hover:opacity-80"
+              [style.background]="translation() === 'skb' ? 'var(--color-accent)' : 'transparent'"
+              [style.color]="translation() === 'skb' ? '#fff' : 'var(--color-text)'">
+              Swedish (SKB)
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
 
-  <div class="chapter-nav">
-    @if (hasPrev()) {
-      <button (click)="goToChapter(ch.chapter - 1)">← Previous</button>
-    }
-    @if (hasNext()) {
-      <button (click)="goToChapter(ch.chapter + 1)">Next →</button>
+  <div class="max-w-2xl mx-auto leading-relaxed text-lg space-y-1">
+    @for (v of ch.verses; track v.verse) {
+      <p [id]="'v' + v.verse"
+         class="rounded px-2 py-1 cursor-pointer select-none transition"
+         [style.background]="colorForVerse(v.verse)"
+         (mousedown)="startDrag(v.verse)"
+         (mouseenter)="extendDrag(v.verse)"
+         (mouseup)="endDrag()">
+        <sup class="mr-1 font-semibold" style="color: var(--color-muted)">{{ v.verse }}</sup>{{ v.text }}
+      </p>
     }
   </div>
 
-  <p><small>{{ ch.copyright }}</small></p>
+  <p class="max-w-2xl mx-auto mt-6 text-xs" style="color: var(--color-muted)">{{ ch.copyright }}</p>
+
+
+  <div class="max-w-2xl mx-auto mt-6 flex justify-between">
+    @if (hasPrev()) {
+      <button (click)="goToChapter(ch.chapter - 1)"
+        class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-surface)">← Previous</button>
+    } @else {
+      <span></span>
+    }
+    @if (hasNext()) {
+      <button (click)="goToChapter(ch.chapter + 1)"
+        class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-surface)">Next →</button>
+    }
+  </div>
 }
 
 @if (menuVerses(); as sel) {
-  <div class="selection-menu">
-    <span>Verses {{ sel.start }}–{{ sel.end }}</span>
+  <div class="selection-menu fixed bottom-4 left-0 right-0 mx-auto flex flex-wrap items-center justify-center gap-2 rounded-xl px-4 py-3 shadow-lg w-[90vw] max-w-md z-50"
+       style="background: var(--color-surface); border: 1px solid var(--color-border)">
+    <span class="text-sm mr-1 w-full text-center" style="color: var(--color-muted)">Verses {{ sel.start }}–{{ sel.end }}</span>
 
     @if (!writingNote()) {
-      <button (click)="createHighlight()">Highlight</button>
-      <button (click)="startNote()">Note</button>
-      <button (click)="clearSelection()">Cancel</button>
+      <button (click)="createHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Highlight</button>
+      <button (click)="startNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Note</button>
+      <button (click)="clearSelection()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Cancel</button>
     } @else {
-      <input [value]="noteDraft()" (input)="noteDraft.set($any($event.target).value)" placeholder="Write a note" />
-      <button (click)="saveNote()">Save</button>
-      <button (click)="clearSelection()">Cancel</button>
+      <input [value]="noteDraft()" (input)="noteDraft.set($any($event.target).value)" placeholder="Write a note"
+        class="rounded-lg px-3 py-1.5 text-sm flex-1 min-w-0" style="background: var(--color-bg); color: var(--color-text)" />
+      <button (click)="saveNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Save</button>
+      <button (click)="clearSelection()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Cancel</button>
     }
   </div>
 }
 
 @if (selectedNote(); as note) {
-  <div class="note-panel">
-    <p>{{ note.content }}</p>
-    <button (click)="deleteNote()">Delete</button>
-    <button (click)="closeNote()">Close</button>
+  <div class="selection-menu fixed bottom-4 left-0 right-0 mx-auto rounded-xl px-4 py-3 shadow-lg w-[90vw] max-w-md z-50"
+       style="background: var(--color-surface); border: 1px solid var(--color-border)">
+    <p class="mb-3">{{ note.content }}</p>
+    <div class="flex gap-2">
+      <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+      <button (click)="closeNote()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
+    </div>
   </div>
 }
 
 @if (selectedHighlight(); as hl) {
-  <div class="note-panel">
-    <p>Highlight on verses {{ hl.startVerse }}–{{ hl.endVerse }}</p>
-    <button (click)="deleteHighlight()">Delete</button>
-    <button (click)="selectedHighlight.set(null)">Close</button>
+  <div class="selection-menu fixed bottom-4 left-0 right-0 mx-auto rounded-xl px-4 py-3 shadow-lg w-[90vw] max-w-md z-50"
+       style="background: var(--color-surface); border: 1px solid var(--color-border)">
+    <p class="mb-3">Highlight on verses {{ hl.startVerse }}–{{ hl.endVerse }}</p>
+    <div class="flex gap-2">
+      <button (click)="deleteHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+      <button (click)="selectedHighlight.set(null)" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
+    </div>
   </div>
 }
