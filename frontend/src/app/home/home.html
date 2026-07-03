@@ -1,0 +1,34 @@
+<h1>Home</h1>
+
+<p>Streak: {{ streak() }} days</p>
+
+@if (stats(); as s) {
+  <div class="stat">
+    <p>You've read {{ s.chaptersRead }} of {{ s.totalChapters }} chapters</p>
+    <p>{{ s.percentComplete | number: '1.0-1' }}% of the Bible</p>
+  </div>
+}
+
+<h2>{{ totalChaptersThisYear() }} chapters in the last year</h2>
+
+<div class="graph">
+  <div class="months">
+    @for (m of monthLabels(); track m.column) {
+      <span class="month" [style.grid-column]="m.column + 2">{{ m.label }}</span>
+    }
+  </div>
+
+  <div class="body">
+    <div class="weekdays">
+      <span>Mon</span>
+      <span>Wed</span>
+      <span>Fri</span>
+    </div>
+
+    <div class="grid">
+      @for (day of grid(); track day.date) {
+        <div class="cell level-{{ day.level }}" [title]="day.date + ': ' + day.count + ' chapters'"></div>
+      }
+    </div>
+  </div>
+</div>
