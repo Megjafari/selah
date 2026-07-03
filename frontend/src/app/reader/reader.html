@@ -24,6 +24,15 @@
     </p>
   }
 
+  <div class="chapter-nav">
+    @if (hasPrev()) {
+      <button (click)="goToChapter(ch.chapter - 1)">← Previous</button>
+    }
+    @if (hasNext()) {
+      <button (click)="goToChapter(ch.chapter + 1)">Next →</button>
+    }
+  </div>
+
   <p><small>{{ ch.copyright }}</small></p>
 }
 
