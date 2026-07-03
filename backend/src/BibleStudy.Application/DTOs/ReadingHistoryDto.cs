@@ -21,3 +21,15 @@ public record ReadingActivityDto(
 public record MarkBookReadDto(
     string Book,
     IEnumerable<int> Chapters);
+
+public record TestamentStatsDto(
+    int ChaptersRead,
+    int TotalChapters,
+    double ChapterPercent,
+    int BooksRead,
+    int TotalBooks);
+
+public record FullStatsDto(
+    TestamentStatsDto OldTestament,
+    TestamentStatsDto NewTestament,
+    TestamentStatsDto WholeBible);

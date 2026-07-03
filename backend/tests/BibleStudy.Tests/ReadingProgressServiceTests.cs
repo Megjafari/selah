@@ -158,4 +158,26 @@ public class ReadingProgressServiceTests
         await _activityRepository.DidNotReceive().AddAsync(Arg.Any<ReadingActivity>());
         await _activityRepository.DidNotReceive().UpdateAsync(Arg.Any<ReadingActivity>());
     }
+
+    [Fact]
+    public async Task GetFullStatsAsync_CountsCompletedBooksAndChapters()
+    {
+        // Arrange: all of Jude (1 chapter) read, and 2 of Genesis's 50
+        _progressRepository.GetAllByUserAsync(TestUserId).Returns(new List<ChapterProgress>
+        {
+            new() { Book = "JUD", Chapter = 1, UserId = TestUserId },
+            new() { Book = "GEN", Chapter = 1, UserId = TestUserId },
+            new() { Book = "GEN", Chapter = 2, UserId = TestUserId },
+        });
+
+        // Act
+        var stats = await _service.GetFullStatsAsync();
+
+        // Assert: Jude counts as a completed NT book; Genesis is not complete
+        Assert.Equal(1, stats.NewTestament.BooksRead);
+        Assert.Equal(2, stats.OldTestament.ChaptersRead);
+        Assert.Equal(0, stats.OldTestament.BooksRead);
+        Assert.Equal(1189, stats.WholeBible.TotalChapters);
+        Assert.Equal(66, stats.WholeBible.TotalBooks);
+    }
 }
