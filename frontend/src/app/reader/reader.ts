@@ -62,6 +62,7 @@ export class Reader implements OnInit {
   selectedHighlight = signal<Highlight | null>(null);
   chapterRead = signal(false);
   totalChapters = signal(0);
+  translationOpen = signal(false);
 
   noteDraft = signal<string>('');
   writingNote = signal(false);
@@ -195,6 +196,12 @@ export class Reader implements OnInit {
   @HostListener('document:mousedown', ['$event'])
   onDocumentClick(event: MouseEvent) {
     const target = event.target as HTMLElement;
+
+    // Close the translation dropdown when clicking outside it
+    if (!target.closest('.translation-dropdown')) {
+      this.translationOpen.set(false);
+    }
+
     if (!target.closest('p') && !target.closest('.selection-menu')) {
       this.clearSelection();
     }
@@ -297,6 +304,11 @@ export class Reader implements OnInit {
     if (c) {
       this.load(c.book, String(c.chapter));
     }
+  }
+
+  selectTranslation(value: string) {
+    this.translationOpen.set(false);
+    this.changeTranslation(value);
   }
 
   goToChapter(chapter: number) {

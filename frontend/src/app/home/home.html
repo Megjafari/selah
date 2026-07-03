@@ -1,77 +1,90 @@
-<h1>Home</h1>
-
-<p>Streak: {{ streak() }} days</p>
-
-@if (fullStats(); as f) {
-  <h2>Percent</h2>
-  <div class="stats-row">
-    <div class="stat-box">
-      <p class="pct">{{ f.oldTestament.chapterPercent | number: '1.0-0' }}%</p>
-      <p>Old Testament</p>
-    </div>
-    <div class="stat-box">
-      <p class="pct">{{ f.newTestament.chapterPercent | number: '1.0-0' }}%</p>
-      <p>New Testament</p>
-    </div>
-    <div class="stat-box">
-      <p class="pct">{{ f.wholeBible.chapterPercent | number: '1.0-0' }}%</p>
-      <p>Whole Bible</p>
+<div class="space-y-8">
+  <div class="flex items-baseline justify-between">
+    <h1 class="text-4xl font-bold">Home</h1>
+    <div class="text-right">
+      <p class="text-3xl font-bold" style="color: var(--color-accent)">{{ streak() }}</p>
+      <p class="text-sm" style="color: var(--color-muted)">day streak</p>
     </div>
   </div>
 
-  <h2>Chapters</h2>
-  <div class="stats-row">
-    <div class="stat-box">
-      <p>{{ f.oldTestament.chaptersRead }} / {{ f.oldTestament.totalChapters }}</p>
-      <p>OT</p>
-    </div>
-    <div class="stat-box">
-      <p>{{ f.newTestament.chaptersRead }} / {{ f.newTestament.totalChapters }}</p>
-      <p>NT</p>
-    </div>
-    <div class="stat-box">
-      <p>{{ f.wholeBible.chaptersRead }} / {{ f.wholeBible.totalChapters }}</p>
-      <p>Bible</p>
-    </div>
-  </div>
+  @if (fullStats(); as f) {
+    <section>
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Percent</h2>
+      <div class="grid grid-cols-3 gap-3">
+        @for (t of [
+          { label: 'Old Testament', s: f.oldTestament },
+          { label: 'New Testament', s: f.newTestament },
+          { label: 'Whole Bible', s: f.wholeBible }
+        ]; track t.label) {
+          <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
+            <p class="text-2xl font-bold" style="color: var(--color-accent)">
+              {{ t.s.chapterPercent | number: '1.0-0' }}%
+            </p>
+            <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
+          </div>
+        }
+      </div>
+    </section>
 
-  <h2>Books</h2>
-  <div class="stats-row">
-    <div class="stat-box">
-      <p>{{ f.oldTestament.booksRead }} / {{ f.oldTestament.totalBooks }}</p>
-      <p>OT</p>
-    </div>
-    <div class="stat-box">
-      <p>{{ f.newTestament.booksRead }} / {{ f.newTestament.totalBooks }}</p>
-      <p>NT</p>
-    </div>
-    <div class="stat-box">
-      <p>{{ f.wholeBible.booksRead }} / {{ f.wholeBible.totalBooks }}</p>
-      <p>Bible</p>
-    </div>
-  </div>
-}
+    <section>
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Chapters</h2>
+      <div class="grid grid-cols-3 gap-3">
+        @for (t of [
+          { label: 'OT', s: f.oldTestament },
+          { label: 'NT', s: f.newTestament },
+          { label: 'Bible', s: f.wholeBible }
+        ]; track t.label) {
+          <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
+            <p class="text-lg font-semibold">{{ t.s.chaptersRead }} / {{ t.s.totalChapters }}</p>
+            <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
+          </div>
+        }
+      </div>
+    </section>
 
-<h2>{{ totalChaptersThisYear() }} chapters in the last year</h2>
+    <section>
+      <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Books</h2>
+      <div class="grid grid-cols-3 gap-3">
+        @for (t of [
+          { label: 'OT', s: f.oldTestament },
+          { label: 'NT', s: f.newTestament },
+          { label: 'Bible', s: f.wholeBible }
+        ]; track t.label) {
+          <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
+            <p class="text-lg font-semibold">{{ t.s.booksRead }} / {{ t.s.totalBooks }}</p>
+            <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
+          </div>
+        }
+      </div>
+    </section>
+  }
 
-<div class="graph">
-  <div class="months">
-    @for (m of monthLabels(); track m.column) {
-      <span class="month" [style.grid-column]="m.column + 2">{{ m.label }}</span>
-    }
-  </div>
+  <section>
+    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">
+      {{ totalChaptersThisYear() }} chapters in the last year
+    </h2>
 
-  <div class="body">
-    <div class="weekdays">
-      <span>Mon</span>
-      <span>Wed</span>
-      <span>Fri</span>
+    <div class="overflow-x-auto rounded-xl p-4" style="background: var(--color-surface)">
+      <div class="months grid ml-8 mb-1 text-xs" style="grid-auto-flow: column; grid-auto-columns: 15px; color: var(--color-muted)">
+        @for (m of monthLabels(); track m.column) {
+          <span [style.grid-column]="m.column + 2" style="grid-row: 1">{{ m.label }}</span>
+        }
+      </div>
+
+      <div class="flex">
+        <div class="grid mr-2 text-xs" style="grid-template-rows: repeat(7, 12px); gap: 3px; width: 24px; color: var(--color-muted)">
+          <span style="grid-row: 2">Mon</span>
+          <span style="grid-row: 4">Wed</span>
+          <span style="grid-row: 6">Fri</span>
+        </div>
+
+        <div class="grid" style="grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px">
+          @for (day of grid(); track day.date) {
+            <div class="cell level-{{ day.level }}" style="width: 12px; height: 12px; border-radius: 2px"
+                 [title]="day.date + ': ' + day.count + ' chapters'"></div>
+          }
+        </div>
+      </div>
     </div>
-
-    <div class="grid">
-      @for (day of grid(); track day.date) {
-        <div class="cell level-{{ day.level }}" [title]="day.date + ': ' + day.count + ' chapters'"></div>
-      }
-    </div>
-  </div>
+  </section>
 </div>

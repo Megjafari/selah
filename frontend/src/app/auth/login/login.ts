@@ -18,7 +18,7 @@ export class Login {
 
   submit() {
     this.auth.login(this.username(), this.password()).subscribe({
-      next: () => this.router.navigate(['/plans']),
+      next: () => this.router.navigate(['/']),
       error: () => this.error.set('Invalid username or password'),
     });
   }
