@@ -58,4 +58,11 @@ public class ReadingProgressController : ControllerBase
         await _service.MarkAlreadyReadAsync(dto);
         return NoContent();
     }
+
+    [HttpGet("full-stats")]
+    public async Task<ActionResult<FullStatsDto>> GetFullStats()
+    {
+        var stats = await _service.GetFullStatsAsync();
+        return Ok(stats);
+    }
 }
