@@ -1,6 +1,6 @@
 import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { environment } from '../../environments/environment';
 
 interface Verse {
@@ -50,6 +50,7 @@ interface ChapterProgress {
 export class Reader implements OnInit {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   chapter = signal<Chapter | null>(null);
   highlights = signal<Highlight[]>([]);
@@ -60,6 +61,7 @@ export class Reader implements OnInit {
   selectedNote = signal<Note | null>(null);
   selectedHighlight = signal<Highlight | null>(null);
   chapterRead = signal(false);
+  totalChapters = signal(0);
 
   noteDraft = signal<string>('');
   writingNote = signal(false);
@@ -87,11 +89,19 @@ export class Reader implements OnInit {
       .subscribe({
         next: (data) => {
           this.chapter.set(data);
-          this.scrollToVerse();
+          if (this.highlightVerse()) {
+            this.scrollToVerse();
+          } else {
+            window.scrollTo({ top: 0 });
+          }
           localStorage.setItem('lastRead', JSON.stringify({ book: data.book, chapter: data.chapter }));
         },
         error: () => this.error.set('Could not load chapter'),
       });
+
+    this.http
+      .get<number[]>(`${environment.apiUrl}/api/bible/books/${book}/chapters?translation=kjv`)
+      .subscribe((chapters) => this.totalChapters.set(chapters.length));
 
     this.http
       .get<Highlight[]>(`${environment.apiUrl}/api/highlights?book=${book}&chapter=${chapter}`)
@@ -287,6 +297,23 @@ export class Reader implements OnInit {
     if (c) {
       this.load(c.book, String(c.chapter));
     }
+  }
+
+  goToChapter(chapter: number) {
+    const ch = this.chapter();
+    if (ch) {
+      this.router.navigate(['/reader', ch.book, chapter]);
+    }
+  }
+
+  hasPrev(): boolean {
+    const ch = this.chapter();
+    return !!ch && ch.chapter > 1;
+  }
+
+  hasNext(): boolean {
+    const ch = this.chapter();
+    return !!ch && ch.chapter < this.totalChapters();
   }
 
   private scrollToVerse() {

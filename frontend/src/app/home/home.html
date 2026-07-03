@@ -2,10 +2,53 @@
 
 <p>Streak: {{ streak() }} days</p>
 
-@if (stats(); as s) {
-  <div class="stat">
-    <p>You've read {{ s.chaptersRead }} of {{ s.totalChapters }} chapters</p>
-    <p>{{ s.percentComplete | number: '1.0-1' }}% of the Bible</p>
+@if (fullStats(); as f) {
+  <h2>Percent</h2>
+  <div class="stats-row">
+    <div class="stat-box">
+      <p class="pct">{{ f.oldTestament.chapterPercent | number: '1.0-0' }}%</p>
+      <p>Old Testament</p>
+    </div>
+    <div class="stat-box">
+      <p class="pct">{{ f.newTestament.chapterPercent | number: '1.0-0' }}%</p>
+      <p>New Testament</p>
+    </div>
+    <div class="stat-box">
+      <p class="pct">{{ f.wholeBible.chapterPercent | number: '1.0-0' }}%</p>
+      <p>Whole Bible</p>
+    </div>
+  </div>
+
+  <h2>Chapters</h2>
+  <div class="stats-row">
+    <div class="stat-box">
+      <p>{{ f.oldTestament.chaptersRead }} / {{ f.oldTestament.totalChapters }}</p>
+      <p>OT</p>
+    </div>
+    <div class="stat-box">
+      <p>{{ f.newTestament.chaptersRead }} / {{ f.newTestament.totalChapters }}</p>
+      <p>NT</p>
+    </div>
+    <div class="stat-box">
+      <p>{{ f.wholeBible.chaptersRead }} / {{ f.wholeBible.totalChapters }}</p>
+      <p>Bible</p>
+    </div>
+  </div>
+
+  <h2>Books</h2>
+  <div class="stats-row">
+    <div class="stat-box">
+      <p>{{ f.oldTestament.booksRead }} / {{ f.oldTestament.totalBooks }}</p>
+      <p>OT</p>
+    </div>
+    <div class="stat-box">
+      <p>{{ f.newTestament.booksRead }} / {{ f.newTestament.totalBooks }}</p>
+      <p>NT</p>
+    </div>
+    <div class="stat-box">
+      <p>{{ f.wholeBible.booksRead }} / {{ f.wholeBible.totalBooks }}</p>
+      <p>Bible</p>
+    </div>
   </div>
 }
 
