@@ -9,6 +9,20 @@ interface Stats {
   percentComplete: number;
 }
 
+interface TestamentStats {
+  chaptersRead: number;
+  totalChapters: number;
+  chapterPercent: number;
+  booksRead: number;
+  totalBooks: number;
+}
+
+interface FullStats {
+  oldTestament: TestamentStats;
+  newTestament: TestamentStats;
+  wholeBible: TestamentStats;
+}
+
 interface Activity {
   date: string;
   chaptersRead: number;
@@ -34,7 +48,7 @@ interface MonthLabel {
 export class Home implements OnInit {
   private http = inject(HttpClient);
 
-  stats = signal<Stats | null>(null);
+  fullStats = signal<FullStats | null>(null);
   streak = signal(0);
   grid = signal<Day[]>([]);
   monthLabels = signal<MonthLabel[]>([]);
@@ -45,8 +59,8 @@ export class Home implements OnInit {
 
   ngOnInit() {
     this.http
-      .get<Stats>(`${environment.apiUrl}/api/readingprogress/stats`)
-      .subscribe((data) => this.stats.set(data));
+      .get<FullStats>(`${environment.apiUrl}/api/readingprogress/full-stats`)
+      .subscribe((data) => this.fullStats.set(data));
 
     this.http
       .get<Activity[]>(`${environment.apiUrl}/api/readingprogress/activity`)
@@ -75,8 +89,6 @@ export class Home implements OnInit {
     return streak;
   }
 
-  // Build 53 weeks x 7 days ending today. Start on the Sunday
-  // on/before 364 days ago so columns line up as calendar weeks.
   private buildGrid(activity: Activity[]): Day[] {
     const counts = new Map(activity.map((a) => [a.date, a.chaptersRead]));
     const days: Day[] = [];
@@ -84,7 +96,6 @@ export class Home implements OnInit {
     const end = new Date();
     const start = new Date(end);
     start.setDate(end.getDate() - 364);
-    // Back up to the previous Sunday so the grid starts on a week boundary
     start.setDate(start.getDate() - start.getDay());
 
     const cursor = new Date(start);
@@ -97,7 +108,6 @@ export class Home implements OnInit {
     return days;
   }
 
-  // One label per month, positioned at the column where that month starts.
   private buildMonthLabels(grid: Day[]): MonthLabel[] {
     const labels: MonthLabel[] = [];
     const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
