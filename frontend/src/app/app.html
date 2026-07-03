@@ -1,11 +1,16 @@
 @if (auth.isLoggedIn()) {
-  <nav>
-    <a routerLink="/">Home</a>
-    <a routerLink="/reader">Reader</a>
-    <a routerLink="/notes">Notes</a>
-    <a routerLink="/history">History</a>
-    <button (click)="logout()">Log out</button>
+  <nav class="flex items-center gap-4 px-6 py-4 border-b" style="border-color: var(--color-border)">
+    <a routerLink="/" class="hover:opacity-70">Home</a>
+    <a routerLink="/reader" class="hover:opacity-70">Reader</a>
+    <a routerLink="/notes" class="hover:opacity-70">Notes</a>
+    <a routerLink="/history" class="hover:opacity-70">History</a>
+    <button (click)="toggleTheme()" class="ml-auto hover:opacity-70">
+      {{ isDark() ? 'Light' : 'Dark' }}
+    </button>
+    <button (click)="logout()" class="hover:opacity-70">Log out</button>
   </nav>
 }
 
-<router-outlet></router-outlet>
+<div class="max-w-4xl mx-auto p-6">
+  <router-outlet></router-outlet>
+</div>
