@@ -19,7 +19,7 @@ export class Register {
 
   submit() {
     this.auth.register(this.email(), this.username(), this.password()).subscribe({
-      next: () => this.router.navigate(['/plans']),
+      next: () => this.router.navigate(['/']),
       error: () => this.error.set('Registration failed'),
     });
   }
