@@ -7,8 +7,10 @@ import { BookChapters } from './book-chapters/book-chapters';
 import { Notes } from './notes/notes';
 import { ReadingHistory } from './reading-history/reading-history';
 import { authGuard } from './auth/auth-guard';
+import { Home } from './home/home';
 
 export const routes: Routes = [
+  { path: '', component: Home, canActivate: [authGuard] },
   { path: 'login', component: Login },
   { path: 'register', component: Register },
   { path: 'reader', component: ReaderHome, canActivate: [authGuard] },
