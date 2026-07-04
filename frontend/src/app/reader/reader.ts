@@ -174,6 +174,27 @@ export class Reader implements OnInit {
     this.menuVerses.set({ start: Math.min(start, end), end: Math.max(start, end) });
   }
 
+  onTouchStart(verse: number) {
+    this.startDrag(verse);
+  }
+
+  onTouchMove(event: TouchEvent) {
+    if (!this.dragging()) return;
+    const touch = event.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const verseEl = el?.closest('[data-verse]') as HTMLElement | null;
+    if (verseEl) {
+      const verse = Number(verseEl.dataset['verse']);
+      if (!isNaN(verse)) {
+        this.extendDrag(verse);
+      }
+    }
+  }
+
+  onTouchEnd() {
+    this.endDrag();
+  }
+
   inDragRange(verse: number): boolean {
     const start = this.dragStart();
     const end = this.dragEnd();
@@ -214,7 +235,7 @@ export class Reader implements OnInit {
 
     this.http
       .post(`${environment.apiUrl}/api/highlights`, {
-        color: 'yellow',
+        color: '#d9a441',
         book: ch.book,
         chapter: ch.chapter,
         startVerse: sel.start,
@@ -287,10 +308,10 @@ export class Reader implements OnInit {
 
   colorForVerse(verse: number): string | null {
     if (this.inDragRange(verse)) {
-      return '#d0d0d0';
+      return '#c4b596';
     }
     if (this.noteForVerse(verse)) {
-      return '#cce5ff';
+      return '#c98b5e';
     }
     const match = this.highlights().find(
       (h) => verse >= h.startVerse && verse <= h.endVerse,
@@ -316,6 +337,10 @@ export class Reader implements OnInit {
     if (ch) {
       this.router.navigate(['/reader', ch.book, chapter]);
     }
+  }
+
+  backToBook(book: string) {
+    this.router.navigate(['/reader', book]);
   }
 
   hasPrev(): boolean {

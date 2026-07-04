@@ -4,11 +4,13 @@
 
 @if (chapter(); as ch) {
   <div class="mb-6">
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex items-center gap-3 mb-4">
+      <button (click)="backToBook(ch.book)"
+        class="rounded-lg px-3 py-2 text-sm" style="background: var(--color-surface)">← {{ ch.book }}</button>
       <h1 class="text-3xl font-bold">{{ ch.reference }}</h1>
 
       <button (click)="toggleRead()"
-        class="rounded-lg px-4 py-2 text-sm transition"
+        class="ml-auto rounded-lg px-4 py-2 text-sm transition"
         [style.background]="chapterRead() ? 'var(--color-accent)' : 'var(--color-surface)'"
         [style.color]="chapterRead() ? '#fff' : 'var(--color-text)'">
         {{ chapterRead() ? '✓ Read' : 'Mark as read' }}
@@ -48,18 +50,22 @@
   <div class="max-w-2xl mx-auto leading-relaxed text-lg space-y-1">
     @for (v of ch.verses; track v.verse) {
       <p [id]="'v' + v.verse"
+         [attr.data-verse]="v.verse"
          class="rounded px-2 py-1 cursor-pointer select-none transition"
+         style="touch-action: none"
          [style.background]="colorForVerse(v.verse)"
          (mousedown)="startDrag(v.verse)"
          (mouseenter)="extendDrag(v.verse)"
-         (mouseup)="endDrag()">
+         (mouseup)="endDrag()"
+         (touchstart)="onTouchStart(v.verse)"
+         (touchmove)="onTouchMove($event)"
+         (touchend)="onTouchEnd()">
         <sup class="mr-1 font-semibold" style="color: var(--color-muted)">{{ v.verse }}</sup>{{ v.text }}
       </p>
     }
   </div>
 
   <p class="max-w-2xl mx-auto mt-6 text-xs" style="color: var(--color-muted)">{{ ch.copyright }}</p>
-
 
   <div class="max-w-2xl mx-auto mt-6 flex justify-between">
     @if (hasPrev()) {
