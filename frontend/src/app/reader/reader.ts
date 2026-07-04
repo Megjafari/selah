@@ -214,7 +214,7 @@ export class Reader implements OnInit {
 
     this.http
       .post(`${environment.apiUrl}/api/highlights`, {
-        color: 'yellow',
+        color: '#d9a441',
         book: ch.book,
         chapter: ch.chapter,
         startVerse: sel.start,
@@ -287,10 +287,10 @@ export class Reader implements OnInit {
 
   colorForVerse(verse: number): string | null {
     if (this.inDragRange(verse)) {
-      return '#d0d0d0';
+      return '#c4b596';
     }
     if (this.noteForVerse(verse)) {
-      return '#cce5ff';
+      return '#c98b5e';
     }
     const match = this.highlights().find(
       (h) => verse >= h.startVerse && verse <= h.endVerse,
