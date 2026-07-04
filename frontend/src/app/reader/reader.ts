@@ -174,6 +174,27 @@ export class Reader implements OnInit {
     this.menuVerses.set({ start: Math.min(start, end), end: Math.max(start, end) });
   }
 
+  onTouchStart(verse: number) {
+    this.startDrag(verse);
+  }
+
+  onTouchMove(event: TouchEvent) {
+    if (!this.dragging()) return;
+    const touch = event.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const verseEl = el?.closest('[data-verse]') as HTMLElement | null;
+    if (verseEl) {
+      const verse = Number(verseEl.dataset['verse']);
+      if (!isNaN(verse)) {
+        this.extendDrag(verse);
+      }
+    }
+  }
+
+  onTouchEnd() {
+    this.endDrag();
+  }
+
   inDragRange(verse: number): boolean {
     const start = this.dragStart();
     const end = this.dragEnd();
@@ -316,6 +337,10 @@ export class Reader implements OnInit {
     if (ch) {
       this.router.navigate(['/reader', ch.book, chapter]);
     }
+  }
+
+  backToBook(book: string) {
+    this.router.navigate(['/reader', book]);
   }
 
   hasPrev(): boolean {
