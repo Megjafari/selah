@@ -50,16 +50,13 @@
   <div class="max-w-2xl mx-auto leading-relaxed text-lg space-y-1">
     @for (v of ch.verses; track v.verse) {
       <p [id]="'v' + v.verse"
-         [attr.data-verse]="v.verse"
          class="rounded px-2 py-1 cursor-pointer select-none transition"
-         style="touch-action: none"
          [style.background]="colorForVerse(v.verse)"
+         [style.outline]="tapStart() === v.verse ? '2px solid var(--color-accent)' : 'none'"
          (mousedown)="startDrag(v.verse)"
          (mouseenter)="extendDrag(v.verse)"
          (mouseup)="endDrag()"
-         (touchstart)="onTouchStart(v.verse)"
-         (touchmove)="onTouchMove($event)"
-         (touchend)="onTouchEnd()">
+         (click)="onVerseTap(v.verse)">
         <sup class="mr-1 font-semibold" style="color: var(--color-muted)">{{ v.verse }}</sup>{{ v.text }}
       </p>
     }

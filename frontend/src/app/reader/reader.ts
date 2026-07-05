@@ -57,12 +57,12 @@ export class Reader implements OnInit {
   notes = signal<Note[]>([]);
   error = signal('');
   translation = signal('kjv');
+  translationOpen = signal(false);
   highlightVerse = signal<number | null>(null);
   selectedNote = signal<Note | null>(null);
   selectedHighlight = signal<Highlight | null>(null);
   chapterRead = signal(false);
   totalChapters = signal(0);
-  translationOpen = signal(false);
 
   noteDraft = signal<string>('');
   writingNote = signal(false);
@@ -70,6 +70,7 @@ export class Reader implements OnInit {
   private dragging = signal(false);
   private dragStart = signal<number | null>(null);
   private dragEnd = signal<number | null>(null);
+  tapStart = signal<number | null>(null);
   menuVerses = signal<{ start: number; end: number } | null>(null);
 
   ngOnInit() {
@@ -101,10 +102,6 @@ export class Reader implements OnInit {
       });
 
     this.http
-      .get<number[]>(`${environment.apiUrl}/api/bible/books/${book}/chapters?translation=kjv`)
-      .subscribe((chapters) => this.totalChapters.set(chapters.length));
-
-    this.http
       .get<Highlight[]>(`${environment.apiUrl}/api/highlights?book=${book}&chapter=${chapter}`)
       .subscribe((data) => this.highlights.set(data));
 
@@ -118,6 +115,10 @@ export class Reader implements OnInit {
         const read = data.some((p) => p.book === book && p.chapter === Number(chapter));
         this.chapterRead.set(read);
       });
+
+    this.http
+      .get<number[]>(`${environment.apiUrl}/api/bible/books/${book}/chapters?translation=kjv`)
+      .subscribe((chapters) => this.totalChapters.set(chapters.length));
   }
 
   toggleRead() {
@@ -174,25 +175,27 @@ export class Reader implements OnInit {
     this.menuVerses.set({ start: Math.min(start, end), end: Math.max(start, end) });
   }
 
-  onTouchStart(verse: number) {
-    this.startDrag(verse);
-  }
-
-  onTouchMove(event: TouchEvent) {
-    if (!this.dragging()) return;
-    const touch = event.touches[0];
-    const el = document.elementFromPoint(touch.clientX, touch.clientY);
-    const verseEl = el?.closest('[data-verse]') as HTMLElement | null;
-    if (verseEl) {
-      const verse = Number(verseEl.dataset['verse']);
-      if (!isNaN(verse)) {
-        this.extendDrag(verse);
-      }
+  // Mobile: tap first verse, tap last verse to select a range.
+  onVerseTap(verse: number) {
+    const note = this.noteForVerse(verse);
+    if (note && this.tapStart() === null) {
+      this.selectedHighlight.set(null);
+      this.selectedNote.set(note);
+      return;
     }
-  }
 
-  onTouchEnd() {
-    this.endDrag();
+    const start = this.tapStart();
+    if (start === null) {
+      this.tapStart.set(verse);
+      this.dragStart.set(verse);
+      this.dragEnd.set(verse);
+      this.menuVerses.set(null);
+      this.selectedNote.set(null);
+      this.selectedHighlight.set(null);
+    } else {
+      this.menuVerses.set({ start: Math.min(start, verse), end: Math.max(start, verse) });
+      this.tapStart.set(null);
+    }
   }
 
   inDragRange(verse: number): boolean {
@@ -210,6 +213,7 @@ export class Reader implements OnInit {
     this.menuVerses.set(null);
     this.dragStart.set(null);
     this.dragEnd.set(null);
+    this.tapStart.set(null);
     this.writingNote.set(false);
     this.noteDraft.set('');
   }
@@ -218,13 +222,8 @@ export class Reader implements OnInit {
   onDocumentClick(event: MouseEvent) {
     const target = event.target as HTMLElement;
 
-    // Close the translation dropdown when clicking outside it
     if (!target.closest('.translation-dropdown')) {
       this.translationOpen.set(false);
-    }
-
-    if (!target.closest('p') && !target.closest('.selection-menu')) {
-      this.clearSelection();
     }
   }
 
@@ -270,10 +269,6 @@ export class Reader implements OnInit {
         this.writingNote.set(false);
         this.clearSelection();
       });
-  }
-
-  selectVerse(verse: number) {
-    this.selectedNote.set(this.noteForVerse(verse));
   }
 
   closeNote() {
