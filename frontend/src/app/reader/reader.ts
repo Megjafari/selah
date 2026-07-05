@@ -177,11 +177,21 @@ export class Reader implements OnInit {
 
   // Mobile: tap first verse, tap last verse to select a range.
   onVerseTap(verse: number) {
-    const note = this.noteForVerse(verse);
-    if (note && this.tapStart() === null) {
-      this.selectedHighlight.set(null);
-      this.selectedNote.set(note);
-      return;
+    if (this.tapStart() === null) {
+      // First tap on a verse with a note → open note
+      const note = this.noteForVerse(verse);
+      if (note) {
+        this.selectedHighlight.set(null);
+        this.selectedNote.set(note);
+        return;
+      }
+      // First tap on a highlighted verse (no note) → open highlight
+      const hl = this.highlights().find((h) => verse >= h.startVerse && verse <= h.endVerse);
+      if (hl) {
+        this.selectedNote.set(null);
+        this.selectedHighlight.set(hl);
+        return;
+      }
     }
 
     const start = this.tapStart();
