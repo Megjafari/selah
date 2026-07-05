@@ -113,6 +113,15 @@ public class ReadingProgressService : IReadingProgressService
         await ResetIfBibleCompleteAsync(userId);
     }
 
+    public async Task UnmarkChapterAsync(ToggleChapterDto dto)
+    {
+        var existing = await _progressRepository.GetByChapterAsync(_currentUser.UserId, dto.Book, dto.Chapter);
+        if (existing is not null)
+        {
+            await _progressRepository.DeleteAsync(existing);
+        }
+    }
+
     public async Task<ReadingStatsDto> GetStatsAsync()
     {
         var progress = await _progressRepository.GetAllByUserAsync(_currentUser.UserId);
