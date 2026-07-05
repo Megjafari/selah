@@ -1,0 +1,24 @@
+<div class="space-y-8">
+  <h1 class="text-4xl font-bold">Profile</h1>
+
+  <section class="flex items-center gap-3">
+    <button (click)="toggleTheme()"
+      class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-surface)">
+      {{ isDark() ? 'Light mode' : 'Dark mode' }}
+    </button>
+    <button (click)="logout()"
+      class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-accent); color: #fff">
+      Log out
+    </button>
+  </section>
+
+  <section>
+    <a routerLink="/read-books"
+      class="block rounded-xl p-4 hover:opacity-90" style="background: var(--color-surface)">
+      <span class="font-semibold">Mark what you've read </span>
+      <span class="block text-sm mt-1" style="color: var(--color-muted)">
+        Check chapters you've already read
+      </span>
+    </a>
+  </section>
+</div>

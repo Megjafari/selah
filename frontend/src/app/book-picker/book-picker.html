@@ -1,0 +1,63 @@
+<div class="space-y-6">
+  <section>
+    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Old Testament</h2>
+    <div class="space-y-2">
+      @for (book of oldTestament(); track book.id) {
+        <div class="rounded-lg overflow-hidden" style="background: var(--color-surface)">
+          <button (click)="toggleBook(book)" class="w-full text-left px-4 py-2.5 text-sm hover:opacity-80">
+            {{ book.name }}
+          </button>
+          @if (expandedBook() === book.id) {
+            <div class="p-3 space-y-3" style="background: var(--color-bg)">
+              <button (click)="selectAll(book.id)"
+                class="rounded-lg px-3 py-1.5 text-xs" style="background: var(--color-accent); color: #fff">
+                Select all
+              </button>
+              <div class="grid grid-cols-6 sm:grid-cols-8 gap-2">
+                @for (c of chapters(); track c) {
+                  <button (click)="toggleChapter(book.id, c)"
+                    class="aspect-square rounded-lg flex items-center justify-center text-sm transition"
+                    [style.background]="isRead(book.id, c) ? 'var(--color-accent)' : 'var(--color-surface)'"
+                    [style.color]="isRead(book.id, c) ? '#fff' : 'var(--color-text)'">
+                    {{ c }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">New Testament</h2>
+    <div class="space-y-2">
+      @for (book of newTestament(); track book.id) {
+        <div class="rounded-lg overflow-hidden" style="background: var(--color-surface)">
+          <button (click)="toggleBook(book)" class="w-full text-left px-4 py-2.5 text-sm hover:opacity-80">
+            {{ book.name }}
+          </button>
+          @if (expandedBook() === book.id) {
+            <div class="p-3 space-y-3" style="background: var(--color-bg)">
+              <button (click)="selectAll(book.id)"
+                class="rounded-lg px-3 py-1.5 text-xs" style="background: var(--color-accent); color: #fff">
+                Select all
+              </button>
+              <div class="grid grid-cols-6 sm:grid-cols-8 gap-2">
+                @for (c of chapters(); track c) {
+                  <button (click)="toggleChapter(book.id, c)"
+                    class="aspect-square rounded-lg flex items-center justify-center text-sm transition"
+                    [style.background]="isRead(book.id, c) ? 'var(--color-accent)' : 'var(--color-surface)'"
+                    [style.color]="isRead(book.id, c) ? '#fff' : 'var(--color-text)'">
+                    {{ c }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </section>
+</div>
