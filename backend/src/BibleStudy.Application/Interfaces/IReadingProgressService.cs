@@ -11,4 +11,5 @@ public interface IReadingProgressService
     Task MarkBookReadAsync(MarkBookReadDto dto);
     Task MarkAlreadyReadAsync(MarkBookReadDto dto);
     Task<FullStatsDto> GetFullStatsAsync();
+    Task UnmarkChapterAsync(ToggleChapterDto dto);
 }

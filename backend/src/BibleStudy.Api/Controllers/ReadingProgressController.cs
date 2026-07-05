@@ -65,4 +65,11 @@ public class ReadingProgressController : ControllerBase
         var stats = await _service.GetFullStatsAsync();
         return Ok(stats);
     }
+
+    [HttpPost("unmark")]
+    public async Task<IActionResult> Unmark(ToggleChapterDto dto)
+    {
+        await _service.UnmarkChapterAsync(dto);
+        return NoContent();
+    }
 }
