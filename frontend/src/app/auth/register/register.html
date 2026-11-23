@@ -1,0 +1,24 @@
+<div class="max-w-sm mx-auto mt-16 space-y-6">
+  <h1 class="text-4xl font-bold text-center">Register</h1>
+
+  <div class="rounded-xl p-6 space-y-4" style="background: var(--color-surface)">
+    <input [value]="email()" (input)="email.set($any($event.target).value)" placeholder="Email"
+      class="w-full rounded-lg px-4 py-2.5" style="background: var(--color-bg); color: var(--color-text)" />
+    <input [value]="username()" (input)="username.set($any($event.target).value)" placeholder="Username"
+      class="w-full rounded-lg px-4 py-2.5" style="background: var(--color-bg); color: var(--color-text)" />
+    <input type="password" [value]="password()" (input)="password.set($any($event.target).value)" placeholder="Password"
+      class="w-full rounded-lg px-4 py-2.5" style="background: var(--color-bg); color: var(--color-text)" />
+
+    <button (click)="submit()"
+      class="w-full rounded-lg px-4 py-2.5 font-semibold transition hover:opacity-90"
+      style="background: var(--color-accent); color: #fff">Register</button>
+
+    @if (error()) {
+      <p class="text-sm text-center" style="color: #c0392b">{{ error() }}</p>
+    }
+  </div>
+
+  <p class="text-center text-sm" style="color: var(--color-muted)">
+    Have an account? <a routerLink="/login" class="font-semibold" style="color: var(--color-accent)">Log in</a>
+  </p>
+</div>

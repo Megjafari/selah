@@ -1,0 +1,5 @@
+.cell { background: var(--color-border); }
+.level-1 { background: #b7a17a; }
+.level-2 { background: #9d7f4f; }
+.level-3 { background: #7a5a30; }
+.level-4 { background: var(--color-accent); }

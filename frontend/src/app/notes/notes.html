@@ -1,0 +1,24 @@
+<div class="space-y-6">
+  <h1 class="text-4xl font-bold">Notes</h1>
+
+  @if (notes().length === 0) {
+    <p style="color: var(--color-muted)">No notes yet.</p>
+  }
+
+  <div class="space-y-3">
+    @for (note of notes(); track note.id) {
+      <div class="rounded-xl p-4" style="background: var(--color-surface)">
+        <p class="text-sm font-semibold mb-1" style="color: var(--color-accent)">
+          {{ note.book }} {{ note.chapter }}:{{ note.startVerse }}–{{ note.endVerse }}
+        </p>
+        <p class="mb-3 leading-relaxed">{{ note.content }}</p>
+        <div class="flex gap-2">
+          <button (click)="readInContext(note)"
+            class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Read in context</button>
+          <button (click)="deleteNote(note)"
+            class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Delete</button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

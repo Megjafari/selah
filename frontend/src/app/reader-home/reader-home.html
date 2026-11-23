@@ -1,0 +1,38 @@
+<div class="space-y-8">
+  <h1 class="text-4xl font-bold">Read the Bible</h1>
+
+  @if (lastRead(); as last) {
+    <button (click)="continueReading()"
+      class="w-full rounded-xl px-5 py-4 text-left transition hover:opacity-90"
+      style="background: var(--color-accent); color: #fff">
+      <span class="block text-sm opacity-80">Continue reading</span>
+      <span class="block text-xl font-semibold">{{ last.book }} {{ last.chapter }}</span>
+    </button>
+  }
+
+  <section>
+    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Old Testament</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      @for (book of oldTestament(); track book.id) {
+        <button (click)="selectBook(book)"
+          class="rounded-lg px-3 py-2.5 text-sm text-left transition hover:opacity-80"
+          style="background: var(--color-surface)">
+          {{ book.name }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">New Testament</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      @for (book of newTestament(); track book.id) {
+        <button (click)="selectBook(book)"
+          class="rounded-lg px-3 py-2.5 text-sm text-left transition hover:opacity-80"
+          style="background: var(--color-surface)">
+          {{ book.name }}
+        </button>
+      }
+    </div>
+  </section>
+</div>
