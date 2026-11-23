@@ -1,0 +1,52 @@
+# Selah – Coolify / local deployment.
+# Coolify: New Resource -> Docker Compose -> this repo. Set the variables from
+# .env.example, then attach a domain to each service (both listen on 8080).
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: selah
+      POSTGRES_USER: selah
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - selah-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U selah -d selah"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=selah;Username=selah;Password=${POSTGRES_PASSWORD}
+      Jwt__Secret: ${JWT_SECRET:?set JWT_SECRET (32+ random chars)}
+      BibleApi__ApiKey: ${BIBLE_API_KEY:-}
+      Cors__AllowedOrigins__0: ${FRONTEND_URL:?set FRONTEND_URL}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: ${BACKEND_URL:?set BACKEND_URL}
+    restart: unless-stopped
+    expose:
+      - "8080"
+
+volumes:
+  selah-db:

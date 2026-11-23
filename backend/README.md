@@ -4,8 +4,7 @@
   The backend for <strong>Selah</strong>, a personal Bible study app — read Scripture in
   multiple translations, highlight verses, keep notes, and track your reading with an
   automatic reading history, per-testament progress stats, and a daily activity graph.
-  Multi-user, authenticated end to end with JWT, and deployed to a public URL through a
-  Cloudflare Tunnel.
+  Multi-user, authenticated end to end with JWT, and deployable on Coolify.
 </p>
 
 <p align="center">

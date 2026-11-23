@@ -72,7 +72,7 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto> RefreshAsync(string refreshToken)
     {
-        var stored = await _refreshTokenRepository.GetByTokenAsync(refreshToken);
+        var stored = await _refreshTokenRepository.GetByTokenAsync(HashToken(refreshToken));
 
         if (stored is null || stored.IsRevoked || stored.ExpiresAt < DateTime.UtcNow)
             throw new UnauthorizedException("Invalid or expired refresh token.");
@@ -90,7 +90,7 @@ public class AuthService : IAuthService
 
     public async Task LogoutAsync(string refreshToken)
     {
-        var stored = await _refreshTokenRepository.GetByTokenAsync(refreshToken);
+        var stored = await _refreshTokenRepository.GetByTokenAsync(HashToken(refreshToken));
         if (stored is not null && !stored.IsRevoked)
         {
             stored.IsRevoked = true;
@@ -116,7 +116,8 @@ public class AuthService : IAuthService
 
         await _refreshTokenRepository.AddAsync(new RefreshToken
         {
-            Token = refreshToken,
+            // Only a hash is stored, so a leaked database cannot be used to mint sessions.
+            Token = HashToken(refreshToken),
             UserId = user.Id,
             ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays),
             CreatedAt = DateTime.UtcNow,
@@ -147,6 +148,9 @@ public class AuthService : IAuthService
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
+
+    private static string HashToken(string token)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static string GenerateRefreshToken()
     {
