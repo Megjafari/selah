@@ -47,6 +47,7 @@ builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
 
 // Add services to the container.
 builder.Services.AddControllers();
+builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<IBibleTextProvider, BibleApiTextProvider>();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -89,13 +90,19 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddHealthChecks();
 
-// Throttle credential endpoints (per client IP) against brute force.
+// Throttle credential endpoints (per client IP) against brute force, and
+// Bible text (per user) so one account cannot drain the API.Bible quota.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("auth", httpContext => RateLimitPartition.GetFixedWindowLimiter(
-        httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        ClientIp.Get(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("bible", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.User.FindFirst("sub")?.Value
+            ?? ClientIp.Get(httpContext),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Behind Coolify's reverse proxy: trust X-Forwarded-* so client IP and scheme are correct.
@@ -123,9 +130,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
-app.UseRateLimiter();
 app.UseCors();
 app.UseAuthentication();
+// After authentication so the "bible" policy can partition by user.
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
