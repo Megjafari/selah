@@ -22,7 +22,7 @@ public class PlanServiceTests
         _currentUser.UserId.Returns(TestUserId);
         _service = new PlanService(_repository, _currentUser);
     }
-[Fact]
+    [Fact]
     public async Task GetProgressAsync_ReturnsCorrectPercentage_WhenSomeReadingsAreRead()
     {
         // Arrange
@@ -112,4 +112,4 @@ public class PlanServiceTests
         await _repository.Received(1).AddAsync(
             Arg.Is<Plan>(p => p.UserId == TestUserId && p.Title == "The Gospel of John"));
     }
-} 
+}

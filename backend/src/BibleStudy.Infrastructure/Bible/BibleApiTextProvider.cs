@@ -110,54 +110,54 @@ public class BibleApiTextProvider : IBibleTextProvider
     }
 
     private static BibleChapterDto ParseChapter(string json, string book, int chapter, string translation)
-{   
-    using var doc = JsonDocument.Parse(json);
-    var data = doc.RootElement.GetProperty("data");
-
-    var reference = data.GetProperty("reference").GetString() ?? $"{book} {chapter}";
-    var copyright = data.TryGetProperty("copyright", out var c) ? c.GetString() ?? "" : "";
-
-    var verses = new List<BibleVerseDto>();
-    var currentVerse = 0;
-    var currentText = new System.Text.StringBuilder();
-
-    void Walk(JsonElement element)
     {
-        var type = element.GetProperty("type").GetString();
-        var name = element.TryGetProperty("name", out var n) ? n.GetString() : null;
+        using var doc = JsonDocument.Parse(json);
+        var data = doc.RootElement.GetProperty("data");
 
-        if (type == "tag" && name == "verse")
+        var reference = data.GetProperty("reference").GetString() ?? $"{book} {chapter}";
+        var copyright = data.TryGetProperty("copyright", out var c) ? c.GetString() ?? "" : "";
+
+        var verses = new List<BibleVerseDto>();
+        var currentVerse = 0;
+        var currentText = new System.Text.StringBuilder();
+
+        void Walk(JsonElement element)
         {
-            // A new verse marker: store the verse we were building.
-            if (currentVerse > 0)
-                verses.Add(new BibleVerseDto(currentVerse, currentText.ToString().Trim()));
+            var type = element.GetProperty("type").GetString();
+            var name = element.TryGetProperty("name", out var n) ? n.GetString() : null;
 
-            currentVerse = int.Parse(element.GetProperty("attrs").GetProperty("number").GetString()!);
-            currentText.Clear();
-            return;
+            if (type == "tag" && name == "verse")
+            {
+                // A new verse marker: store the verse we were building.
+                if (currentVerse > 0)
+                    verses.Add(new BibleVerseDto(currentVerse, currentText.ToString().Trim()));
+
+                currentVerse = int.Parse(element.GetProperty("attrs").GetProperty("number").GetString()!);
+                currentText.Clear();
+                return;
+            }
+
+            if (type == "text" && currentVerse > 0)
+            {
+                // Any text belonging to the current verse, including quoted speech.
+                currentText.Append(element.GetProperty("text").GetString());
+            }
+
+            // Recurse into nested items (verses can contain sub-paragraphs).
+            if (element.TryGetProperty("items", out var items))
+            {
+                foreach (var child in items.EnumerateArray())
+                    Walk(child);
+            }
         }
 
-        if (type == "text" && currentVerse > 0)
-        {
-            // Any text belonging to the current verse, including quoted speech.
-            currentText.Append(element.GetProperty("text").GetString());
-        }
+        foreach (var para in data.GetProperty("content").EnumerateArray())
+            Walk(para);
 
-        // Recurse into nested items (verses can contain sub-paragraphs).
-        if (element.TryGetProperty("items", out var items))
-        {
-            foreach (var child in items.EnumerateArray())
-                Walk(child);
-        }
+        // Add the final verse once traversal ends.
+        if (currentVerse > 0)
+            verses.Add(new BibleVerseDto(currentVerse, currentText.ToString().Trim()));
+
+        return new BibleChapterDto(reference, book, chapter, translation, copyright, verses);
     }
-
-    foreach (var para in data.GetProperty("content").EnumerateArray())
-        Walk(para);
-
-    // Add the final verse once traversal ends.
-    if (currentVerse > 0)
-        verses.Add(new BibleVerseDto(currentVerse, currentText.ToString().Trim()));
-
-    return new BibleChapterDto(reference, book, chapter, translation, copyright, verses);
-}
 }

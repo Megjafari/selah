@@ -1,33 +1,50 @@
 name: CI
+
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
+  lint:
+    uses: Megjafari/platform-pipelines/.github/workflows/reusable-lint.yml@v1
+    permissions:
+      contents: read
+
   backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: dotnet restore backend/BibleStudy.slnx
-      - run: dotnet build backend/BibleStudy.slnx --no-restore -c Release
-      - run: dotnet test backend/BibleStudy.slnx --no-build -c Release
+    uses: Megjafari/platform-pipelines/.github/workflows/reusable-dotnet-ci.yml@v1
+    permissions:
+      contents: read
+    with:
+      dotnet-version: "10.0.x"
+      working-directory: backend
 
   frontend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
+    uses: Megjafari/platform-pipelines/.github/workflows/reusable-node-ci.yml@v1
+    permissions:
+      contents: read
+    with:
+      node-version: "22"
+      working-directory: frontend
+
+  codeql:
+    uses: Megjafari/platform-pipelines/.github/workflows/reusable-codeql.yml@v1
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      security-events: write
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    uses: Megjafari/platform-pipelines/.github/workflows/reusable-dependency-review.yml@v1
+    permissions:
+      contents: read
+      pull-requests: write
