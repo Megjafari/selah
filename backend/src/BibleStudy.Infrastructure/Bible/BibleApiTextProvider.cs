@@ -1,13 +1,22 @@
 using System.Text.Json;
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Interfaces;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 
 namespace BibleStudy.Infrastructure.Bible;
 
 public class BibleApiTextProvider : IBibleTextProvider
 {
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(24);
+
+    // USFM book ids as used by API.Bible: GEN, EXO, 1SA, 2KI, JHN, ...
+    private static readonly Regex BookIdPattern = new("^[1-4]?[A-Z]{2,3}$", RegexOptions.Compiled);
+    private const int MaxChapter = 150;
+
     private readonly HttpClient _httpClient;
+    private readonly IMemoryCache _cache;
 
     // Maps a user-facing translation code to its API.Bible bible ID.
     private static readonly Dictionary<string, string> Translations = new(StringComparer.OrdinalIgnoreCase)
@@ -16,57 +25,77 @@ public class BibleApiTextProvider : IBibleTextProvider
         ["skb"] = "fa4317c59f0825e0-01"
     };
 
-    public BibleApiTextProvider(HttpClient httpClient, IConfiguration configuration)
+    public BibleApiTextProvider(HttpClient httpClient, IConfiguration configuration, IMemoryCache cache)
     {
         _httpClient = httpClient;
+        _cache = cache;
         _httpClient.BaseAddress = new Uri("https://api.scripture.api.bible/");
         _httpClient.DefaultRequestHeaders.Add("api-key", configuration["BibleApi:ApiKey"]);
     }
 
-    public async Task<BibleChapterDto> GetChapterAsync(string book, int chapter, string translation)
+    public Task<BibleChapterDto> GetChapterAsync(string book, int chapter, string translation)
     {
-        if (!Translations.TryGetValue(translation, out var bibleId))
-            throw new ArgumentException($"Unknown translation '{translation}'.");
+        var bibleId = ResolveTranslation(translation);
+        ValidateBook(book);
+        if (chapter < 1 || chapter > MaxChapter)
+            throw new ArgumentException($"Chapter must be between 1 and {MaxChapter}.");
 
         var url = $"v1/bibles/{bibleId}/chapters/{book}.{chapter}" +
                   "?content-type=json&include-verse-numbers=true";
 
+        return GetCachedAsync(url, $"{book} {chapter} ({translation})",
+            json => ParseChapter(json, book, chapter, translation));
+    }
+
+    public Task<IEnumerable<BibleBookDto>> GetBooksAsync(string translation)
+    {
+        var bibleId = ResolveTranslation(translation);
+
+        return GetCachedAsync($"v1/bibles/{bibleId}/books", $"books ({translation})", ParseBooks);
+    }
+
+    public Task<IEnumerable<int>> GetChaptersAsync(string book, string translation)
+    {
+        var bibleId = ResolveTranslation(translation);
+        ValidateBook(book);
+
+        return GetCachedAsync($"v1/bibles/{bibleId}/books/{book}/chapters",
+            $"chapters for {book} ({translation})", ParseChapters);
+    }
+
+    private static string ResolveTranslation(string translation)
+    {
+        if (!Translations.TryGetValue(translation, out var bibleId))
+            throw new ArgumentException("Unknown translation.");
+        return bibleId;
+    }
+
+    // The book id is placed in the upstream URL path, so it must never contain
+    // anything but a plain book code (no '/', '.', '..', query characters).
+    private static void ValidateBook(string book)
+    {
+        if (string.IsNullOrEmpty(book) || !BookIdPattern.IsMatch(book))
+            throw new ArgumentException("Unknown book.");
+    }
+
+    // Scripture text does not change, so responses are cached. This keeps the
+    // API.Bible quota safe and makes repeated reads instant.
+    private async Task<T> GetCachedAsync<T>(string url, string description, Func<string, T> parse)
+    {
+        if (_cache.TryGetValue(url, out T? cached) && cached is not null)
+            return cached;
+
         var response = await _httpClient.GetAsync(url);
-
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException(
-                $"Failed to fetch {book} {chapter} ({translation}): {response.StatusCode}");
+                $"Failed to fetch {description}: {(int)response.StatusCode} {response.StatusCode}",
+                null, response.StatusCode);
 
         var json = await response.Content.ReadAsStringAsync();
-        return ParseChapter(json, book, chapter, translation);
-    }
+        var result = parse(json);
 
-    public async Task<IEnumerable<BibleBookDto>> GetBooksAsync(string translation)
-    {
-        if (!Translations.TryGetValue(translation, out var bibleId))
-            throw new ArgumentException($"Unknown translation '{translation}'.");
-
-        var response = await _httpClient.GetAsync($"v1/bibles/{bibleId}/books");
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException(
-                $"Failed to fetch books ({translation}): {response.StatusCode}");
-
-        var json = await response.Content.ReadAsStringAsync();
-        return ParseBooks(json);
-    }
-
-    public async Task<IEnumerable<int>> GetChaptersAsync(string book, string translation)
-    {
-        if (!Translations.TryGetValue(translation, out var bibleId))
-            throw new ArgumentException($"Unknown translation '{translation}'.");
-
-        var response = await _httpClient.GetAsync($"v1/bibles/{bibleId}/books/{book}/chapters");
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException(
-                $"Failed to fetch chapters for {book} ({translation}): {response.StatusCode}");
-
-        var json = await response.Content.ReadAsStringAsync();
-        return ParseChapters(json);
+        _cache.Set(url, result, CacheDuration);
+        return result;
     }
 
     private static IEnumerable<BibleBookDto> ParseBooks(string json)
