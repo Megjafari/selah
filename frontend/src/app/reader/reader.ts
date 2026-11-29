@@ -1,7 +1,9 @@
-import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, HostListener } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { environment } from '../../environments/environment';
+import { BibleReference, Note } from '../notes/notes-api';
+import { NoteEditor } from '../notes/note-editor';
 
 interface Verse {
   verse: number;
@@ -26,15 +28,6 @@ interface Highlight {
   endVerse: number;
 }
 
-interface Note {
-  id: number;
-  content: string;
-  book: string;
-  chapter: number;
-  startVerse: number;
-  endVerse: number;
-}
-
 interface ChapterProgress {
   book: string;
   chapter: number;
@@ -43,7 +36,7 @@ interface ChapterProgress {
 
 @Component({
   selector: 'app-reader',
-  imports: [],
+  imports: [NoteEditor],
   templateUrl: './reader.html',
   styleUrl: './reader.css',
 })
@@ -64,8 +57,17 @@ export class Reader implements OnInit {
   chapterRead = signal(false);
   totalChapters = signal(0);
 
-  noteDraft = signal<string>('');
   writingNote = signal(false);
+  editingSelectedNote = signal(false);
+
+  // The selected verses as a reference for a new note.
+  menuReference = computed<BibleReference | null>(() => {
+    const sel = this.menuVerses();
+    const ch = this.chapter();
+    return sel && ch
+      ? { book: ch.book, chapter: ch.chapter, startVerse: sel.start, endVerse: sel.end }
+      : null;
+  });
 
   private dragging = signal(false);
   private dragStart = signal<number | null>(null);
@@ -139,8 +141,8 @@ export class Reader implements OnInit {
     this.dragEnd.set(verse);
     this.menuVerses.set(null);
     this.writingNote.set(false);
-    this.noteDraft.set('');
     this.selectedNote.set(null);
+    this.editingSelectedNote.set(false);
     this.selectedHighlight.set(null);
   }
 
@@ -216,7 +218,7 @@ export class Reader implements OnInit {
   }
 
   noteForVerse(verse: number): Note | null {
-    return this.notes().find((n) => verse >= n.startVerse && verse <= n.endVerse) ?? null;
+    return this.notes().find((n) => verse >= n.startVerse! && verse <= n.endVerse!) ?? null;
   }
 
   clearSelection() {
@@ -225,7 +227,6 @@ export class Reader implements OnInit {
     this.dragEnd.set(null);
     this.tapStart.set(null);
     this.writingNote.set(false);
-    this.noteDraft.set('');
   }
 
   @HostListener('document:mousedown', ['$event'])
@@ -260,29 +261,17 @@ export class Reader implements OnInit {
     this.writingNote.set(true);
   }
 
-  saveNote() {
-    const sel = this.menuVerses();
+  onNoteSaved() {
     const ch = this.chapter();
-    if (!sel || !ch || !this.noteDraft().trim()) return;
-
-    this.http
-      .post(`${environment.apiUrl}/api/notes`, {
-        content: this.noteDraft(),
-        book: ch.book,
-        chapter: ch.chapter,
-        startVerse: sel.start,
-        endVerse: sel.end,
-      })
-      .subscribe(() => {
-        this.load(ch.book, String(ch.chapter));
-        this.noteDraft.set('');
-        this.writingNote.set(false);
-        this.clearSelection();
-      });
+    if (ch) this.load(ch.book, String(ch.chapter));
+    this.clearSelection();
+    this.selectedNote.set(null);
+    this.editingSelectedNote.set(false);
   }
 
   closeNote() {
     this.selectedNote.set(null);
+    this.editingSelectedNote.set(false);
   }
 
   deleteNote() {

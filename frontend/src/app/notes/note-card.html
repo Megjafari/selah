@@ -1,0 +1,70 @@
+<article class="rounded-xl p-4" style="background: var(--color-surface)">
+  <div class="flex items-baseline justify-between gap-3 mb-1">
+    <p class="text-sm font-semibold" style="color: var(--color-accent)">
+      {{ reference() ?? (note().kind === 'quote' ? 'Quote' : 'Reflection') }}
+    </p>
+    <time
+      class="text-xs shrink-0"
+      style="color: var(--color-muted)"
+      [attr.datetime]="note().createdAt"
+    >
+      {{ note().createdAt | date: 'mediumDate' }}
+    </time>
+  </div>
+
+  @if (note().kind === 'quote') {
+    <blockquote
+      class="mb-2 leading-relaxed italic border-l-2 pl-3"
+      style="border-color: var(--color-accent)"
+    >
+      {{ note().content }}
+    </blockquote>
+    @if (note().attribution) {
+      <p class="text-sm mb-3" style="color: var(--color-muted)">— {{ note().attribution }}</p>
+    }
+  } @else {
+    <p class="mb-3 leading-relaxed whitespace-pre-line">{{ note().content }}</p>
+  }
+
+  @if (note().boards.length > 0) {
+    <div class="flex flex-wrap gap-1.5 mb-3">
+      @for (board of note().boards; track board.id) {
+        <a
+          [routerLink]="['/boards', board.id]"
+          class="rounded-full px-2.5 py-0.5 text-xs border hover:opacity-70"
+          style="border-color: var(--color-border); color: var(--color-muted)"
+          >{{ board.name }}</a
+        >
+      }
+    </div>
+  }
+
+  <div class="flex flex-wrap gap-2">
+    @if (note().book) {
+      <button
+        type="button"
+        (click)="readInContext()"
+        class="rounded-lg px-3 py-1.5 text-sm"
+        style="background: var(--color-accent); color: #fff"
+      >
+        Read in context
+      </button>
+    }
+    <button
+      type="button"
+      (click)="edit.emit(note())"
+      class="rounded-lg px-3 py-1.5 text-sm"
+      style="background: var(--color-bg)"
+    >
+      Edit
+    </button>
+    <button
+      type="button"
+      (click)="delete.emit(note())"
+      class="rounded-lg px-3 py-1.5 text-sm"
+      style="color: var(--color-muted)"
+    >
+      Delete
+    </button>
+  </div>
+</article>

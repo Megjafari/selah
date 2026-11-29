@@ -1,0 +1,142 @@
+<div class="space-y-6">
+  <a routerLink="/boards" class="text-sm hover:opacity-70" style="color: var(--color-muted)"
+    >← Boards</a
+  >
+
+  @if (notFound()) {
+    <p style="color: var(--color-muted)">This board does not exist.</p>
+  } @else if (board(); as b) {
+    @if (editingBoard()) {
+      <section
+        class="rounded-xl p-4 space-y-3"
+        style="background: var(--color-surface)"
+        aria-label="Edit board"
+      >
+        <input
+          [value]="name()"
+          (input)="name.set($any($event.target).value)"
+          (keydown.enter)="saveBoard()"
+          maxlength="100"
+          aria-label="Board name"
+          class="w-full rounded-lg px-3 py-2 text-xl font-semibold"
+          style="background: var(--color-bg); color: var(--color-text)"
+        />
+        <textarea
+          [value]="description()"
+          (input)="description.set($any($event.target).value)"
+          rows="2"
+          maxlength="1000"
+          aria-label="Board description"
+          placeholder="What is this board about? (optional)"
+          class="w-full rounded-lg px-3 py-2 text-sm"
+          style="background: var(--color-bg); color: var(--color-text)"
+        ></textarea>
+        @if (error()) {
+          <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
+        }
+        <div class="flex gap-2">
+          <button
+            type="button"
+            (click)="saveBoard()"
+            [disabled]="!name().trim()"
+            class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+            style="background: var(--color-accent); color: #fff"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            (click)="editingBoard.set(false)"
+            class="rounded-lg px-3 py-1.5 text-sm"
+            style="color: var(--color-muted)"
+          >
+            Cancel
+          </button>
+        </div>
+      </section>
+    } @else {
+      <header class="space-y-2">
+        <h1 class="text-4xl font-bold break-words">{{ b.name }}</h1>
+        @if (b.description) {
+          <p class="leading-relaxed" style="color: var(--color-muted)">{{ b.description }}</p>
+        }
+        <div class="flex flex-wrap gap-2 pt-1">
+          @if (!creating()) {
+            <button
+              type="button"
+              (click)="creating.set(true); editingNoteId.set(null)"
+              class="rounded-lg px-3 py-1.5 text-sm"
+              style="background: var(--color-accent); color: #fff"
+            >
+              New note
+            </button>
+          }
+          <button
+            type="button"
+            (click)="startEdit()"
+            class="rounded-lg px-3 py-1.5 text-sm"
+            style="background: var(--color-surface)"
+          >
+            Edit board
+          </button>
+          <button
+            type="button"
+            (click)="deleteBoard()"
+            class="rounded-lg px-3 py-1.5 text-sm"
+            style="color: var(--color-muted)"
+          >
+            Delete board
+          </button>
+        </div>
+        @if (error()) {
+          <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
+        }
+      </header>
+    }
+
+    @if (creating()) {
+      <section
+        class="rounded-xl p-4"
+        style="background: var(--color-surface)"
+        aria-label="New note"
+      >
+        <app-note-editor
+          [presetBoardIds]="[b.id]"
+          (saved)="onNoteSaved()"
+          (cancelled)="creating.set(false)"
+        />
+      </section>
+    }
+
+    @if (notes().length === 0 && !creating()) {
+      <p style="color: var(--color-muted)">
+        No notes on this board yet. Add one here, or pick this board when you write a note.
+      </p>
+    }
+
+    <div class="space-y-3">
+      @for (note of notes(); track note.id) {
+        @if (editingNoteId() === note.id) {
+          <section
+            class="rounded-xl p-4"
+            style="background: var(--color-surface)"
+            aria-label="Edit note"
+          >
+            <app-note-editor
+              [note]="note"
+              (saved)="onNoteSaved()"
+              (cancelled)="editingNoteId.set(null)"
+            />
+          </section>
+        } @else {
+          <app-note-card
+            [note]="note"
+            [bookNames]="bookNames()"
+            (edit)="editingNoteId.set($event.id); creating.set(false)"
+            (delete)="deleteNote($event)"
+          />
+        }
+      }
+    </div>
+  }
+</div>

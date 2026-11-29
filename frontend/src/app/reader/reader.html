@@ -88,10 +88,10 @@
       <button (click)="startNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Note</button>
       <button (click)="clearSelection()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Cancel</button>
     } @else {
-      <input [value]="noteDraft()" (input)="noteDraft.set($any($event.target).value)" placeholder="Write a note"
-        class="rounded-lg px-3 py-1.5 text-sm flex-1 min-w-0" style="background: var(--color-bg); color: var(--color-text)" />
-      <button (click)="saveNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Save</button>
-      <button (click)="clearSelection()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Cancel</button>
+      <div class="w-full">
+        <app-note-editor [reference]="menuReference()" [compact]="true"
+          (saved)="onNoteSaved()" (cancelled)="clearSelection()" />
+      </div>
     }
   </div>
 }
@@ -99,11 +99,30 @@
 @if (selectedNote(); as note) {
   <div class="selection-menu fixed bottom-4 left-0 right-0 mx-auto rounded-xl px-4 py-3 shadow-lg w-[90vw] max-w-md z-50"
        style="background: var(--color-surface); border: 1px solid var(--color-border)">
-    <p class="mb-3">{{ note.content }}</p>
-    <div class="flex gap-2">
-      <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
-      <button (click)="closeNote()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
-    </div>
+    @if (editingSelectedNote()) {
+      <app-note-editor [note]="note" [compact]="true" (saved)="onNoteSaved()" (cancelled)="editingSelectedNote.set(false)" />
+    } @else {
+      @if (note.kind === 'quote') {
+        <blockquote class="mb-1 italic border-l-2 pl-3" style="border-color: var(--color-accent)">{{ note.content }}</blockquote>
+        @if (note.attribution) {
+          <p class="text-sm mb-3" style="color: var(--color-muted)">— {{ note.attribution }}</p>
+        }
+      } @else {
+        <p class="mb-3 whitespace-pre-line">{{ note.content }}</p>
+      }
+      @if (note.boards.length > 0) {
+        <div class="flex flex-wrap gap-1.5 mb-3">
+          @for (board of note.boards; track board.id) {
+            <span class="rounded-full px-2.5 py-0.5 text-xs border" style="border-color: var(--color-border); color: var(--color-muted)">{{ board.name }}</span>
+          }
+        </div>
+      }
+      <div class="flex gap-2">
+        <button (click)="editingSelectedNote.set(true)" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Edit</button>
+        <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+        <button (click)="closeNote()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
+      </div>
+    }
   </div>
 }
 
