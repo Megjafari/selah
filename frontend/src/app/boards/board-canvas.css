@@ -1,0 +1,73 @@
+:host {
+  display: block;
+}
+
+.canvas-shell {
+  height: 100%;
+  min-height: 320px;
+  border: 1px solid var(--color-border);
+}
+
+.canvas-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  /* Dot grid so movement is visible on an empty canvas. */
+  background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.canvas-viewport:active {
+  cursor: grabbing;
+}
+
+.canvas-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.canvas-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  cursor: move;
+  transition: box-shadow 120ms ease;
+}
+
+.canvas-card:focus-visible,
+.canvas-card-active {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.15);
+}
+
+.canvas-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.canvas-toolbar {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+.canvas-tool {
+  min-width: 2rem;
+  height: 2rem;
+  border-radius: 0.375rem;
+}
+
+.canvas-tool:hover {
+  background: var(--color-surface);
+}

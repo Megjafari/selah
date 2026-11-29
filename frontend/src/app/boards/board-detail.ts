@@ -1,18 +1,37 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { Board, Note, NotesApi, errorMessage } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
 import { NoteEditor } from '../notes/note-editor';
+import { BoardCanvas } from './board-canvas';
+import { Layout } from '../layout/layout';
+
+export type BoardView = 'list' | 'canvas';
+const VIEW_KEY = 'boardView';
+
+function readSavedView(): BoardView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'canvas' ? 'canvas' : 'list';
+  } catch {
+    return 'list';
+  }
+}
 
 @Component({
   selector: 'app-board-detail',
-  imports: [NoteCard, NoteEditor, RouterLink],
+  imports: [NoteCard, NoteEditor, RouterLink, BoardCanvas, NgTemplateOutlet],
   templateUrl: './board-detail.html',
+  host: {
+    // In canvas mode the page fills the screen and the canvas takes the rest.
+    '[class]': "isCanvas() ? 'flex flex-col flex-1 min-h-0' : 'block'",
+  },
 })
-export class BoardDetail implements OnInit {
+export class BoardDetail implements OnInit, OnDestroy {
   private api = inject(NotesApi);
+  private layout = inject(Layout);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -27,6 +46,16 @@ export class BoardDetail implements OnInit {
   description = signal('');
 
   creating = signal(false);
+  viewMode = signal<BoardView>(readSavedView());
+  isCanvas = computed(() => this.viewMode() === 'canvas' && !this.notFound());
+
+  constructor() {
+    effect(() => this.layout.fullBleed.set(this.isCanvas()));
+  }
+
+  ngOnDestroy() {
+    this.layout.fullBleed.set(false);
+  }
   editingNoteId = signal<number | null>(null);
 
   bookNames = toSignal(this.api.bookNames$.pipe(catchError(() => of({}))), {
@@ -53,6 +82,15 @@ export class BoardDetail implements OnInit {
       error: () => this.notFound.set(true),
     });
     this.api.listNotes({ boardId: id }).subscribe((notes) => this.notes.set(notes));
+  }
+
+  setView(view: BoardView) {
+    this.viewMode.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Remembering the view is a convenience only.
+    }
   }
 
   startEdit() {

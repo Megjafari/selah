@@ -1,0 +1,91 @@
+<div
+  class="canvas-shell rounded-xl overflow-hidden relative"
+  style="background: var(--color-surface)"
+>
+  <div
+    #viewport
+    class="canvas-viewport"
+    role="application"
+    aria-label="Board canvas. Drag cards to arrange them, drag the background to move around."
+    (pointerdown)="onBackgroundPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+    (wheel)="onWheel($event)"
+  >
+    <div class="canvas-world" [style.transform]="worldTransform()">
+      @for (note of notes(); track note.id) {
+        <article
+          class="canvas-card rounded-xl p-3"
+          tabindex="0"
+          [class.canvas-card-active]="activeNoteId() === note.id"
+          [style.width.px]="cardWidth"
+          [style.z-index]="zIndex(note.id)"
+          [style.transform]="
+            'translate(' + position(note.id).x + 'px, ' + position(note.id).y + 'px)'
+          "
+          [attr.aria-label]="
+            (reference(note) ?? (note.kind === 'quote' ? 'Quote' : 'Reflection')) +
+            '. Arrow keys move the card.'
+          "
+          (pointerdown)="onCardPointerDown($event, note)"
+          (keydown)="onCardKeydown($event, note)"
+          (focus)="bringToFront(note.id)"
+        >
+          <p class="text-xs font-semibold mb-1" style="color: var(--color-accent)">
+            {{ reference(note) ?? (note.kind === 'quote' ? 'Quote' : 'Reflection') }}
+          </p>
+          @if (note.kind === 'quote') {
+            <blockquote
+              class="canvas-text italic border-l-2 pl-2 text-sm leading-snug"
+              style="border-color: var(--color-accent)"
+            >
+              {{ note.content }}
+            </blockquote>
+            @if (note.attribution) {
+              <p class="text-xs mt-1" style="color: var(--color-muted)">— {{ note.attribution }}</p>
+            }
+          } @else {
+            <p class="canvas-text text-sm leading-snug whitespace-pre-line">{{ note.content }}</p>
+          }
+        </article>
+      }
+    </div>
+
+    @if (loaded() && notes().length === 0) {
+      <p
+        class="absolute inset-0 flex items-center justify-center text-sm pointer-events-none"
+        style="color: var(--color-muted)"
+      >
+        No notes on this board yet.
+      </p>
+    }
+  </div>
+
+  <div
+    class="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg px-1 py-1 text-sm canvas-toolbar"
+  >
+    <button type="button" (click)="zoomBy(1 / 1.2)" class="canvas-tool" aria-label="Zoom out">
+      −
+    </button>
+    <span class="w-12 text-center tabular-nums" aria-live="polite">{{ zoomPercent() }}%</span>
+    <button type="button" (click)="zoomBy(1.2)" class="canvas-tool" aria-label="Zoom in">+</button>
+    <button type="button" (click)="fit()" class="canvas-tool px-2" aria-label="Fit all cards">
+      Fit
+    </button>
+  </div>
+
+  <p class="absolute bottom-3 left-3 text-xs" style="color: var(--color-muted)" aria-live="polite">
+    @switch (saveState()) {
+      @case ('saving') {
+        Saving…
+      }
+      @case ('saved') {
+        Saved
+      }
+      @case ('error') {
+        <span style="color: #b3412e">Could not save the layout</span>
+      }
+    }
+  </p>
+</div>

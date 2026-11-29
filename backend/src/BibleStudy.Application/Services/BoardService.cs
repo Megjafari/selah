@@ -9,6 +9,8 @@ public class BoardService : IBoardService
 {
     public const int MaxNameLength = 100;
     public const int MaxDescriptionLength = 1000;
+    public const int MaxLayoutPositions = 1000;
+    public const double MaxCoordinate = 1_000_000;
 
     private readonly IBoardRepository _repository;
     private readonly INoteRepository _notes;
@@ -104,6 +106,48 @@ public class BoardService : IBoardService
         await GetOwnedNoteAsync(noteId);
         await _repository.RemoveLinkAsync(boardId, noteId);
     }
+
+    public async Task<IEnumerable<BoardNotePositionDto>> GetLayoutAsync(int boardId)
+    {
+        await GetOwnedBoardAsync(boardId);
+        var links = await _repository.GetLinksAsync(boardId);
+        return links
+            .Where(bn => bn.X is not null && bn.Y is not null)
+            .Select(bn => new BoardNotePositionDto(bn.NoteId, bn.X!.Value, bn.Y!.Value))
+            .ToList();
+    }
+
+    // Saves card positions on the board's canvas. Only notes already on the
+    // board can be placed; positions for other notes are rejected.
+    public async Task UpdateLayoutAsync(int boardId, UpdateBoardLayoutDto dto)
+    {
+        await GetOwnedBoardAsync(boardId);
+
+        var positions = dto.Positions ?? [];
+        if (positions.Count > MaxLayoutPositions)
+            throw new ArgumentException($"At most {MaxLayoutPositions} positions can be saved at once.");
+
+        if (positions.Any(p => !IsValidCoordinate(p.X) || !IsValidCoordinate(p.Y)))
+            throw new ArgumentException("Positions must be finite numbers within the canvas.");
+
+        if (positions.Select(p => p.NoteId).Distinct().Count() != positions.Count)
+            throw new ArgumentException("Each note can only be placed once.");
+
+        var links = (await _repository.GetLinksAsync(boardId)).ToDictionary(bn => bn.NoteId);
+        if (positions.Any(p => !links.ContainsKey(p.NoteId)))
+            throw new ArgumentException("One or more notes are not on this board.");
+
+        foreach (var position in positions)
+        {
+            links[position.NoteId].X = Math.Round(position.X, 1);
+            links[position.NoteId].Y = Math.Round(position.Y, 1);
+        }
+
+        await _repository.SaveChangesAsync();
+    }
+
+    private static bool IsValidCoordinate(double value)
+        => double.IsFinite(value) && Math.Abs(value) <= MaxCoordinate;
 
     private async Task<Board> GetOwnedBoardAsync(int id)
     {

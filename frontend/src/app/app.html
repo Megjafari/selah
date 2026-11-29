@@ -1,55 +1,111 @@
-@if (auth.isLoggedIn()) {
-  <!-- Desktop top nav -->
-  <nav class="hidden sm:flex items-center gap-4 px-6 py-4 border-b" style="border-color: var(--color-border)">
-    <a routerLink="/" class="hover:opacity-70">Home</a>
-    <a routerLink="/reader" class="hover:opacity-70">Reader</a>
-    <a routerLink="/notes" class="hover:opacity-70">Notes</a>
-    <a routerLink="/boards" class="hover:opacity-70">Boards</a>
-    <a routerLink="/history" class="hover:opacity-70">History</a>
-    <a routerLink="/profile" class="hover:opacity-70">Profile</a>
-    <button (click)="toggleTheme()" class="ml-auto hover:opacity-70">
-      {{ isDark() ? 'Light' : 'Dark' }}
-    </button>
-    <button (click)="logout()" class="hover:opacity-70">Log out</button>
-  </nav>
-}
+<div class="sm:flex min-h-dvh">
+  @if (auth.isLoggedIn()) {
+    <!-- Desktop sidebar -->
+    <aside
+      class="sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-dvh border-r"
+      [class.sidebar-collapsed]="layout.sidebarCollapsed()"
+      style="border-color: var(--color-border)"
+    >
+      <div class="flex items-center gap-2 px-4 h-16 shrink-0">
+        @if (!layout.sidebarCollapsed()) {
+          <span class="text-xl font-bold tracking-wide">Selah</span>
+        } @else {
+          <span class="text-xl font-bold mx-auto" aria-label="Selah">S</span>
+        }
+      </div>
 
-<div class="max-w-4xl mx-auto p-6 pb-24 sm:pb-6">
-  <router-outlet></router-outlet>
+      <nav class="flex flex-col gap-1 px-2" aria-label="Main">
+        @for (item of navItems; track item.path) {
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="sidebar-active"
+            [routerLinkActiveOptions]="{ exact: !!item.exact }"
+            class="sidebar-link"
+            [attr.title]="layout.sidebarCollapsed() ? item.label : null"
+            [attr.aria-label]="layout.sidebarCollapsed() ? item.label : null"
+          >
+            <app-nav-icon [name]="item.icon" />
+            @if (!layout.sidebarCollapsed()) {
+              <span>{{ item.label }}</span>
+            }
+          </a>
+        }
+      </nav>
+
+      <div class="mt-auto flex flex-col gap-1 px-2 pb-4">
+        <button
+          type="button"
+          (click)="toggleTheme()"
+          class="sidebar-link"
+          [attr.title]="isDark() ? 'Light mode' : 'Dark mode'"
+          [attr.aria-label]="isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        >
+          <app-nav-icon [name]="isDark() ? 'sun' : 'moon'" />
+          @if (!layout.sidebarCollapsed()) {
+            <span>{{ isDark() ? 'Light' : 'Dark' }}</span>
+          }
+        </button>
+        <button
+          type="button"
+          (click)="logout()"
+          class="sidebar-link"
+          title="Log out"
+          aria-label="Log out"
+        >
+          <app-nav-icon name="logout" />
+          @if (!layout.sidebarCollapsed()) {
+            <span>Log out</span>
+          }
+        </button>
+        <button
+          type="button"
+          (click)="layout.toggleSidebar()"
+          class="sidebar-link"
+          [attr.aria-expanded]="!layout.sidebarCollapsed()"
+          [attr.title]="
+            (layout.sidebarCollapsed() ? 'Expand' : 'Collapse') + ' sidebar (Ctrl/⌘ + B)'
+          "
+          [attr.aria-label]="layout.sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
+        >
+          <app-nav-icon [name]="layout.sidebarCollapsed() ? 'expand' : 'collapse'" />
+          @if (!layout.sidebarCollapsed()) {
+            <span>Collapse</span>
+          }
+        </button>
+      </div>
+    </aside>
+  }
+
+  <main class="flex-1 min-w-0">
+    <!-- One outlet; only the frame changes, so pages are not recreated. -->
+    <div
+      [class]="
+        layout.fullBleed()
+          ? 'h-dvh flex flex-col p-3 pb-24 sm:p-4'
+          : 'max-w-4xl mx-auto p-6 pb-24 sm:pb-6'
+      "
+    >
+      <router-outlet></router-outlet>
+    </div>
+  </main>
 </div>
 
 @if (auth.isLoggedIn()) {
   <!-- Mobile bottom dock -->
-  <nav class="sm:hidden fixed bottom-4 left-1/2 -translate-x-1/2 flex justify-around items-center gap-2 px-4 py-3 rounded-full z-40 dock-glass">
-    <a routerLink="/" routerLinkActive="dock-active" [routerLinkActiveOptions]="{ exact: true }" class="dock-link p-2 rounded-full">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
-      </svg>
-    </a>
-    <a routerLink="/reader" routerLinkActive="dock-active" class="dock-link p-2 rounded-full">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-      </svg>
-    </a>
-    <a routerLink="/notes" routerLinkActive="dock-active" class="dock-link p-2 rounded-full">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-      </svg>
-    </a>
-    <a routerLink="/boards" routerLinkActive="dock-active" class="dock-link p-2 rounded-full" aria-label="Boards">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
-      </svg>
-    </a>
-    <a routerLink="/history" routerLinkActive="dock-active" class="dock-link p-2 rounded-full">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
-      </svg>
-    </a>
-    <a routerLink="/profile" routerLinkActive="dock-active" class="dock-link p-2 rounded-full">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
-      </svg>
-    </a>
+  <nav
+    class="sm:hidden fixed bottom-4 left-1/2 -translate-x-1/2 flex justify-around items-center gap-2 px-4 py-3 rounded-full z-40 dock-glass"
+    aria-label="Main"
+  >
+    @for (item of navItems; track item.path) {
+      <a
+        [routerLink]="item.path"
+        routerLinkActive="dock-active"
+        [routerLinkActiveOptions]="{ exact: !!item.exact }"
+        class="dock-link p-2 rounded-full"
+        [attr.aria-label]="item.label"
+      >
+        <app-nav-icon [name]="item.icon" [size]="24" />
+      </a>
+    }
   </nav>
 }

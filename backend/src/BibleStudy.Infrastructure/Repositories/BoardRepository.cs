@@ -64,6 +64,11 @@ public class BoardRepository : GenericRepository<Board>, IBoardRepository
             .Where(bn => bn.BoardId == boardId && bn.NoteId == noteId)
             .ExecuteDeleteAsync();
 
+    public async Task<IReadOnlyList<BoardNote>> GetLinksAsync(int boardId)
+        => await Context.BoardNotes.Where(bn => bn.BoardId == boardId).ToListAsync();
+
+    public Task SaveChangesAsync() => Context.SaveChangesAsync();
+
     // The unique (UserId, NormalizedName) index is the final guard against
     // duplicate names when two requests race past the service's check.
     public override async Task<Board> AddAsync(Board entity)

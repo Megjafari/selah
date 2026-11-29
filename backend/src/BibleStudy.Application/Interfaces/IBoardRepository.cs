@@ -16,4 +16,8 @@ public interface IBoardRepository : IGenericRepository<Board>
     Task<bool> LinkExistsAsync(int boardId, int noteId);
     Task AddLinkAsync(BoardNote link);
     Task RemoveLinkAsync(int boardId, int noteId);
+
+    // Tracked links of a board, for reading and updating canvas positions.
+    Task<IReadOnlyList<BoardNote>> GetLinksAsync(int boardId);
+    Task SaveChangesAsync();
 }

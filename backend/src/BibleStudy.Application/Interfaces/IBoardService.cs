@@ -12,4 +12,6 @@ public interface IBoardService
     Task DeleteAsync(int id);
     Task AddNoteAsync(int boardId, int noteId);
     Task RemoveNoteAsync(int boardId, int noteId);
+    Task<IEnumerable<BoardNotePositionDto>> GetLayoutAsync(int boardId);
+    Task UpdateLayoutAsync(int boardId, UpdateBoardLayoutDto dto);
 }
