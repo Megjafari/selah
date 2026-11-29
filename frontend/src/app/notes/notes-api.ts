@@ -22,9 +22,18 @@ export interface Note {
   chapter: number | null;
   startVerse: number | null;
   endVerse: number | null;
+  // Library notes can be on a book in the user's library, at a place in it.
+  libraryBookId?: number | null;
+  libraryBookTitle?: string | null;
+  location?: string | null;
   createdAt: string;
   updatedAt: string | null;
   boards: NoteBoard[];
+}
+
+export interface LibrarySource {
+  libraryBookId: number;
+  location: string;
 }
 
 export interface BibleReference {
@@ -42,6 +51,8 @@ export interface NoteInput {
   attribution: string;
   boardIds: number[];
   reference: BibleReference | null;
+  // Replaced as sent on update, like the reference.
+  librarySource?: LibrarySource | null;
 }
 
 export interface NoteQuery {
@@ -51,6 +62,7 @@ export interface NoteQuery {
   boardId?: number;
   kind?: NoteKind;
   q?: string;
+  libraryBookId?: number;
 }
 
 export interface Board {
@@ -61,8 +73,10 @@ export interface Board {
   noteCount: number;
   workspace: NoteWorkspace;
   kind: BoardKind;
-  // For book boards: the book (a USFM id such as ROM for the Bible).
+  // For book boards: the book (a USFM id such as ROM for the Bible),
+  // or the library book's id.
   book: string | null;
+  libraryBookId?: number | null;
 }
 
 export interface BoardQuery {
@@ -172,6 +186,12 @@ function toNoteBody(input: NoteInput) {
     attribution: input.kind === 'quote' ? input.attribution.trim() : '',
     boardIds: input.boardIds,
     ...(input.reference ?? {}),
+    ...(input.librarySource
+      ? {
+          libraryBookId: input.librarySource.libraryBookId,
+          location: input.librarySource.location.trim(),
+        }
+      : {}),
   };
 }
 
@@ -221,4 +241,12 @@ export function formatReference(
       ? `${note.startVerse}`
       : `${note.startVerse}–${note.endVerse}`;
   return `${name} ${note.chapter}:${verses}`;
+}
+
+// "Mere Christianity · p. 42" for a note on a library book.
+export function formatLibrarySource(
+  note: Pick<Note, 'libraryBookTitle' | 'location'>,
+): string | null {
+  if (!note.libraryBookTitle) return null;
+  return note.location ? `${note.libraryBookTitle} · ${note.location}` : note.libraryBookTitle;
 }

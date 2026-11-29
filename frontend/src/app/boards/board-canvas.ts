@@ -10,7 +10,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { CardPosition, Note, NotesApi, formatReference } from '../notes/notes-api';
+import {
+  CardPosition,
+  Note,
+  NotesApi,
+  formatLibrarySource,
+  formatReference,
+} from '../notes/notes-api';
 
 interface Point {
   x: number;
@@ -111,8 +117,9 @@ export class BoardCanvas implements OnDestroy {
     this.flushSave();
   }
 
+  // Where the note comes from: a Bible passage or a library book.
   reference(note: Note): string | null {
-    return formatReference(note, this.bookNames());
+    return formatReference(note, this.bookNames()) ?? formatLibrarySource(note);
   }
 
   position(noteId: number): Point {

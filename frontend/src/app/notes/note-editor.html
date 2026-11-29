@@ -43,6 +43,36 @@
     />
   }
 
+  @if (isLibrary()) {
+    <div class="flex flex-col sm:flex-row gap-2">
+      <select
+        [value]="libraryBookId() ?? ''"
+        (change)="setLibraryBook($any($event.target).value)"
+        aria-label="Book"
+        class="flex-1 min-w-0 rounded-lg px-3 py-2 text-sm"
+        style="background: var(--color-bg); color: var(--color-text)"
+      >
+        <option value="">No book</option>
+        @for (book of libraryBooks(); track book.id) {
+          <option [value]="book.id" [selected]="book.id === libraryBookId()">
+            {{ book.title }}
+          </option>
+        }
+      </select>
+      @if (libraryBookId() !== null) {
+        <input
+          [value]="location()"
+          (input)="location.set($any($event.target).value)"
+          maxlength="100"
+          aria-label="Where in the book"
+          placeholder="Where? e.g. p. 42 or ch. 3"
+          class="sm:w-48 rounded-lg px-3 py-2 text-sm"
+          style="background: var(--color-bg); color: var(--color-text)"
+        />
+      }
+    </div>
+  }
+
   <div>
     <p class="text-sm mb-2" style="color: var(--color-muted)">Boards</p>
     <div class="flex flex-wrap gap-2">

@@ -104,7 +104,8 @@
       >
         <app-note-editor
           [workspace]="b.workspace"
-          [presetBoardIds]="[b.id]"
+          [presetBoardIds]="isBook() ? [] : [b.id]"
+          [presetLibraryBookId]="b.libraryBookId ?? null"
           (saved)="onNoteSaved()"
           (cancelled)="creating.set(false)"
         />
@@ -178,7 +179,24 @@
     </ng-template>
 
     <ng-template #actions>
-      @if (isBook()) {
+      @if (isLibraryBook()) {
+        <a
+          [routerLink]="['/library/books', b.libraryBookId]"
+          class="rounded-lg px-3 py-1.5 text-sm"
+          style="background: var(--color-accent); color: #fff"
+          >Open book</a
+        >
+        @if (!creating()) {
+          <button
+            type="button"
+            (click)="creating.set(true); editingNoteId.set(null)"
+            class="rounded-lg px-3 py-1.5 text-sm"
+            style="background: var(--color-surface)"
+          >
+            New note
+          </button>
+        }
+      } @else if (isBook()) {
         <a
           [routerLink]="['/reader', b.book]"
           class="rounded-lg px-3 py-1.5 text-sm"

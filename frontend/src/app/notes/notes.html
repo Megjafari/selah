@@ -16,7 +16,8 @@
   @if (creating()) {
     <section class="rounded-xl p-4" style="background: var(--color-surface)" aria-label="New note">
       <app-note-editor
-        workspace="bible"
+        [workspace]="workspace"
+        [presetLibraryBookId]="libraryBookId()"
         [presetBoardIds]="boardId() !== null ? [boardId()!] : []"
         (saved)="onSaved()"
         (cancelled)="creating.set(false)"
@@ -35,23 +36,39 @@
       class="flex-1 min-w-0 rounded-lg px-3 py-2"
       style="background: var(--color-surface); color: var(--color-text)"
     />
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
       <select
         [value]="kind()"
         (change)="setKind($any($event.target).value)"
         aria-label="Filter by type"
-        class="rounded-lg px-3 py-2 flex-1"
+        class="rounded-lg px-3 py-2 flex-1 min-w-[8rem]"
         style="background: var(--color-surface); color: var(--color-text)"
       >
         <option value="">All types</option>
         <option value="reflection">Reflections</option>
         <option value="quote">Quotes</option>
       </select>
+      @if (workspace === 'library') {
+        <select
+          [value]="libraryBookId() ?? ''"
+          (change)="setLibraryBook($any($event.target).value)"
+          aria-label="Filter by book"
+          class="rounded-lg px-3 py-2 flex-1 min-w-[8rem]"
+          style="background: var(--color-surface); color: var(--color-text)"
+        >
+          <option value="">All books</option>
+          @for (book of libraryBooks(); track book.id) {
+            <option [value]="book.id" [selected]="book.id === libraryBookId()">
+              {{ book.title }}
+            </option>
+          }
+        </select>
+      }
       <select
         [value]="boardId() ?? ''"
         (change)="setBoard($any($event.target).value)"
         aria-label="Filter by board"
-        class="rounded-lg px-3 py-2 flex-1 min-w-0"
+        class="rounded-lg px-3 py-2 flex-1 min-w-[8rem]"
         style="background: var(--color-surface); color: var(--color-text)"
       >
         <option value="">All boards</option>
@@ -74,7 +91,12 @@
       </p>
     } @else {
       <p style="color: var(--color-muted)">
-        No notes yet. Write one here, or select verses in the reader.
+        @if (workspace === 'library') {
+          No notes yet. Write one here, or open a book in
+          <a routerLink="/library/books" class="underline">Books</a>.
+        } @else {
+          No notes yet. Write one here, or select verses in the reader.
+        }
       </p>
     }
   }

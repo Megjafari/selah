@@ -1,0 +1,162 @@
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import {
+  BookSearchResult,
+  LibraryApi,
+  LibraryBook,
+  ReadingStatus,
+  STATUSES,
+  STATUS_LABEL,
+  fromSearchResult,
+} from './library-api';
+import { errorMessage } from '../notes/notes-api';
+import { BookCover } from './book-cover';
+
+type Filter = ReadingStatus | 'all';
+
+// Library > Books: find books on Open Library, add them, and browse your own.
+@Component({
+  selector: 'app-library-books',
+  imports: [RouterLink, BookCover],
+  templateUrl: './library-books.html',
+})
+export class LibraryBooks implements OnInit, OnDestroy {
+  private api = inject(LibraryApi);
+  private router = inject(Router);
+
+  readonly STATUS_LABEL = STATUS_LABEL;
+  readonly filters: Filter[] = ['all', ...STATUSES];
+
+  books = signal<LibraryBook[]>([]);
+  loading = signal(true);
+  error = signal('');
+  filter = signal<Filter>('all');
+
+  query = signal('');
+  results = signal<BookSearchResult[]>([]);
+  searching = signal(false);
+  searchError = signal('');
+  addingKey = signal<string | null>(null);
+
+  manual = signal(false);
+  manualTitle = signal('');
+  manualAuthors = signal('');
+
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  private searchSeq = 0;
+
+  // Open Library work id -> the user's copy, to show "In your library".
+  owned = computed(
+    () =>
+      new Map(
+        this.books()
+          .filter((b) => b.openLibraryKey)
+          .map((b) => [b.openLibraryKey!, b]),
+      ),
+  );
+
+  shown = computed(() => {
+    const filter = this.filter();
+    return filter === 'all' ? this.books() : this.books().filter((b) => b.status === filter);
+  });
+
+  count(filter: Filter): number {
+    return filter === 'all'
+      ? this.books().length
+      : this.books().filter((b) => b.status === filter).length;
+  }
+
+  filterLabel(filter: Filter): string {
+    return filter === 'all' ? 'All' : STATUS_LABEL[filter];
+  }
+
+  ngOnInit() {
+    this.api.listBooks().subscribe({
+      next: (books) => {
+        this.books.set(books);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Could not load your books.');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  ngOnDestroy() {
+    clearTimeout(this.searchTimer);
+  }
+
+  onQuery(value: string) {
+    this.query.set(value);
+    clearTimeout(this.searchTimer);
+    if (value.trim().length < 2) {
+      this.searchSeq++;
+      this.results.set([]);
+      this.searching.set(false);
+      this.searchError.set('');
+      return;
+    }
+    this.searchTimer = setTimeout(() => this.runSearch(), 400);
+  }
+
+  runSearch() {
+    const q = this.query().trim();
+    if (q.length < 2) return;
+
+    const seq = ++this.searchSeq;
+    this.searching.set(true);
+    this.searchError.set('');
+    this.api.search(q).subscribe({
+      next: (results) => {
+        if (seq !== this.searchSeq) return;
+        this.results.set(results);
+        this.searching.set(false);
+      },
+      error: (err) => {
+        if (seq !== this.searchSeq) return;
+        this.results.set([]);
+        this.searching.set(false);
+        this.searchError.set(
+          err?.status === 429
+            ? 'Too many searches. Wait a moment and try again.'
+            : 'Book search is unavailable right now.',
+        );
+      },
+    });
+  }
+
+  clearSearch() {
+    this.onQuery('');
+  }
+
+  authors(result: BookSearchResult): string {
+    return result.authors.join(', ');
+  }
+
+  add(result: BookSearchResult) {
+    this.addingKey.set(result.key);
+    this.searchError.set('');
+    this.api.addBook(fromSearchResult(result)).subscribe({
+      next: (book) => {
+        this.addingKey.set(null);
+        this.books.update((books) => [book, ...books]);
+      },
+      error: (err) => {
+        this.addingKey.set(null);
+        this.searchError.set(errorMessage(err, 'Could not add the book.'));
+      },
+    });
+  }
+
+  addManual() {
+    const title = this.manualTitle().trim();
+    if (!title) return;
+
+    this.error.set('');
+    this.api.addBook({ title, authors: this.manualAuthors().trim() || null }).subscribe({
+      next: (book) => this.router.navigate(['/library/books', book.id]),
+      error: (err) => this.error.set(errorMessage(err, 'Could not add the book.')),
+    });
+  }
+}

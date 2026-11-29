@@ -1,0 +1,110 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { LibraryBooks } from './library-books';
+import { environment } from '../../environments/environment';
+
+describe('LibraryBooks', () => {
+  let http: HttpTestingController;
+  const base = `${environment.apiUrl}/api/library`;
+
+  const owned = {
+    id: 1,
+    openLibraryKey: 'OL1W',
+    title: 'Mere Christianity',
+    authors: 'C.S. Lewis',
+    coverId: null,
+    status: 'reading',
+    rating: 5,
+    noteCount: 0,
+  };
+  const result = (key: string, title: string) => ({
+    key,
+    title,
+    authors: ['Someone'],
+    firstPublishYear: 1950,
+    coverId: null,
+    pageCount: null,
+  });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [LibraryBooks],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  function create() {
+    const fixture = TestBed.createComponent(LibraryBooks);
+    fixture.detectChanges();
+    http.expectOne(`${base}/books`).flush([owned]);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('shows your books with status and filters them', () => {
+    const fixture = create();
+    const page = fixture.componentInstance;
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Mere Christianity');
+    expect(page.count('reading')).toBe(1);
+
+    page.filter.set('finished');
+    expect(page.shown()).toEqual([]);
+  });
+
+  it('searches after a pause, marks books you own and adds new ones', () => {
+    const fixture = create();
+    const page = fixture.componentInstance;
+
+    page.onQuery('lewis');
+    vi.advanceTimersByTime(399);
+    http.expectNone((r) => r.url === `${base}/search`);
+    vi.advanceTimersByTime(1);
+    const search = http.expectOne((r) => r.url === `${base}/search`);
+    expect(search.request.params.get('q')).toBe('lewis');
+    search.flush([result('OL1W', 'Mere Christianity'), result('OL2W', 'The Great Divorce')]);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('In your library');
+
+    page.add(page.results()[1]);
+    const add = http.expectOne(`${base}/books`);
+    expect(add.request.body).toMatchObject({ title: 'The Great Divorce', openLibraryKey: 'OL2W' });
+    add.flush({
+      ...owned,
+      id: 2,
+      openLibraryKey: 'OL2W',
+      title: 'The Great Divorce',
+      status: 'wantToRead',
+    });
+
+    expect(page.books().map((b) => b.title)).toEqual(['The Great Divorce', 'Mere Christianity']);
+  });
+
+  it('does not search for fewer than 2 characters', () => {
+    const page = create().componentInstance;
+    page.onQuery('a');
+    vi.advanceTimersByTime(1000);
+    http.expectNone((r) => r.url === `${base}/search`);
+  });
+
+  it('explains when search is rate limited', () => {
+    const page = create().componentInstance;
+    page.onQuery('lewis');
+    vi.advanceTimersByTime(400);
+    http
+      .expectOne((r) => r.url === `${base}/search`)
+      .flush('', { status: 429, statusText: 'Too Many Requests' });
+
+    expect(page.searchError()).toContain('Too many searches');
+  });
+});

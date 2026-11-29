@@ -1,18 +1,26 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { of, catchError } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Board, Note, NoteKind, NoteQuery, NotesApi, boardsForNote } from './notes-api';
+import { LibraryApi, LibraryBook } from '../library/library-api';
 import { NoteCard } from './note-card';
 import { NoteEditor } from './note-editor';
 
 @Component({
   selector: 'app-notes',
-  imports: [NoteCard, NoteEditor],
+  imports: [NoteCard, NoteEditor, RouterLink],
   templateUrl: './notes.html',
   styleUrl: './notes.css',
 })
 export class Notes implements OnInit, OnDestroy {
   private api = inject(NotesApi);
+  private library = inject(LibraryApi);
+  private route = inject(ActivatedRoute);
+
+  // Bible > Notes or Library > Notes, from the route.
+  readonly workspace: 'bible' | 'library' =
+    this.route.snapshot.data['workspace'] === 'library' ? 'library' : 'bible';
 
   notes = signal<Note[]>([]);
   boards = signal<Board[]>([]);
@@ -22,6 +30,8 @@ export class Notes implements OnInit, OnDestroy {
   search = signal('');
   kind = signal<NoteKind | ''>('');
   boardId = signal<number | null>(null);
+  libraryBookId = signal<number | null>(null);
+  libraryBooks = signal<LibraryBook[]>([]);
 
   creating = signal(false);
   editingId = signal<number | null>(null);
@@ -35,13 +45,20 @@ export class Notes implements OnInit, OnDestroy {
   ngOnInit() {
     this.load();
     this.loadBoards();
+    if (this.workspace === 'library') {
+      this.library.listBooks().subscribe({
+        next: (books) =>
+          this.libraryBooks.set([...books].sort((a, b) => a.title.localeCompare(b.title))),
+        error: () => this.libraryBooks.set([]),
+      });
+    }
   }
 
-  // The Bible notes page: Bible notes, filtered by Bible or shared boards.
+  // This workspace's notes, filtered by its own or shared boards.
   private loadBoards() {
     this.api
       .listBoards({ kind: 'board' })
-      .subscribe((boards) => this.boards.set(boardsForNote(boards, 'bible')));
+      .subscribe((boards) => this.boards.set(boardsForNote(boards, this.workspace)));
   }
 
   ngOnDestroy() {
@@ -49,12 +66,18 @@ export class Notes implements OnInit, OnDestroy {
   }
 
   hasFilters(): boolean {
-    return this.search().trim() !== '' || this.kind() !== '' || this.boardId() !== null;
+    return (
+      this.search().trim() !== '' ||
+      this.kind() !== '' ||
+      this.boardId() !== null ||
+      this.libraryBookId() !== null
+    );
   }
 
   load() {
     const query: NoteQuery = {
-      workspace: 'bible',
+      workspace: this.workspace,
+      libraryBookId: this.libraryBookId() ?? undefined,
       q: this.search().trim() || undefined,
       kind: this.kind() || undefined,
       boardId: this.boardId() ?? undefined,
@@ -90,7 +113,13 @@ export class Notes implements OnInit, OnDestroy {
     this.load();
   }
 
+  setLibraryBook(value: string) {
+    this.libraryBookId.set(value ? Number(value) : null);
+    this.load();
+  }
+
   clearFilters() {
+    this.libraryBookId.set(null);
     this.search.set('');
     this.kind.set('');
     this.boardId.set(null);
