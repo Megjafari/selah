@@ -8,7 +8,14 @@ import { Component } from '@angular/core';
 @Component({ template: '' })
 class Blank {}
 
-const boardRoutes = ['boards', 'boards/:id', 'bible/boards', 'bible/boards/:id'].map((path) => ({
+const boardRoutes = [
+  'boards',
+  'boards/:id',
+  'bible/boards',
+  'bible/boards/:id',
+  'library/boards',
+  'library/boards/:id',
+].map((path) => ({
   path,
   component: Blank,
 }));
@@ -117,5 +124,33 @@ describe('BoardDetail', () => {
     expect(text).toContain('← Bible boards');
     expect(text).not.toContain('Edit board');
     expect(text).not.toContain('Delete board');
+  });
+
+  it('shows a library book canvas by its title, with a way to the book and to add notes', () => {
+    localStorage.setItem('boardView', 'list');
+    const fixture = TestBed.createComponent(BoardDetail);
+    fixture.detectChanges();
+    http.expectOne(`${base}/api/bible/books?translation=kjv`).flush([]);
+    http.expectOne(`${base}/api/boards/3`).flush({
+      id: 3,
+      name: 'Mere Christianity',
+      description: null,
+      createdAt: '',
+      noteCount: 0,
+      workspace: 'library',
+      kind: 'book',
+      book: null,
+      libraryBookId: 5,
+    });
+    http.expectOne((r) => r.url === `${base}/api/notes`).flush([]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const text = el.textContent ?? '';
+
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Mere Christianity');
+    expect(el.querySelector('a[href="/library/books/5"]')?.textContent).toContain('Open book');
+    expect(text).toContain('← Library boards');
+    expect(text).not.toContain('Edit board');
+    expect(fixture.componentInstance.isLibraryBook()).toBe(true);
   });
 });

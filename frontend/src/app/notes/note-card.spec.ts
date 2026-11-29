@@ -55,4 +55,28 @@ describe('NoteCard', () => {
     expect(text).toContain('Romans 5:20–21');
     expect(text).toContain('Read in context');
   });
+
+  it('links a note on a library book to the book, with its location', () => {
+    const fixture = TestBed.createComponent(NoteCard);
+    fixture.componentRef.setInput('note', {
+      ...quote,
+      workspace: 'library',
+      libraryBookId: 5,
+      libraryBookTitle: 'Mere Christianity',
+      location: 'ch. 8',
+    });
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/library/books/5"]');
+
+    expect(link?.textContent?.trim()).toBe('Mere Christianity · ch. 8');
+  });
+
+  it('hides edit and delete when actions are off', () => {
+    const fixture = TestBed.createComponent(NoteCard);
+    fixture.componentRef.setInput('note', quote);
+    fixture.componentRef.setInput('showActions', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Edit');
+  });
 });

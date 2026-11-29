@@ -1,0 +1,176 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  LibraryApi,
+  LibraryBook as Book,
+  LibraryBookUpdate,
+  ReadingStatus,
+  STATUSES,
+  STATUS_LABEL,
+  toUpdate,
+} from './library-api';
+import { Note, NotesApi, boardPath, errorMessage } from '../notes/notes-api';
+import { NoteCard } from '../notes/note-card';
+import { NoteEditor } from '../notes/note-editor';
+import { BookCover } from './book-cover';
+import { StarRating } from './star-rating';
+
+// One book in the library: status, rating, its notes and a way to its canvas.
+@Component({
+  selector: 'app-library-book',
+  imports: [DatePipe, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
+  templateUrl: './library-book.html',
+})
+export class LibraryBookPage implements OnInit {
+  private api = inject(LibraryApi);
+  private notesApi = inject(NotesApi);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+
+  readonly STATUSES = STATUSES;
+  readonly STATUS_LABEL = STATUS_LABEL;
+
+  bookId = signal(0);
+  book = signal<Book | null>(null);
+  notes = signal<Note[]>([]);
+  notFound = signal(false);
+  error = signal('');
+
+  editing = signal(false);
+  title = signal('');
+  authors = signal('');
+
+  creating = signal(false);
+  editingNoteId = signal<number | null>(null);
+  openingCanvas = signal(false);
+
+  ngOnInit() {
+    this.route.params.subscribe((params) => {
+      this.bookId.set(Number(params['id']));
+      this.editing.set(false);
+      this.creating.set(false);
+      this.editingNoteId.set(null);
+      this.load();
+    });
+  }
+
+  load() {
+    const id = this.bookId();
+    this.api.getBook(id).subscribe({
+      next: (book) => {
+        this.book.set(book);
+        this.notFound.set(false);
+      },
+      error: () => this.notFound.set(true),
+    });
+    this.loadNotes();
+  }
+
+  private loadNotes() {
+    this.notesApi
+      .listNotes({ libraryBookId: this.bookId() })
+      .subscribe((notes) => this.notes.set(notes));
+  }
+
+  // Saves right away and rolls back if the server refuses.
+  private save(changes: Partial<LibraryBookUpdate>) {
+    const book = this.book();
+    if (!book) return;
+
+    const update = toUpdate(book, changes);
+    const finishing = update.status === 'finished' && book.status !== 'finished';
+    this.book.set({
+      ...book,
+      ...update,
+      finishedAt:
+        update.status !== 'finished'
+          ? null
+          : finishing
+            ? new Date().toISOString()
+            : book.finishedAt,
+    });
+    this.error.set('');
+    this.api.updateBook(book.id, update).subscribe({
+      error: (err) => {
+        this.book.set(book);
+        this.error.set(errorMessage(err, 'Could not save the book.'));
+      },
+    });
+  }
+
+  setStatus(status: ReadingStatus) {
+    if (this.book()?.status !== status) this.save({ status });
+  }
+
+  setRating(rating: number | null) {
+    this.save({ rating });
+  }
+
+  startEdit() {
+    const book = this.book();
+    if (!book) return;
+    this.title.set(book.title);
+    this.authors.set(book.authors ?? '');
+    this.editing.set(true);
+  }
+
+  saveEdit() {
+    const title = this.title().trim();
+    if (!title) return;
+    this.save({ title, authors: this.authors().trim() || null });
+    this.editing.set(false);
+  }
+
+  openCanvas() {
+    this.openingCanvas.set(true);
+    this.api.getBookBoard(this.bookId()).subscribe({
+      next: (board) => {
+        this.openingCanvas.set(false);
+        try {
+          localStorage.setItem('boardView', 'canvas');
+        } catch {
+          // The board page falls back to its default view.
+        }
+        this.router.navigate(boardPath(board));
+      },
+      error: () => {
+        this.openingCanvas.set(false);
+        this.error.set('Could not open the canvas.');
+      },
+    });
+  }
+
+  remove() {
+    const book = this.book();
+    if (!book) return;
+    const notes = book.noteCount > 0 ? ' Its notes are kept and stay under Library > Notes.' : '';
+    if (!confirm(`Remove "${book.title}" from your library? Its canvas is deleted.${notes}`)) {
+      return;
+    }
+
+    this.api.deleteBook(book.id).subscribe({
+      next: () => this.router.navigate(['/library/books']),
+      error: () => this.error.set('Could not remove the book.'),
+    });
+  }
+
+  onNoteSaved() {
+    this.creating.set(false);
+    this.editingNoteId.set(null);
+    this.loadNotes();
+    this.refreshCount();
+  }
+
+  deleteNote(note: Note) {
+    if (!confirm('Delete this note everywhere? This cannot be undone.')) return;
+    this.notesApi.deleteNote(note.id).subscribe(() => {
+      this.loadNotes();
+      this.refreshCount();
+    });
+  }
+
+  private refreshCount() {
+    this.api.getBook(this.bookId()).subscribe((book) => this.book.set(book));
+  }
+}

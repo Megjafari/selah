@@ -18,6 +18,10 @@ import { WorkspaceHome } from './workspace/workspace-home';
 import { ComingSoon, ComingSoonData } from './workspace/coming-soon';
 import { Layout, Workspace } from './layout/layout';
 import { WORKSPACES } from './layout/workspaces';
+import { LibraryHome } from './library/library-home';
+import { LibraryBooks } from './library/library-books';
+import { LibraryBookPage } from './library/library-book';
+import { LibraryBoards } from './library/library-boards';
 
 // route data: `workspace` switches the sidebar to that workspace when the page
 // opens. Pages without it (Shared Canvas, Search, Settings) keep the current one.
@@ -73,35 +77,17 @@ export const routes: Routes = [
   { path: 'read-books', component: ReadBooks, canActivate: [authGuard], data: bible },
 
   // Selah Library
+  { path: 'library', component: LibraryHome, canActivate: [authGuard], data: library },
+  { path: 'library/books', component: LibraryBooks, canActivate: [authGuard], data: library },
   {
-    path: 'library',
-    ...soon('library', {
-      title: 'Library',
-      description:
-        'What you are reading now, what you have finished, and your latest thoughts on them.',
-    }),
+    path: 'library/books/:id',
+    component: LibraryBookPage,
+    canActivate: [authGuard],
+    data: library,
   },
-  {
-    path: 'library/books',
-    ...soon('library', {
-      title: 'Books',
-      description: 'Add any book, rate it, and keep quotes, notes and a canvas for each one.',
-    }),
-  },
-  {
-    path: 'library/notes',
-    ...soon('library', {
-      title: 'Notes',
-      description: 'All your notes and quotes from your books.',
-    }),
-  },
-  {
-    path: 'library/boards',
-    ...soon('library', {
-      title: 'Boards',
-      description: 'Boards that gather thoughts and quotes on one subject from several books.',
-    }),
-  },
+  { path: 'library/notes', component: Notes, canActivate: [authGuard], data: library },
+  { path: 'library/boards', component: LibraryBoards, canActivate: [authGuard], data: library },
+  { path: 'library/boards/:id', component: BoardDetail, canActivate: [authGuard], data: library },
 
   // Your space: shared by both workspaces
   { path: 'boards', component: Boards, canActivate: [authGuard] },

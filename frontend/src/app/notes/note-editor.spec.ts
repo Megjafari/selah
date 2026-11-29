@@ -135,4 +135,76 @@ describe('NoteEditor', () => {
     expect(req.request.body.workspace).toBe('shared');
     req.flush({});
   });
+
+  describe('in the Library workspace', () => {
+    const book = (id: number, title: string) => ({ id, title, status: 'reading' });
+
+    function createLibrary(inputs: Record<string, unknown>) {
+      const fixture = create(inputs);
+      http.expectOne(`${base}/api/library/books`).flush([book(2, 'Walden'), book(1, 'Mere Christianity')]);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('lists library books and sends the chosen book with its location', () => {
+      const fixture = createLibrary({ workspace: 'library', presetLibraryBookId: 1 });
+      const editor = fixture.componentInstance;
+      expect(editor.libraryBooks().map((b) => b.title)).toEqual(['Mere Christianity', 'Walden']);
+      expect(editor.libraryBookId()).toBe(1);
+
+      editor.content.set('Pride is the great sin');
+      editor.location.set(' ch. 8 ');
+      editor.save();
+
+      const req = http.expectOne(`${base}/api/notes`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toMatchObject({
+        workspace: 'library',
+        libraryBookId: 1,
+        location: 'ch. 8',
+      });
+      req.flush({});
+    });
+
+    it('keeps the book and location of an existing note when saving', () => {
+      const note: Note = {
+        ...existing,
+        workspace: 'library',
+        book: null,
+        chapter: null,
+        startVerse: null,
+        endVerse: null,
+        libraryBookId: 2,
+        libraryBookTitle: 'Walden',
+        location: 'p. 3',
+        boards: [],
+      };
+      const editor = createLibrary({ note }).componentInstance;
+
+      editor.save();
+
+      const req = http.expectOne(`${base}/api/notes/7`);
+      expect(req.request.body).toMatchObject({ libraryBookId: 2, location: 'p. 3' });
+      expect(req.request.body.workspace).toBeUndefined();
+      req.flush(null);
+    });
+
+    it('sends no book when "No book" is picked', () => {
+      const editor = createLibrary({ workspace: 'library', presetLibraryBookId: 1 }).componentInstance;
+      editor.location.set('p. 1');
+      editor.setLibraryBook('');
+      editor.content.set('Standalone');
+      editor.save();
+
+      const req = http.expectOne(`${base}/api/notes`);
+      expect(req.request.body.libraryBookId).toBeUndefined();
+      expect(req.request.body.location).toBeUndefined();
+      req.flush({});
+    });
+  });
+
+  it('does not load library books for Bible notes', () => {
+    create({ workspace: 'bible' });
+    http.expectNone(`${base}/api/library/books`);
+  });
 });

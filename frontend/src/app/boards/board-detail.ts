@@ -49,13 +49,15 @@ export class BoardDetail implements OnInit, OnDestroy {
   viewMode = signal<BoardView>(readSavedView());
   isCanvas = computed(() => this.viewMode() === 'canvas' && !this.notFound());
   isBook = computed(() => this.board()?.kind === 'book');
+  isLibraryBook = computed(() => !!this.board()?.libraryBookId);
 
   // A book canvas is titled by the book's name ("Romans").
   displayName = computed(() => {
     const board = this.board();
     if (!board) return '';
-    return board.kind === 'book'
-      ? ((this.bookNames() as Record<string, string>)[board.book!] ?? board.book!)
+    // A library book's canvas carries the book's title.
+    return board.kind === 'book' && board.book
+      ? ((this.bookNames() as Record<string, string>)[board.book] ?? board.book)
       : board.name;
   });
 

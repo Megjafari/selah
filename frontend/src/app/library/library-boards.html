@@ -1,0 +1,73 @@
+<div class="space-y-6">
+  <h1 class="text-4xl font-bold">Boards</h1>
+
+  <div class="flex gap-1 text-sm" role="tablist" aria-label="Library boards">
+    @for (
+      option of [
+        { value: 'books', label: 'By book' },
+        { value: 'boards', label: 'Boards' },
+      ];
+      track option.value
+    ) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === option.value"
+        (click)="setTab($any(option.value))"
+        class="rounded-lg px-3 py-1.5"
+        [style.background]="tab() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'"
+        [style.color]="tab() === option.value ? '#fff' : 'var(--color-text)'"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  @if (tab() === 'books') {
+    <p style="color: var(--color-muted)">
+      Each book gets its own canvas with every note you write on it.
+    </p>
+
+    @if (error()) {
+      <p role="alert" style="color: #b3412e">{{ error() }}</p>
+    }
+
+    @if (!loading() && items().length === 0) {
+      <p style="color: var(--color-muted)">
+        No book canvases yet. Open a book in
+        <a routerLink="/library/books" class="underline">Books</a>
+        and write a note; that book shows up here.
+      </p>
+    }
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      @for (item of items(); track item.board.id) {
+        <a
+          [routerLink]="boardPath(item.board)"
+          class="flex items-center gap-3 rounded-xl p-3 hover:opacity-80 min-w-0"
+          style="background: var(--color-surface)"
+        >
+          <app-book-cover
+            class="w-10 h-14"
+            [coverId]="item.book?.coverId ?? null"
+            [title]="item.board.name"
+            size="S"
+          />
+          <div class="flex-1 min-w-0">
+            <h2 class="font-semibold break-words">{{ item.board.name }}</h2>
+            @if (item.book?.authors) {
+              <p class="text-sm truncate" style="color: var(--color-muted)">
+                {{ item.book?.authors }}
+              </p>
+            }
+          </div>
+          <span class="text-sm shrink-0" style="color: var(--color-muted)">
+            {{ item.board.noteCount }} {{ item.board.noteCount === 1 ? 'note' : 'notes' }}
+          </span>
+        </a>
+      }
+    </div>
+  } @else {
+    <app-boards workspace="library" [embedded]="true" />
+  }
+</div>

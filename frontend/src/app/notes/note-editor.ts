@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
+import { LibraryApi, LibraryBook } from '../library/library-api';
 import {
   BibleReference,
   Board,
@@ -13,16 +14,20 @@ import {
 
 // Create or edit a note: text, reflection/quote, attribution and boards.
 // The Bible reference is passed in (or taken from the note) and not edited here.
+// Library notes can also pick a book from the library and a place in it.
 @Component({
   selector: 'app-note-editor',
   templateUrl: './note-editor.html',
 })
 export class NoteEditor implements OnInit {
   private api = inject(NotesApi);
+  private library = inject(LibraryApi);
 
   note = input<Note | null>(null);
   reference = input<BibleReference | null>(null);
   presetBoardIds = input<number[]>([]);
+  // A new Library note starts on this book (e.g. when written on the book's page).
+  presetLibraryBookId = input<number | null>(null);
   // Where a new note belongs; an existing note keeps its own.
   workspace = input<NoteWorkspace>('bible');
   compact = input(false);
@@ -35,6 +40,9 @@ export class NoteEditor implements OnInit {
   attribution = signal('');
   selectedBoardIds = signal<number[]>([]);
   boards = signal<Board[]>([]);
+  libraryBooks = signal<LibraryBook[]>([]);
+  libraryBookId = signal<number | null>(null);
+  location = signal('');
   newBoardName = signal('');
   addingBoard = signal(false);
   saving = signal(false);
@@ -42,6 +50,7 @@ export class NoteEditor implements OnInit {
 
   isEdit = computed(() => this.note() !== null);
   noteWorkspace = computed(() => this.note()?.workspace ?? this.workspace());
+  isLibrary = computed(() => this.noteWorkspace() === 'library');
   canSave = computed(() => this.content().trim().length > 0 && !this.saving());
 
   ngOnInit() {
@@ -51,13 +60,29 @@ export class NoteEditor implements OnInit {
       this.kind.set(note.kind);
       this.attribution.set(note.attribution ?? '');
       this.selectedBoardIds.set(note.boards.map((b) => b.id));
+      this.libraryBookId.set(note.libraryBookId ?? null);
+      this.location.set(note.location ?? '');
     } else {
       this.selectedBoardIds.set([...this.presetBoardIds()]);
+      this.libraryBookId.set(this.presetLibraryBookId());
+    }
+
+    if (this.isLibrary()) {
+      this.library.listBooks().subscribe({
+        next: (books) =>
+          this.libraryBooks.set([...books].sort((a, b) => a.title.localeCompare(b.title))),
+        error: () => this.libraryBooks.set([]),
+      });
     }
 
     this.api
       .listBoards({ kind: 'board' })
       .subscribe((boards) => this.boards.set(boardsForNote(boards, this.noteWorkspace())));
+  }
+
+  setLibraryBook(value: string) {
+    this.libraryBookId.set(value ? Number(value) : null);
+    if (!value) this.location.set('');
   }
 
   isSelected(boardId: number): boolean {
@@ -110,6 +135,10 @@ export class NoteEditor implements OnInit {
       attribution: this.attribution(),
       boardIds: this.selectedBoardIds(),
       reference,
+      librarySource:
+        this.libraryBookId() !== null
+          ? { libraryBookId: this.libraryBookId()!, location: this.location() }
+          : null,
     };
 
     this.saving.set(true);
