@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Board> Boards => Set<Board>();
     public DbSet<BoardNote> BoardNotes => Set<BoardNote>();
+    public DbSet<LibraryBook> LibraryBooks => Set<LibraryBook>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Highlight> Highlights => Set<Highlight>();
@@ -70,6 +71,29 @@ public class AppDbContext : DbContext
             .HasForeignKey(b => b.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<User>()
+            .HasMany(u => u.LibraryBooks)
+            .WithOne(lb => lb.User)
+            .HasForeignKey(lb => lb.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<LibraryBook>(book =>
+        {
+            book.Property(b => b.OpenLibraryKey).HasMaxLength(20);
+            book.Property(b => b.Title).HasMaxLength(300).IsRequired();
+            book.Property(b => b.Authors).HasMaxLength(300);
+            book.Property(b => b.Status).HasConversion<string>().HasMaxLength(20);
+
+            // Each Open Library work at most once per user; hand-added books are free.
+            book.HasIndex(b => new { b.UserId, b.OpenLibraryKey })
+                .IsUnique()
+                .HasFilter("\"OpenLibraryKey\" IS NOT NULL");
+            book.HasIndex(b => new { b.UserId, b.Status });
+
+            book.ToTable(t => t.HasCheckConstraint(
+                "CK_LibraryBooks_Rating", "\"Rating\" IS NULL OR (\"Rating\" BETWEEN 1 AND 5)"));
+        });
+
         modelBuilder.Entity<Note>(note =>
         {
             note.Property(n => n.Kind)
@@ -88,6 +112,19 @@ public class AppDbContext : DbContext
             note.ToTable(t => t.HasCheckConstraint(
                 "CK_Notes_BibleReferenceWorkspace",
                 "\"Book\" IS NULL OR \"Workspace\" = 'Bible'"));
+
+            // A note on a library book always belongs to the Library workspace.
+            note.ToTable(t => t.HasCheckConstraint(
+                "CK_Notes_LibraryBookWorkspace",
+                "\"LibraryBookId\" IS NULL OR \"Workspace\" = 'Library'"));
+
+            note.Property(n => n.Location).HasMaxLength(100);
+
+            // Removing a book from the library keeps its notes as standalone Library notes.
+            note.HasOne(n => n.LibraryBook)
+                .WithMany(lb => lb.Notes)
+                .HasForeignKey(n => n.LibraryBookId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             note.HasIndex(n => new { n.UserId, n.Book, n.Chapter });
             note.HasIndex(n => new { n.UserId, n.Workspace });
@@ -110,10 +147,20 @@ public class AppDbContext : DbContext
             board.HasIndex(b => new { b.UserId, b.Workspace, b.BookRef })
                 .IsUnique()
                 .HasFilter("\"Kind\" = 'Book'");
+            board.HasIndex(b => b.LibraryBookId)
+                .IsUnique()
+                .HasFilter("\"LibraryBookId\" IS NOT NULL");
 
+            // A book board is for exactly one book: a Bible book or a library book.
             board.ToTable(t => t.HasCheckConstraint(
                 "CK_Boards_BookRef",
-                "(\"Kind\" = 'Book' AND \"BookRef\" IS NOT NULL) OR (\"Kind\" = 'Board' AND \"BookRef\" IS NULL)"));
+                "(\"Kind\" = 'Book' AND ((\"BookRef\" IS NOT NULL) <> (\"LibraryBookId\" IS NOT NULL))) OR " +
+                "(\"Kind\" = 'Board' AND \"BookRef\" IS NULL AND \"LibraryBookId\" IS NULL)"));
+
+            board.HasOne(b => b.LibraryBook)
+                .WithMany()
+                .HasForeignKey(b => b.LibraryBookId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // Deleting a board or a note removes only the link, never the other side.

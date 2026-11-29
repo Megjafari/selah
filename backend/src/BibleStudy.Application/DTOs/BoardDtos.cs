@@ -2,7 +2,8 @@ using BibleStudy.Domain.Entities;
 
 namespace BibleStudy.Application.DTOs;
 
-// Book: the book a Book board is for (a USFM id such as ROM), otherwise null.
+// Book: the Bible book a Book board is for (a USFM id such as ROM);
+// LibraryBookId: the library book a Library Book board is for.
 public record BoardDto(
     int Id,
     string Name,
@@ -11,7 +12,8 @@ public record BoardDto(
     int NoteCount,
     Workspace Workspace,
     BoardKind Kind,
-    string? Book);
+    string? Book,
+    int? LibraryBookId = null);
 
 // Workspace defaults to Shared. Book boards are created automatically.
 public record CreateBoardDto(string Name, string? Description = null, Workspace? Workspace = null);

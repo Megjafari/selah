@@ -14,16 +14,22 @@ public record NoteDto(
     int? Chapter,
     int? StartVerse,
     int? EndVerse,
+    int? LibraryBookId,
+    string? LibraryBookTitle,
+    string? Location,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     IReadOnlyList<NoteBoardDto> Boards);
 
 // Book/Chapter/StartVerse/EndVerse: all set for a note on a Bible passage,
 // all omitted for a standalone note. Kind defaults to Reflection.
-// Workspace defaults to Bible and cannot change later; a Bible reference
-// needs the Bible workspace.
+// LibraryBookId (with an optional Location such as "p. 42") ties the note to
+// a book in the caller's library instead. A note has at most one source.
+// Workspace defaults to Library when LibraryBookId is set, otherwise Bible,
+// and cannot change later. A Bible reference needs the Bible workspace and a
+// library book the Library workspace.
 // BoardIds: boards (owned by the caller) to put the note on. A note on a
-// verse is also put on its book's board automatically.
+// verse or a library book is also put on that book's board automatically.
 public record CreateNoteDto(
     string Content,
     string? Book = null,
@@ -33,12 +39,14 @@ public record CreateNoteDto(
     NoteKind? Kind = null,
     string? Attribution = null,
     IReadOnlyList<int>? BoardIds = null,
-    Workspace? Workspace = null);
+    Workspace? Workspace = null,
+    int? LibraryBookId = null,
+    string? Location = null);
 
-// Content and the Bible reference are replaced as sent (omit the reference to
-// make the note standalone). Kind, Attribution and BoardIds are left unchanged
+// Content, the Bible reference, LibraryBookId and Location are replaced as
+// sent (omit the source to make the note standalone). Kind, Attribution and BoardIds are left unchanged
 // when omitted; send "" to clear Attribution and [] to remove all boards
-// (book boards follow the Bible reference and are not affected).
+// (book boards follow the note's source and are not affected).
 public record UpdateNoteDto(
     string Content,
     string? Book = null,
@@ -47,7 +55,9 @@ public record UpdateNoteDto(
     int? EndVerse = null,
     NoteKind? Kind = null,
     string? Attribution = null,
-    IReadOnlyList<int>? BoardIds = null);
+    IReadOnlyList<int>? BoardIds = null,
+    int? LibraryBookId = null,
+    string? Location = null);
 
 public record NoteQuery(
     Workspace? Workspace = null,
@@ -55,4 +65,5 @@ public record NoteQuery(
     int? Chapter = null,
     int? BoardId = null,
     NoteKind? Kind = null,
-    string? Search = null);
+    string? Search = null,
+    int? LibraryBookId = null);

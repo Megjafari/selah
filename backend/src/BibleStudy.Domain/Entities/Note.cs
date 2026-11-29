@@ -15,12 +15,17 @@ public class Note
 
     // Optional Bible reference. Either all four are set or none are
     // (enforced in NoteService and by a check constraint in the database).
-    // A note has at most one source; a library book reference will be added
-    // later as another optional source.
+    // A note has at most one source: a Bible passage or a library book.
     public string? Book { get; set; }
     public int? Chapter { get; set; }
     public int? StartVerse { get; set; }
     public int? EndVerse { get; set; }
+
+    // Optional library book (Library workspace only), with an optional place
+    // in it such as "p. 42" or "Chapter 3".
+    public int? LibraryBookId { get; set; }
+    public LibraryBook? LibraryBook { get; set; }
+    public string? Location { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

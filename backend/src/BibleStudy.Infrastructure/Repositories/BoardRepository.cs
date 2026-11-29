@@ -47,6 +47,9 @@ public class BoardRepository : GenericRepository<Board>, IBoardRepository
         => Context.Boards.FirstOrDefaultAsync(b =>
             b.UserId == userId && b.Kind == BoardKind.Book && b.Workspace == workspace && b.BookRef == bookRef);
 
+    public Task<Board?> GetLibraryBookBoardAsync(int libraryBookId)
+        => Context.Boards.FirstOrDefaultAsync(b => b.Kind == BoardKind.Book && b.LibraryBookId == libraryBookId);
+
     public async Task<IReadOnlyList<Board>> GetOwnedAsync(int userId, IEnumerable<int> boardIds)
     {
         var ids = boardIds.ToList();
@@ -110,7 +113,7 @@ public class BoardRepository : GenericRepository<Board>, IBoardRepository
     }
 
     private static readonly System.Linq.Expressions.Expression<Func<Board, BoardDto>> ToDto = b =>
-        new BoardDto(b.Id, b.Name, b.Description, b.CreatedAt, b.BoardNotes.Count, b.Workspace, b.Kind, b.BookRef);
+        new BoardDto(b.Id, b.Name, b.Description, b.CreatedAt, b.BoardNotes.Count, b.Workspace, b.Kind, b.BookRef, b.LibraryBookId);
 
     private static bool IsUniqueViolation(DbUpdateException ex)
         => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
