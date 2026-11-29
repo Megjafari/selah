@@ -135,4 +135,80 @@ public class BoardServiceTests
 
         Assert.Equal(3, result!.Id);
     }
+
+    // ---- Canvas layout ----
+
+    private void OwnedBoardWithLinks(params BoardNote[] links)
+    {
+        _repository.GetByIdAsync(3).Returns(new Board { Id = 3, UserId = TestUserId });
+        _repository.GetLinksAsync(3).Returns(links);
+    }
+
+    [Fact]
+    public async Task UpdateLayoutAsync_SetsPositionsOfNotesOnTheBoard()
+    {
+        var a = new BoardNote { BoardId = 3, NoteId = 7 };
+        var b = new BoardNote { BoardId = 3, NoteId = 8, X = 10, Y = 10 };
+        OwnedBoardWithLinks(a, b);
+
+        await _service.UpdateLayoutAsync(3, new UpdateBoardLayoutDto([new(7, 120.04, -40.26)]));
+
+        Assert.Equal(120.0, a.X);
+        Assert.Equal(-40.3, a.Y);
+        Assert.Equal(10, b.X); // not sent, so unchanged
+        await _repository.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task UpdateLayoutAsync_RejectsNotesThatAreNotOnTheBoard()
+    {
+        OwnedBoardWithLinks(new BoardNote { BoardId = 3, NoteId = 7 });
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.UpdateLayoutAsync(3, new UpdateBoardLayoutDto([new(7, 0, 0), new(99, 0, 0)])));
+        await _repository.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Theory]
+    [InlineData(double.NaN, 0)]
+    [InlineData(double.PositiveInfinity, 0)]
+    [InlineData(0, 2_000_000)]
+    public async Task UpdateLayoutAsync_RejectsInvalidCoordinates(double x, double y)
+    {
+        OwnedBoardWithLinks(new BoardNote { BoardId = 3, NoteId = 7 });
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.UpdateLayoutAsync(3, new UpdateBoardLayoutDto([new(7, x, y)])));
+    }
+
+    [Fact]
+    public async Task UpdateLayoutAsync_RejectsDuplicateNotes()
+    {
+        OwnedBoardWithLinks(new BoardNote { BoardId = 3, NoteId = 7 });
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.UpdateLayoutAsync(3, new UpdateBoardLayoutDto([new(7, 0, 0), new(7, 1, 1)])));
+    }
+
+    [Fact]
+    public async Task UpdateLayoutAsync_ThrowsNotFound_ForAnotherUsersBoard()
+    {
+        _repository.GetByIdAsync(3).Returns(new Board { Id = 3, UserId = 999 });
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            _service.UpdateLayoutAsync(3, new UpdateBoardLayoutDto([])));
+        await _repository.DidNotReceive().GetLinksAsync(3);
+    }
+
+    [Fact]
+    public async Task GetLayoutAsync_ReturnsOnlyPlacedNotes()
+    {
+        OwnedBoardWithLinks(
+            new BoardNote { BoardId = 3, NoteId = 7, X = 1, Y = 2 },
+            new BoardNote { BoardId = 3, NoteId = 8 });
+
+        var layout = await _service.GetLayoutAsync(3);
+
+        Assert.Equal([new BoardNotePositionDto(7, 1, 2)], layout);
+    }
 }

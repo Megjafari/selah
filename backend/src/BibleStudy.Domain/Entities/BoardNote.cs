@@ -10,4 +10,9 @@ public class BoardNote
     public Note Note { get; set; } = null!;
 
     public DateTime AddedAt { get; set; }
+
+    // Where the note's card sits on this board's canvas. Null until the user
+    // places it; the same note can sit in different places on different boards.
+    public double? X { get; set; }
+    public double? Y { get; set; }
 }

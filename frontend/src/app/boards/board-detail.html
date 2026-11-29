@@ -92,6 +92,30 @@
           <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
         }
       </header>
+
+      <div class="flex gap-1 text-sm" role="tablist" aria-label="Board view">
+        @for (
+          option of [
+            { value: 'list', label: 'List' },
+            { value: 'canvas', label: 'Canvas' },
+          ];
+          track option.value
+        ) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="viewMode() === option.value"
+            (click)="setView($any(option.value))"
+            class="rounded-lg px-3 py-1.5"
+            [style.background]="
+              viewMode() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'
+            "
+            [style.color]="viewMode() === option.value ? '#fff' : 'var(--color-text)'"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
     }
 
     @if (creating()) {
@@ -108,35 +132,39 @@
       </section>
     }
 
-    @if (notes().length === 0 && !creating()) {
-      <p style="color: var(--color-muted)">
-        No notes on this board yet. Add one here, or pick this board when you write a note.
-      </p>
-    }
-
-    <div class="space-y-3">
-      @for (note of notes(); track note.id) {
-        @if (editingNoteId() === note.id) {
-          <section
-            class="rounded-xl p-4"
-            style="background: var(--color-surface)"
-            aria-label="Edit note"
-          >
-            <app-note-editor
-              [note]="note"
-              (saved)="onNoteSaved()"
-              (cancelled)="editingNoteId.set(null)"
-            />
-          </section>
-        } @else {
-          <app-note-card
-            [note]="note"
-            [bookNames]="bookNames()"
-            (edit)="editingNoteId.set($event.id); creating.set(false)"
-            (delete)="deleteNote($event)"
-          />
-        }
+    @if (viewMode() === 'canvas') {
+      <app-board-canvas [boardId]="b.id" [notes]="notes()" [bookNames]="bookNames()" />
+    } @else {
+      @if (notes().length === 0 && !creating()) {
+        <p style="color: var(--color-muted)">
+          No notes on this board yet. Add one here, or pick this board when you write a note.
+        </p>
       }
-    </div>
+
+      <div class="space-y-3">
+        @for (note of notes(); track note.id) {
+          @if (editingNoteId() === note.id) {
+            <section
+              class="rounded-xl p-4"
+              style="background: var(--color-surface)"
+              aria-label="Edit note"
+            >
+              <app-note-editor
+                [note]="note"
+                (saved)="onNoteSaved()"
+                (cancelled)="editingNoteId.set(null)"
+              />
+            </section>
+          } @else {
+            <app-note-card
+              [note]="note"
+              [bookNames]="bookNames()"
+              (edit)="editingNoteId.set($event.id); creating.set(false)"
+              (delete)="deleteNote($event)"
+            />
+          }
+        }
+      </div>
+    }
   }
 </div>

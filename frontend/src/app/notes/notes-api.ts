@@ -55,6 +55,12 @@ export interface Board {
   noteCount: number;
 }
 
+export interface CardPosition {
+  noteId: number;
+  x: number;
+  y: number;
+}
+
 export interface BoardInput {
   name: string;
   description: string;
@@ -119,6 +125,14 @@ export class NotesApi {
 
   deleteBoard(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/boards/${id}`);
+  }
+
+  getLayout(boardId: number): Observable<CardPosition[]> {
+    return this.http.get<CardPosition[]>(`${this.base}/api/boards/${boardId}/layout`);
+  }
+
+  saveLayout(boardId: number, positions: CardPosition[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/api/boards/${boardId}/layout`, { positions });
   }
 }
 

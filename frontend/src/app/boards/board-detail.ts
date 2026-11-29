@@ -5,10 +5,22 @@ import { catchError, of } from 'rxjs';
 import { Board, Note, NotesApi, errorMessage } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
 import { NoteEditor } from '../notes/note-editor';
+import { BoardCanvas } from './board-canvas';
+
+export type BoardView = 'list' | 'canvas';
+const VIEW_KEY = 'boardView';
+
+function readSavedView(): BoardView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'canvas' ? 'canvas' : 'list';
+  } catch {
+    return 'list';
+  }
+}
 
 @Component({
   selector: 'app-board-detail',
-  imports: [NoteCard, NoteEditor, RouterLink],
+  imports: [NoteCard, NoteEditor, RouterLink, BoardCanvas],
   templateUrl: './board-detail.html',
 })
 export class BoardDetail implements OnInit {
@@ -27,6 +39,7 @@ export class BoardDetail implements OnInit {
   description = signal('');
 
   creating = signal(false);
+  viewMode = signal<BoardView>(readSavedView());
   editingNoteId = signal<number | null>(null);
 
   bookNames = toSignal(this.api.bookNames$.pipe(catchError(() => of({}))), {
@@ -53,6 +66,15 @@ export class BoardDetail implements OnInit {
       error: () => this.notFound.set(true),
     });
     this.api.listNotes({ boardId: id }).subscribe((notes) => this.notes.set(notes));
+  }
+
+  setView(view: BoardView) {
+    this.viewMode.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Remembering the view is a convenience only.
+    }
   }
 
   startEdit() {

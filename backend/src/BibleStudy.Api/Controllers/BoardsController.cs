@@ -75,6 +75,20 @@ public class BoardsController : ControllerBase
             return NoContent();
         });
 
+    // Canvas card positions. Notes on the board without a position are not listed.
+    [HttpGet("{id}/layout")]
+    public Task<ActionResult<IEnumerable<BoardNotePositionDto>>> GetLayout(int id)
+        => Handle<IEnumerable<BoardNotePositionDto>>(async () => Ok(await _boardService.GetLayoutAsync(id)));
+
+    // Saves positions for some or all notes on the board (others keep theirs).
+    [HttpPut("{id}/layout")]
+    public Task<ActionResult<BoardDto>> UpdateLayout(int id, UpdateBoardLayoutDto dto)
+        => Handle<BoardDto>(async () =>
+        {
+            await _boardService.UpdateLayoutAsync(id, dto);
+            return NoContent();
+        });
+
     private async Task<ActionResult<T>> Handle<T>(Func<Task<ActionResult<T>>> action)
     {
         try

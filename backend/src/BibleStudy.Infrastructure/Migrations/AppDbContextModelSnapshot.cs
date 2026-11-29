@@ -69,6 +69,12 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<double?>("X")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Y")
+                        .HasColumnType("double precision");
+
                     b.HasKey("BoardId", "NoteId");
 
                     b.HasIndex("NoteId");
