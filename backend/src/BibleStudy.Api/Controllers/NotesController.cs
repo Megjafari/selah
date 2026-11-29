@@ -19,10 +19,11 @@ public class NotesController : ControllerBase
         _noteService = noteService;
     }
 
-    // All filters are optional and combine: ?book=JHN&chapter=3, ?boardId=4,
-    // ?kind=quote, ?q=grace. Newest first.
+    // All filters are optional and combine: ?workspace=bible, ?book=JHN&chapter=3,
+    // ?boardId=4, ?kind=quote, ?q=grace. Newest first.
     [HttpGet]
     public async Task<ActionResult<IEnumerable<NoteDto>>> GetAll(
+        [FromQuery] Workspace? workspace,
         [FromQuery] string? book,
         [FromQuery] int? chapter,
         [FromQuery] int? boardId,
@@ -31,7 +32,7 @@ public class NotesController : ControllerBase
     {
         try
         {
-            return Ok(await _noteService.QueryAsync(new NoteQuery(book, chapter, boardId, kind, q)));
+            return Ok(await _noteService.QueryAsync(new NoteQuery(workspace, book, chapter, boardId, kind, q)));
         }
         catch (ArgumentException ex)
         {

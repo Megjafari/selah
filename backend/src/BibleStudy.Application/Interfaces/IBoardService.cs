@@ -1,12 +1,14 @@
 using BibleStudy.Application.DTOs;
+using BibleStudy.Domain.Entities;
 
 namespace BibleStudy.Application.Interfaces;
 
 public interface IBoardService
 {
-    Task<IEnumerable<BoardDto>> GetAllAsync();
-    Task<BoardDto?> FindByNameAsync(string name);
+    Task<IEnumerable<BoardDto>> GetAllAsync(BoardQuery query);
+    Task<BoardDto?> FindByNameAsync(string name, Workspace? workspace);
     Task<BoardDto> GetByIdAsync(int id);
+    Task<BoardDto> GetBibleBookBoardAsync(string book);
     Task<BoardDto> CreateAsync(CreateBoardDto dto);
     Task UpdateAsync(int id, UpdateBoardDto dto);
     Task DeleteAsync(int id);

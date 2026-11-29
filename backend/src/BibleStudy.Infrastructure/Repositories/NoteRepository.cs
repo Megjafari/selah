@@ -19,6 +19,9 @@ public class NoteRepository : GenericRepository<Note>, INoteRepository
             .Include(n => n.BoardNotes).ThenInclude(bn => bn.Board)
             .Where(n => n.UserId == userId);
 
+        if (query.Workspace is not null)
+            notes = notes.Where(n => n.Workspace == query.Workspace);
+
         if (query.Book is not null)
             notes = notes.Where(n => n.Book == query.Book);
 

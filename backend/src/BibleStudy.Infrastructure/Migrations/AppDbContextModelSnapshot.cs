@@ -30,12 +30,21 @@ namespace BibleStudy.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BookRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -50,12 +59,25 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Workspace")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "NormalizedName")
-                        .IsUnique();
+                    b.HasIndex("UserId", "Workspace", "BookRef")
+                        .IsUnique()
+                        .HasFilter("\"Kind\" = 'Book'");
 
-                    b.ToTable("Boards");
+                    b.HasIndex("UserId", "Workspace", "NormalizedName")
+                        .IsUnique()
+                        .HasFilter("\"Kind\" = 'Board'");
+
+                    b.ToTable("Boards", t =>
+                        {
+                            t.HasCheckConstraint("CK_Boards_BookRef", "(\"Kind\" = 'Book' AND \"BookRef\" IS NOT NULL) OR (\"Kind\" = 'Board' AND \"BookRef\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.BoardNote", b =>
@@ -190,13 +212,22 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Workspace")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Workspace");
 
                     b.HasIndex("UserId", "Book", "Chapter");
 
                     b.ToTable("Notes", t =>
                         {
                             t.HasCheckConstraint("CK_Notes_BibleReference", "(\"Book\" IS NULL AND \"Chapter\" IS NULL AND \"StartVerse\" IS NULL AND \"EndVerse\" IS NULL) OR (\"Book\" IS NOT NULL AND \"Chapter\" IS NOT NULL AND \"StartVerse\" IS NOT NULL AND \"EndVerse\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Notes_BibleReferenceWorkspace", "\"Book\" IS NULL OR \"Workspace\" = 'Bible'");
                         });
                 });
 

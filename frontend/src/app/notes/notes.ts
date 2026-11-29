@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { of, catchError } from 'rxjs';
-import { Board, Note, NoteKind, NoteQuery, NotesApi } from './notes-api';
+import { Board, Note, NoteKind, NoteQuery, NotesApi, boardsForNote } from './notes-api';
 import { NoteCard } from './note-card';
 import { NoteEditor } from './note-editor';
 
@@ -34,7 +34,14 @@ export class Notes implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.load();
-    this.api.listBoards().subscribe((boards) => this.boards.set(boards));
+    this.loadBoards();
+  }
+
+  // The Bible notes page: Bible notes, filtered by Bible or shared boards.
+  private loadBoards() {
+    this.api
+      .listBoards({ kind: 'board' })
+      .subscribe((boards) => this.boards.set(boardsForNote(boards, 'bible')));
   }
 
   ngOnDestroy() {
@@ -47,6 +54,7 @@ export class Notes implements OnInit, OnDestroy {
 
   load() {
     const query: NoteQuery = {
+      workspace: 'bible',
       q: this.search().trim() || undefined,
       kind: this.kind() || undefined,
       boardId: this.boardId() ?? undefined,
@@ -93,7 +101,7 @@ export class Notes implements OnInit, OnDestroy {
     this.creating.set(false);
     this.editingId.set(null);
     this.load();
-    this.api.listBoards().subscribe((boards) => this.boards.set(boards));
+    this.loadBoards();
   }
 
   deleteNote(note: Note) {

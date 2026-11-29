@@ -54,7 +54,7 @@ public class BoardServiceTests
     [Fact]
     public async Task CreateAsync_ThrowsConflict_WhenNameExistsInAnyCase()
     {
-        _repository.NameExistsAsync(TestUserId, "GRACE").Returns(true);
+        _repository.NameExistsAsync(TestUserId, Workspace.Shared, "GRACE").Returns(true);
 
         await Assert.ThrowsAsync<ConflictException>(() => _service.CreateAsync(new CreateBoardDto("grace")));
         await _repository.DidNotReceive().AddAsync(Arg.Any<Board>());
@@ -64,7 +64,7 @@ public class BoardServiceTests
     public async Task UpdateAsync_ThrowsConflict_WhenRenamingToAnotherBoardsName()
     {
         _repository.GetByIdAsync(3).Returns(new Board { Id = 3, UserId = TestUserId, Name = "Faith" });
-        _repository.NameExistsAsync(TestUserId, "GRACE", 3).Returns(true);
+        _repository.NameExistsAsync(TestUserId, Workspace.Shared, "GRACE", 3).Returns(true);
 
         await Assert.ThrowsAsync<ConflictException>(() => _service.UpdateAsync(3, new UpdateBoardDto("Grace")));
     }
@@ -74,7 +74,7 @@ public class BoardServiceTests
     {
         var board = new Board { Id = 3, UserId = TestUserId, Name = "grace", NormalizedName = "GRACE" };
         _repository.GetByIdAsync(3).Returns(board);
-        _repository.NameExistsAsync(TestUserId, "GRACE", 3).Returns(false);
+        _repository.NameExistsAsync(TestUserId, Workspace.Shared, "GRACE", 3).Returns(false);
 
         await _service.UpdateAsync(3, new UpdateBoardDto("Grace"));
 
@@ -127,11 +127,11 @@ public class BoardServiceTests
     [Fact]
     public async Task FindByNameAsync_LooksUpByNormalizedName()
     {
-        _repository.GetByNormalizedNameAsync(TestUserId, "HUMAN NATURE")
+        _repository.GetByNormalizedNameAsync(TestUserId, "HUMAN NATURE", null)
             .Returns(new Board { Id = 3, UserId = TestUserId, Name = "Human Nature" });
-        _repository.GetDtoAsync(3).Returns(new BoardDto(3, "Human Nature", null, DateTime.UtcNow, 2));
+        _repository.GetDtoAsync(3).Returns(new BoardDto(3, "Human Nature", null, DateTime.UtcNow, 2, Workspace.Shared, BoardKind.Board, null));
 
-        var result = await _service.FindByNameAsync(" human nature ");
+        var result = await _service.FindByNameAsync(" human nature ", null);
 
         Assert.Equal(3, result!.Id);
     }
@@ -210,5 +210,96 @@ public class BoardServiceTests
         var layout = await _service.GetLayoutAsync(3);
 
         Assert.Equal([new BoardNotePositionDto(7, 1, 2)], layout);
+    }
+
+    // ---- Workspaces and book boards ----
+
+    [Fact]
+    public async Task CreateAsync_UsesTheGivenWorkspace_AndChecksNamesWithinIt()
+    {
+        _repository.NameExistsAsync(TestUserId, Workspace.Shared, "GRACE").Returns(true);
+
+        // "Grace" exists as a shared board, but a Bible board may use the name.
+        var result = await _service.CreateAsync(new CreateBoardDto("Grace", Workspace: Workspace.Bible));
+
+        Assert.Equal(Workspace.Bible, result.Workspace);
+        Assert.Equal(BoardKind.Board, result.Kind);
+    }
+
+    [Fact]
+    public async Task CreateAsync_DefaultsToShared()
+    {
+        var result = await _service.CreateAsync(new CreateBoardDto("Grace"));
+
+        Assert.Equal(Workspace.Shared, result.Workspace);
+    }
+
+    [Fact]
+    public async Task BookCanvas_CannotBeRenamedOrDeleted()
+    {
+        var board = new Board { Id = 3, UserId = TestUserId, Kind = BoardKind.Book, BookRef = "ROM", Workspace = Workspace.Bible };
+        _repository.GetByIdAsync(3).Returns(board);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.UpdateAsync(3, new UpdateBoardDto("Romans!")));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.DeleteAsync(3));
+        await _repository.DidNotReceive().DeleteAsync(Arg.Any<Board>());
+    }
+
+    [Theory]
+    [InlineData(Workspace.Bible, Workspace.Library, false)]
+    [InlineData(Workspace.Library, Workspace.Bible, false)]
+    [InlineData(Workspace.Bible, Workspace.Bible, true)]
+    [InlineData(Workspace.Shared, Workspace.Library, true)]
+    [InlineData(Workspace.Shared, Workspace.Bible, true)]
+    public async Task AddNoteAsync_FollowsWorkspaceRules(Workspace boardWorkspace, Workspace noteWorkspace, bool allowed)
+    {
+        _repository.GetByIdAsync(3).Returns(new Board { Id = 3, UserId = TestUserId, Workspace = boardWorkspace });
+        _notes.GetByIdAsync(7).Returns(new Note { Id = 7, UserId = TestUserId, Workspace = noteWorkspace });
+
+        if (allowed)
+        {
+            await _service.AddNoteAsync(3, 7);
+            await _repository.Received(1).AddLinkAsync(Arg.Any<BoardNote>());
+        }
+        else
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => _service.AddNoteAsync(3, 7));
+            await _repository.DidNotReceive().AddLinkAsync(Arg.Any<BoardNote>());
+        }
+    }
+
+    [Fact]
+    public async Task BookCanvas_NotesCannotBeAddedOrRemovedByHand()
+    {
+        _repository.GetByIdAsync(3).Returns(new Board { Id = 3, UserId = TestUserId, Kind = BoardKind.Book, BookRef = "ROM", Workspace = Workspace.Bible });
+        _notes.GetByIdAsync(7).Returns(new Note { Id = 7, UserId = TestUserId, Workspace = Workspace.Bible });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.AddNoteAsync(3, 7));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.RemoveNoteAsync(3, 7));
+    }
+
+    [Fact]
+    public async Task GetBibleBookBoardAsync_CreatesTheCanvasOnFirstVisit()
+    {
+        _repository.AddAsync(Arg.Any<Board>()).Returns(call =>
+        {
+            var b = call.Arg<Board>();
+            b.Id = 9;
+            return b;
+        });
+        _repository.GetDtoAsync(9).Returns(new BoardDto(9, "GEN", null, DateTime.UtcNow, 0, Workspace.Bible, BoardKind.Book, "GEN"));
+
+        var result = await _service.GetBibleBookBoardAsync("GEN");
+
+        Assert.Equal("GEN", result.Book);
+        await _repository.Received(1).AddAsync(Arg.Is<Board>(b => b.Kind == BoardKind.Book && b.BookRef == "GEN"));
+    }
+
+    [Theory]
+    [InlineData("gen")]
+    [InlineData("../x")]
+    public async Task GetBibleBookBoardAsync_RejectsInvalidBooks(string book)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.GetBibleBookBoardAsync(book));
     }
 }

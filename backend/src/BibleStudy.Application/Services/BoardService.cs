@@ -1,6 +1,7 @@
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
 using BibleStudy.Application.Interfaces;
+using BibleStudy.Application.Validation;
 using BibleStudy.Domain.Entities;
 
 namespace BibleStudy.Application.Services;
@@ -23,15 +24,16 @@ public class BoardService : IBoardService
         _currentUser = currentUser;
     }
 
-    public Task<IEnumerable<BoardDto>> GetAllAsync()
-        => _repository.GetAllByUserAsync(_currentUser.UserId);
+    public Task<IEnumerable<BoardDto>> GetAllAsync(BoardQuery query)
+        => _repository.GetAllByUserAsync(_currentUser.UserId, query);
 
-    public async Task<BoardDto?> FindByNameAsync(string name)
+    public async Task<BoardDto?> FindByNameAsync(string name, Workspace? workspace)
     {
         if (string.IsNullOrWhiteSpace(name))
             return null;
 
-        var board = await _repository.GetByNormalizedNameAsync(_currentUser.UserId, Board.Normalize(name));
+        var board = await _repository.GetByNormalizedNameAsync(
+            _currentUser.UserId, Board.Normalize(name), workspace);
         return board is null ? null : await _repository.GetDtoAsync(board.Id);
     }
 
@@ -41,16 +43,29 @@ public class BoardService : IBoardService
         return (await _repository.GetDtoAsync(id))!;
     }
 
+    // The canvas for one book of the Bible, created on first visit.
+    public async Task<BoardDto> GetBibleBookBoardAsync(string book)
+    {
+        if (!BibleReference.IsValidBook(book))
+            throw new ArgumentException("Book must be a USFM book id such as GEN, JHN or 1SA.");
+
+        var board = await BookBoards.GetOrCreateBibleBoardAsync(_repository, _currentUser.UserId, book);
+        return (await _repository.GetDtoAsync(board.Id))!;
+    }
+
     public async Task<BoardDto> CreateAsync(CreateBoardDto dto)
     {
         var (name, description) = Validate(dto.Name, dto.Description);
         var normalized = Board.Normalize(name);
+        var workspace = dto.Workspace ?? Workspace.Shared;
 
-        if (await _repository.NameExistsAsync(_currentUser.UserId, normalized))
+        if (await _repository.NameExistsAsync(_currentUser.UserId, workspace, normalized))
             throw new ConflictException($"You already have a board named '{name}'.");
 
         var board = new Board
         {
+            Workspace = workspace,
+            Kind = BoardKind.Board,
             Name = name,
             NormalizedName = normalized,
             Description = description,
@@ -59,7 +74,8 @@ public class BoardService : IBoardService
         };
 
         var created = await _repository.AddAsync(board);
-        return new BoardDto(created.Id, created.Name, created.Description, created.CreatedAt, 0);
+        return new BoardDto(created.Id, created.Name, created.Description, created.CreatedAt, 0,
+            created.Workspace, created.Kind, created.BookRef);
     }
 
     public async Task UpdateAsync(int id, UpdateBoardDto dto)
@@ -67,8 +83,9 @@ public class BoardService : IBoardService
         var (name, description) = Validate(dto.Name, dto.Description);
         var normalized = Board.Normalize(name);
         var board = await GetOwnedBoardAsync(id);
+        EnsureUserBoard(board, "renamed");
 
-        if (await _repository.NameExistsAsync(_currentUser.UserId, normalized, excludeBoardId: id))
+        if (await _repository.NameExistsAsync(_currentUser.UserId, board.Workspace, normalized, excludeBoardId: id))
             throw new ConflictException($"You already have a board named '{name}'.");
 
         board.Name = name;
@@ -81,13 +98,15 @@ public class BoardService : IBoardService
     public async Task DeleteAsync(int id)
     {
         var board = await GetOwnedBoardAsync(id);
+        EnsureUserBoard(board, "deleted");
         await _repository.DeleteAsync(board);
     }
 
     public async Task AddNoteAsync(int boardId, int noteId)
     {
-        await GetOwnedBoardAsync(boardId);
-        await GetOwnedNoteAsync(noteId);
+        var board = await GetOwnedBoardAsync(boardId);
+        var note = await GetOwnedNoteAsync(noteId);
+        EnsureAccepts(board, note);
 
         if (await _repository.LinkExistsAsync(boardId, noteId))
             return;
@@ -102,8 +121,10 @@ public class BoardService : IBoardService
 
     public async Task RemoveNoteAsync(int boardId, int noteId)
     {
-        await GetOwnedBoardAsync(boardId);
+        var board = await GetOwnedBoardAsync(boardId);
         await GetOwnedNoteAsync(noteId);
+        if (board.Kind == BoardKind.Book)
+            throw new ArgumentException("A book's canvas holds every note on that book; notes cannot be removed from it.");
         await _repository.RemoveLinkAsync(boardId, noteId);
     }
 
@@ -158,11 +179,28 @@ public class BoardService : IBoardService
         return board;
     }
 
-    private async Task GetOwnedNoteAsync(int id)
+    private async Task<Note> GetOwnedNoteAsync(int id)
     {
         var note = await _notes.GetByIdAsync(id);
         if (note is null || note.UserId != _currentUser.UserId)
             throw new NotFoundException($"Note with id {id} was not found.");
+        return note;
+    }
+
+    private static void EnsureUserBoard(Board board, string action)
+    {
+        if (board.Kind == BoardKind.Book)
+            throw new ArgumentException($"A book's canvas cannot be {action}.");
+    }
+
+    // Shared boards take any note; Bible and Library boards only their own.
+    internal static void EnsureAccepts(Board board, Note note)
+    {
+        if (board.Kind == BoardKind.Book)
+            throw new ArgumentException("Notes are added to a book's canvas automatically.");
+        if (!board.Accepts(note))
+            throw new ArgumentException(
+                $"A {board.Workspace} board only takes {board.Workspace} notes; use a shared board to mix.");
     }
 
     private static (string Name, string? Description) Validate(string? name, string? description)

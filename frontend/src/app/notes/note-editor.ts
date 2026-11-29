@@ -1,6 +1,15 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
-import { BibleReference, Board, Note, NoteKind, NotesApi, errorMessage } from './notes-api';
+import {
+  BibleReference,
+  Board,
+  Note,
+  NoteKind,
+  NoteWorkspace,
+  NotesApi,
+  boardsForNote,
+  errorMessage,
+} from './notes-api';
 
 // Create or edit a note: text, reflection/quote, attribution and boards.
 // The Bible reference is passed in (or taken from the note) and not edited here.
@@ -14,6 +23,8 @@ export class NoteEditor implements OnInit {
   note = input<Note | null>(null);
   reference = input<BibleReference | null>(null);
   presetBoardIds = input<number[]>([]);
+  // Where a new note belongs; an existing note keeps its own.
+  workspace = input<NoteWorkspace>('bible');
   compact = input(false);
 
   saved = output<void>();
@@ -30,6 +41,7 @@ export class NoteEditor implements OnInit {
   error = signal('');
 
   isEdit = computed(() => this.note() !== null);
+  noteWorkspace = computed(() => this.note()?.workspace ?? this.workspace());
   canSave = computed(() => this.content().trim().length > 0 && !this.saving());
 
   ngOnInit() {
@@ -43,7 +55,9 @@ export class NoteEditor implements OnInit {
       this.selectedBoardIds.set([...this.presetBoardIds()]);
     }
 
-    this.api.listBoards().subscribe((boards) => this.boards.set(boards));
+    this.api
+      .listBoards({ kind: 'board' })
+      .subscribe((boards) => this.boards.set(boardsForNote(boards, this.noteWorkspace())));
   }
 
   isSelected(boardId: number): boolean {
@@ -61,7 +75,7 @@ export class NoteEditor implements OnInit {
     if (!name) return;
 
     this.error.set('');
-    this.api.createBoard({ name, description: '' }).subscribe({
+    this.api.createBoard({ name, description: '', workspace: this.noteWorkspace() }).subscribe({
       next: (board) => {
         this.boards.update((boards) =>
           [...boards, board].sort((a, b) => a.name.localeCompare(b.name)),
@@ -90,6 +104,7 @@ export class NoteEditor implements OnInit {
       : this.reference();
 
     const input = {
+      workspace: note ? undefined : this.workspace(),
       content: this.content(),
       kind: this.kind(),
       attribution: this.attribution(),

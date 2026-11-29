@@ -1,7 +1,10 @@
 <div [class]="isCanvas() ? 'flex flex-col gap-3 flex-1 min-h-0' : 'space-y-6'">
   @if (!isCanvas()) {
-    <a routerLink="/boards" class="text-sm hover:opacity-70" style="color: var(--color-muted)"
-      >← Shared Canvas</a
+    <a
+      [routerLink]="backLink().path"
+      class="text-sm hover:opacity-70"
+      style="color: var(--color-muted)"
+      >← {{ backLink().label }}</a
     >
   }
 
@@ -60,14 +63,14 @@
       <!-- Compact one-row header so the canvas gets the screen. -->
       <header class="flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
         <a
-          routerLink="/boards"
+          [routerLink]="backLink().path"
           class="text-sm hover:opacity-70"
           style="color: var(--color-muted)"
-          aria-label="Back to Shared Canvas"
+          [attr.aria-label]="'Back to ' + backLink().label"
           >←</a
         >
         <h1 class="text-2xl font-bold break-words min-w-0" [attr.title]="b.description">
-          {{ b.name }}
+          {{ displayName() }}
         </h1>
         <ng-container *ngTemplateOutlet="viewToggle" />
         <div class="flex flex-wrap gap-2 sm:ml-auto">
@@ -79,7 +82,7 @@
       </header>
     } @else {
       <header class="space-y-2">
-        <h1 class="text-4xl font-bold break-words">{{ b.name }}</h1>
+        <h1 class="text-4xl font-bold break-words">{{ displayName() }}</h1>
         @if (b.description) {
           <p class="leading-relaxed" style="color: var(--color-muted)">{{ b.description }}</p>
         }
@@ -100,6 +103,7 @@
         aria-label="New note"
       >
         <app-note-editor
+          [workspace]="b.workspace"
           [presetBoardIds]="[b.id]"
           (saved)="onNoteSaved()"
           (cancelled)="creating.set(false)"
@@ -174,32 +178,41 @@
     </ng-template>
 
     <ng-template #actions>
-      @if (!creating()) {
-        <button
-          type="button"
-          (click)="creating.set(true); editingNoteId.set(null)"
+      @if (isBook()) {
+        <a
+          [routerLink]="['/reader', b.book]"
           class="rounded-lg px-3 py-1.5 text-sm"
           style="background: var(--color-accent); color: #fff"
+          >Read {{ displayName() }}</a
         >
-          New note
+      } @else {
+        @if (!creating()) {
+          <button
+            type="button"
+            (click)="creating.set(true); editingNoteId.set(null)"
+            class="rounded-lg px-3 py-1.5 text-sm"
+            style="background: var(--color-accent); color: #fff"
+          >
+            New note
+          </button>
+        }
+        <button
+          type="button"
+          (click)="startEdit()"
+          class="rounded-lg px-3 py-1.5 text-sm"
+          style="background: var(--color-surface)"
+        >
+          Edit board
+        </button>
+        <button
+          type="button"
+          (click)="deleteBoard()"
+          class="rounded-lg px-3 py-1.5 text-sm"
+          style="color: var(--color-muted)"
+        >
+          Delete board
         </button>
       }
-      <button
-        type="button"
-        (click)="startEdit()"
-        class="rounded-lg px-3 py-1.5 text-sm"
-        style="background: var(--color-surface)"
-      >
-        Edit board
-      </button>
-      <button
-        type="button"
-        (click)="deleteBoard()"
-        class="rounded-lg px-3 py-1.5 text-sm"
-        style="color: var(--color-muted)"
-      >
-        Delete board
-      </button>
     </ng-template>
   }
 </div>

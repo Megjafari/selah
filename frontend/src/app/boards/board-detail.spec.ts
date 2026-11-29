@@ -3,6 +3,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { Component } from '@angular/core';
+
+@Component({ template: '' })
+class Blank {}
+
+const boardRoutes = ['boards', 'boards/:id', 'bible/boards', 'bible/boards/:id'].map((path) => ({
+  path,
+  component: Blank,
+}));
 import { BoardDetail } from './board-detail';
 import { environment } from '../../environments/environment';
 
@@ -16,7 +25,7 @@ describe('BoardDetail', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter(boardRoutes),
         { provide: ActivatedRoute, useValue: { params: of({ id: '3' }) } },
       ],
     }).compileComponents();
@@ -80,5 +89,33 @@ describe('BoardDetail', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'This board does not exist.',
     );
+  });
+
+  it('shows a book canvas by the book name, without edit or delete', () => {
+    localStorage.setItem('boardView', 'list');
+    const fixture = TestBed.createComponent(BoardDetail);
+    fixture.detectChanges();
+    http
+      .expectOne(`${base}/api/bible/books?translation=kjv`)
+      .flush([{ id: 'ROM', name: 'Romans' }]);
+    http.expectOne(`${base}/api/boards/3`).flush({
+      id: 3,
+      name: 'ROM',
+      description: null,
+      createdAt: '',
+      noteCount: 0,
+      workspace: 'bible',
+      kind: 'book',
+      book: 'ROM',
+    });
+    http.expectOne((r) => r.url === `${base}/api/notes`).flush([]);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Romans');
+    expect(text).toContain('Read Romans');
+    expect(text).toContain('← Bible boards');
+    expect(text).not.toContain('Edit board');
+    expect(text).not.toContain('Delete board');
   });
 });

@@ -43,13 +43,15 @@ public class NoteService : INoteService
     public async Task<NoteDto> CreateAsync(CreateNoteDto dto)
     {
         ValidateContent(dto.Content);
-        BibleReference.Validate(dto.Book, dto.Chapter, dto.StartVerse, dto.EndVerse);
+        var hasReference = BibleReference.Validate(dto.Book, dto.Chapter, dto.StartVerse, dto.EndVerse);
+        var workspace = dto.Workspace ?? Workspace.Bible;
+        EnsureReferenceFitsWorkspace(hasReference, workspace);
         var attribution = NormalizeAttribution(dto.Attribution);
-        var boards = await GetOwnedBoardsAsync(dto.BoardIds);
 
         var now = DateTime.UtcNow;
         var note = new Note
         {
+            Workspace = workspace,
             Kind = dto.Kind ?? NoteKind.Reflection,
             Content = dto.Content,
             Attribution = attribution,
@@ -58,9 +60,14 @@ public class NoteService : INoteService
             StartVerse = dto.StartVerse,
             EndVerse = dto.EndVerse,
             CreatedAt = now,
-            UserId = _currentUser.UserId,
-            BoardNotes = boards.Select(b => new BoardNote { BoardId = b.Id, Board = b, AddedAt = now }).ToList()
+            UserId = _currentUser.UserId
         };
+
+        foreach (var board in await GetUserBoardsAsync(dto.BoardIds, note))
+            note.BoardNotes.Add(new BoardNote { BoardId = board.Id, Board = board, AddedAt = now });
+
+        if (hasReference)
+            await LinkBookBoardAsync(note, now);
 
         var created = await _repository.AddAsync(note);
         return MapToDto(created);
@@ -69,9 +76,10 @@ public class NoteService : INoteService
     public async Task UpdateAsync(int id, UpdateNoteDto dto)
     {
         ValidateContent(dto.Content);
-        BibleReference.Validate(dto.Book, dto.Chapter, dto.StartVerse, dto.EndVerse);
+        var hasReference = BibleReference.Validate(dto.Book, dto.Chapter, dto.StartVerse, dto.EndVerse);
 
         var note = await GetOwnedNoteAsync(id);
+        EnsureReferenceFitsWorkspace(hasReference, note.Workspace);
 
         note.Content = dto.Content;
         note.Book = dto.Book;
@@ -85,21 +93,32 @@ public class NoteService : INoteService
         if (dto.Attribution is not null)
             note.Attribution = NormalizeAttribution(dto.Attribution);
 
+        var now = DateTime.UtcNow;
+
         if (dto.BoardIds is not null)
         {
-            var boards = await GetOwnedBoardsAsync(dto.BoardIds);
+            // Only the user's own boards are replaced; book boards follow the reference.
+            var boards = await GetUserBoardsAsync(dto.BoardIds, note);
             var wanted = boards.Select(b => b.Id).ToHashSet();
 
-            foreach (var link in note.BoardNotes.Where(bn => !wanted.Contains(bn.BoardId)).ToList())
+            foreach (var link in note.BoardNotes
+                         .Where(bn => bn.Board.Kind == BoardKind.Board && !wanted.Contains(bn.BoardId)).ToList())
                 note.BoardNotes.Remove(link);
 
-            var now = DateTime.UtcNow;
             var existing = note.BoardNotes.Select(bn => bn.BoardId).ToHashSet();
             foreach (var board in boards.Where(b => !existing.Contains(b.Id)))
                 note.BoardNotes.Add(new BoardNote { BoardId = board.Id, Board = board, NoteId = note.Id, AddedAt = now });
         }
 
-        note.UpdatedAt = DateTime.UtcNow;
+        // Moving the note to another book, or making it standalone, moves it
+        // between book canvases.
+        foreach (var link in note.BoardNotes
+                     .Where(bn => bn.Board.Kind == BoardKind.Book && bn.Board.BookRef != note.Book).ToList())
+            note.BoardNotes.Remove(link);
+        if (hasReference)
+            await LinkBookBoardAsync(note, now);
+
+        note.UpdatedAt = now;
         await _repository.SaveChangesAsync();
     }
 
@@ -118,9 +137,21 @@ public class NoteService : INoteService
         return note;
     }
 
-    // Every board id must belong to the caller. The error does not reveal
-    // whether a board exists for someone else.
-    private async Task<IReadOnlyList<Board>> GetOwnedBoardsAsync(IReadOnlyList<int>? boardIds)
+    private async Task LinkBookBoardAsync(Note note, DateTime now)
+    {
+        if (note.BoardNotes.Any(bn => bn.Board?.Kind == BoardKind.Book && bn.Board.BookRef == note.Book))
+            return;
+
+        var board = await BookBoards.GetOrCreateBibleBoardAsync(_boards, _currentUser.UserId, note.Book!);
+        if (note.BoardNotes.Any(bn => bn.BoardId == board.Id))
+            return;
+
+        note.BoardNotes.Add(new BoardNote { BoardId = board.Id, Board = board, NoteId = note.Id, AddedAt = now });
+    }
+
+    // Every board id must belong to the caller and take this kind of note.
+    // The not-found error does not reveal whether a board exists for someone else.
+    private async Task<IReadOnlyList<Board>> GetUserBoardsAsync(IReadOnlyList<int>? boardIds, Note note)
     {
         if (boardIds is null || boardIds.Count == 0)
             return [];
@@ -130,7 +161,16 @@ public class NoteService : INoteService
         if (owned.Count != distinct.Count)
             throw new ArgumentException("One or more boards were not found.");
 
+        foreach (var board in owned)
+            BoardService.EnsureAccepts(board, note);
+
         return owned;
+    }
+
+    private static void EnsureReferenceFitsWorkspace(bool hasReference, Workspace workspace)
+    {
+        if (hasReference && workspace != Workspace.Bible)
+            throw new ArgumentException("Only Bible notes can have a Bible reference.");
     }
 
     private static void ValidateContent(string content)
@@ -151,12 +191,13 @@ public class NoteService : INoteService
         return trimmed;
     }
 
+    // Lists the user's own boards; the book's canvas follows from the reference.
     private static NoteDto MapToDto(Note note)
-        => new(note.Id, note.Kind, note.Content, note.Attribution,
+        => new(note.Id, note.Workspace, note.Kind, note.Content, note.Attribution,
                note.Book, note.Chapter, note.StartVerse, note.EndVerse,
                note.CreatedAt, note.UpdatedAt,
                note.BoardNotes
-                   .Where(bn => bn.Board is not null)
+                   .Where(bn => bn.Board is not null && bn.Board.Kind == BoardKind.Board)
                    .OrderBy(bn => bn.Board.Name)
                    .Select(bn => new NoteBoardDto(bn.BoardId, bn.Board.Name))
                    .ToList());

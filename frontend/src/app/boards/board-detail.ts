@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { Board, Note, NotesApi, errorMessage } from '../notes/notes-api';
+import { Board, Note, NotesApi, boardPath, errorMessage } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
 import { NoteEditor } from '../notes/note-editor';
 import { BoardCanvas } from './board-canvas';
@@ -48,6 +48,27 @@ export class BoardDetail implements OnInit, OnDestroy {
   creating = signal(false);
   viewMode = signal<BoardView>(readSavedView());
   isCanvas = computed(() => this.viewMode() === 'canvas' && !this.notFound());
+  isBook = computed(() => this.board()?.kind === 'book');
+
+  // A book canvas is titled by the book's name ("Romans").
+  displayName = computed(() => {
+    const board = this.board();
+    if (!board) return '';
+    return board.kind === 'book'
+      ? ((this.bookNames() as Record<string, string>)[board.book!] ?? board.book!)
+      : board.name;
+  });
+
+  backLink = computed(() => {
+    switch (this.board()?.workspace) {
+      case 'bible':
+        return { path: '/bible/boards', label: 'Bible boards' };
+      case 'library':
+        return { path: '/library/boards', label: 'Library boards' };
+      default:
+        return { path: '/boards', label: 'Shared Canvas' };
+    }
+  });
 
   constructor() {
     effect(() => this.layout.fullBleed.set(this.isCanvas()));
@@ -78,6 +99,11 @@ export class BoardDetail implements OnInit, OnDestroy {
       next: (board) => {
         this.board.set(board);
         this.notFound.set(false);
+        // e.g. /boards/11 for a Bible board becomes /bible/boards/11.
+        const path = boardPath(board).join('/');
+        if (this.router.url.split('?')[0] !== path) {
+          this.router.navigate(boardPath(board), { replaceUrl: true });
+        }
       },
       error: () => this.notFound.set(true),
     });
@@ -121,7 +147,7 @@ export class BoardDetail implements OnInit, OnDestroy {
     if (!confirm(`Delete the board "${board.name}"? Its notes are kept.`)) return;
 
     this.api.deleteBoard(board.id).subscribe({
-      next: () => this.router.navigate(['/boards']),
+      next: () => this.router.navigate([this.backLink().path]),
       error: () => this.error.set('Could not delete the board.'),
     });
   }

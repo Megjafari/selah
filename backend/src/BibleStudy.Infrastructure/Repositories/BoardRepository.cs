@@ -14,25 +14,38 @@ public class BoardRepository : GenericRepository<Board>, IBoardRepository
     {
     }
 
-    public async Task<IEnumerable<BoardDto>> GetAllByUserAsync(int userId)
-        => await Context.Boards
-            .Where(b => b.UserId == userId)
+    public async Task<IEnumerable<BoardDto>> GetAllByUserAsync(int userId, BoardQuery query)
+    {
+        var boards = Context.Boards.Where(b => b.UserId == userId);
+        if (query.Workspace is not null)
+            boards = boards.Where(b => b.Workspace == query.Workspace);
+        if (query.Kind is not null)
+            boards = boards.Where(b => b.Kind == query.Kind);
+
+        return await boards
             .OrderBy(b => b.Name)
-            .Select(b => new BoardDto(b.Id, b.Name, b.Description, b.CreatedAt, b.BoardNotes.Count))
+            .Select(ToDto)
             .ToListAsync();
+    }
 
     public Task<BoardDto?> GetDtoAsync(int id)
+        => Context.Boards.Where(b => b.Id == id).Select(ToDto).FirstOrDefaultAsync();
+
+    public Task<Board?> GetByNormalizedNameAsync(int userId, string normalizedName, Workspace? workspace)
         => Context.Boards
-            .Where(b => b.Id == id)
-            .Select(b => new BoardDto(b.Id, b.Name, b.Description, b.CreatedAt, b.BoardNotes.Count))
+            .Where(b => b.UserId == userId && b.Kind == BoardKind.Board && b.NormalizedName == normalizedName)
+            .Where(b => workspace == null || b.Workspace == workspace)
+            .OrderBy(b => b.Workspace)
             .FirstOrDefaultAsync();
 
-    public Task<Board?> GetByNormalizedNameAsync(int userId, string normalizedName)
-        => Context.Boards.FirstOrDefaultAsync(b => b.UserId == userId && b.NormalizedName == normalizedName);
-
-    public Task<bool> NameExistsAsync(int userId, string normalizedName, int? excludeBoardId = null)
+    public Task<bool> NameExistsAsync(int userId, Workspace workspace, string normalizedName, int? excludeBoardId = null)
         => Context.Boards.AnyAsync(b =>
-            b.UserId == userId && b.NormalizedName == normalizedName && b.Id != excludeBoardId);
+            b.UserId == userId && b.Kind == BoardKind.Board && b.Workspace == workspace
+            && b.NormalizedName == normalizedName && b.Id != excludeBoardId);
+
+    public Task<Board?> GetBookBoardAsync(int userId, Workspace workspace, string bookRef)
+        => Context.Boards.FirstOrDefaultAsync(b =>
+            b.UserId == userId && b.Kind == BoardKind.Book && b.Workspace == workspace && b.BookRef == bookRef);
 
     public async Task<IReadOnlyList<Board>> GetOwnedAsync(int userId, IEnumerable<int> boardIds)
     {
@@ -95,6 +108,9 @@ public class BoardRepository : GenericRepository<Board>, IBoardRepository
             throw new ConflictException($"You already have a board named '{entity.Name}'.");
         }
     }
+
+    private static readonly System.Linq.Expressions.Expression<Func<Board, BoardDto>> ToDto = b =>
+        new BoardDto(b.Id, b.Name, b.Description, b.CreatedAt, b.BoardNotes.Count, b.Workspace, b.Kind, b.BookRef);
 
     private static bool IsUniqueViolation(DbUpdateException ex)
         => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };

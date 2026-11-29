@@ -22,8 +22,23 @@ public class NoteServiceTests
         _currentUser = Substitute.For<ICurrentUser>();
         _currentUser.UserId.Returns(TestUserId);
         _repository.AddAsync(Arg.Any<Note>()).Returns(call => call.Arg<Note>());
+        _boards.AddAsync(Arg.Any<Board>()).Returns(call =>
+        {
+            var board = call.Arg<Board>();
+            board.Id = 100;
+            return board;
+        });
         _service = new NoteService(_repository, _boards, _currentUser);
     }
+
+    private static Board UserBoard(int id, Workspace workspace = Workspace.Shared, string name = "Board")
+        => new() { Id = id, UserId = TestUserId, Name = name, Workspace = workspace, Kind = BoardKind.Board };
+
+    private static Board BookBoard(int id, string book)
+        => new() { Id = id, UserId = TestUserId, Name = book, Workspace = Workspace.Bible, Kind = BoardKind.Book, BookRef = book };
+
+    private static BoardNote Link(Board board, int noteId = 7)
+        => new() { BoardId = board.Id, Board = board, NoteId = noteId };
 
     private static Note OwnedNote(int id = 7) => new()
     {
@@ -111,8 +126,7 @@ public class NoteServiceTests
     [Fact]
     public async Task CreateAsync_LinksOwnedBoards()
     {
-        var board = new Board { Id = 4, Name = "Grace", UserId = TestUserId };
-        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([board]);
+        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([UserBoard(4, name: "Grace")]);
 
         var result = await _service.CreateAsync(new CreateNoteDto("n", BoardIds: [4, 4]));
 
@@ -123,8 +137,7 @@ public class NoteServiceTests
     public async Task CreateAsync_Throws_WhenABoardIsNotOwnedByCaller()
     {
         // Board 5 belongs to someone else, so only board 4 comes back.
-        var board = new Board { Id = 4, Name = "Grace", UserId = TestUserId };
-        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([board]);
+        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([UserBoard(4)]);
 
         var ex = await Assert.ThrowsAsync<ArgumentException>(
             () => _service.CreateAsync(new CreateNoteDto("n", BoardIds: [4, 5])));
@@ -165,7 +178,8 @@ public class NoteServiceTests
     {
         // This is what the current frontend sends: content and reference only.
         var note = OwnedNote();
-        note.BoardNotes.Add(new BoardNote { BoardId = 4, Board = new Board { Id = 4, Name = "Grace" } });
+        note.BoardNotes.Add(Link(UserBoard(4, name: "Grace")));
+        note.BoardNotes.Add(Link(BookBoard(50, "JHN")));
         _repository.GetWithBoardsAsync(7).Returns(note);
 
         await _service.UpdateAsync(7, new UpdateNoteDto("New", "JHN", 3, 16, 17));
@@ -174,7 +188,7 @@ public class NoteServiceTests
         Assert.Equal(17, note.EndVerse);
         Assert.Equal(NoteKind.Quote, note.Kind);
         Assert.Equal("Someone", note.Attribution);
-        Assert.Single(note.BoardNotes);
+        Assert.Equal([4, 50], note.BoardNotes.Select(bn => bn.BoardId).Order());
         Assert.NotNull(note.UpdatedAt);
         await _repository.Received(1).SaveChangesAsync();
     }
@@ -196,24 +210,28 @@ public class NoteServiceTests
     public async Task UpdateAsync_BoardIds_ReplacesLinks()
     {
         var note = OwnedNote();
-        note.BoardNotes.Add(new BoardNote { BoardId = 4, NoteId = 7 });
-        note.BoardNotes.Add(new BoardNote { BoardId = 5, NoteId = 7 });
+        note.BoardNotes.Add(Link(UserBoard(4)));
+        note.BoardNotes.Add(Link(UserBoard(5)));
+        note.BoardNotes.Add(Link(BookBoard(50, "JHN")));
         _repository.GetWithBoardsAsync(7).Returns(note);
-        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>())
-            .Returns([new Board { Id = 5, UserId = TestUserId }, new Board { Id = 6, UserId = TestUserId }]);
+        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([UserBoard(5), UserBoard(6)]);
+        _boards.GetBookBoardAsync(TestUserId, Workspace.Bible, "JHN").Returns(BookBoard(50, "JHN"));
 
-        await _service.UpdateAsync(7, new UpdateNoteDto("c", BoardIds: [5, 6]));
+        await _service.UpdateAsync(7, new UpdateNoteDto("c", "JHN", 3, 16, 16, BoardIds: [5, 6]));
 
-        Assert.Equal([5, 6], note.BoardNotes.Select(bn => bn.BoardId).Order());
+        // The book board stays; only the user's own boards are replaced.
+        Assert.Equal([5, 6, 50], note.BoardNotes.Select(bn => bn.BoardId).Order());
     }
 
     [Fact]
     public async Task UpdateAsync_EmptyBoardIds_RemovesAllLinks()
     {
         var note = OwnedNote();
-        note.BoardNotes.Add(new BoardNote { BoardId = 4, NoteId = 7 });
+        note.BoardNotes.Add(Link(UserBoard(4)));
+        note.BoardNotes.Add(Link(BookBoard(50, "JHN")));
         _repository.GetWithBoardsAsync(7).Returns(note);
 
+        // Made standalone and taken off all boards: leaves the book's canvas too.
         await _service.UpdateAsync(7, new UpdateNoteDto("c", BoardIds: []));
 
         Assert.Empty(note.BoardNotes);
@@ -226,6 +244,92 @@ public class NoteServiceTests
 
         await Assert.ThrowsAsync<NotFoundException>(
             () => _service.UpdateAsync(7, new UpdateNoteDto("c")));
+        await _repository.DidNotReceive().SaveChangesAsync();
+    }
+
+    // ---- Workspaces and book boards ----
+
+    [Fact]
+    public async Task CreateAsync_BibleNote_GoesOnItsBooksCanvas_CreatingItWhenMissing()
+    {
+        var result = await _service.CreateAsync(new CreateNoteDto("Grace abounds", "ROM", 5, 20, 20));
+
+        Assert.Equal(Workspace.Bible, result.Workspace);
+        Assert.Empty(result.Boards); // book boards are not listed as the user's boards
+        await _boards.Received(1).AddAsync(Arg.Is<Board>(b =>
+            b.Kind == BoardKind.Book && b.BookRef == "ROM" && b.Workspace == Workspace.Bible));
+        await _repository.Received(1).AddAsync(Arg.Is<Note>(n => n.BoardNotes.Any(bn => bn.BoardId == 100)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_BibleNote_ReusesExistingBookCanvas()
+    {
+        _boards.GetBookBoardAsync(TestUserId, Workspace.Bible, "ROM").Returns(BookBoard(50, "ROM"));
+
+        await _service.CreateAsync(new CreateNoteDto("n", "ROM", 5, 1, 1));
+
+        await _boards.DidNotReceive().AddAsync(Arg.Any<Board>());
+        await _repository.Received(1).AddAsync(Arg.Is<Note>(n => n.BoardNotes.Single().BoardId == 50));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenLibraryNoteHasBibleReference()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(
+            new CreateNoteDto("n", "ROM", 5, 1, 1, Workspace: Workspace.Library)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenLibraryNoteGoesOnBibleBoard()
+    {
+        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([UserBoard(4, Workspace.Bible)]);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(
+            new CreateNoteDto("n", Workspace: Workspace.Library, BoardIds: [4])));
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Note>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_SharedBoard_TakesNotesFromAnyWorkspace()
+    {
+        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([UserBoard(4, Workspace.Shared, "Human Nature")]);
+
+        var result = await _service.CreateAsync(new CreateNoteDto("n", Workspace: Workspace.Library, BoardIds: [4]));
+
+        Assert.Equal(Workspace.Library, result.Workspace);
+        Assert.Equal([new NoteBoardDto(4, "Human Nature")], result.Boards);
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenABookCanvasIsPickedByHand()
+    {
+        _boards.GetOwnedAsync(TestUserId, Arg.Any<IEnumerable<int>>()).Returns([BookBoard(50, "ROM")]);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(new CreateNoteDto("n", BoardIds: [50])));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MovingToAnotherBook_MovesTheNoteBetweenBookCanvases()
+    {
+        var note = OwnedNote();
+        note.BoardNotes.Add(Link(BookBoard(50, "JHN")));
+        _repository.GetWithBoardsAsync(7).Returns(note);
+        _boards.GetBookBoardAsync(TestUserId, Workspace.Bible, "ROM").Returns(BookBoard(60, "ROM"));
+
+        await _service.UpdateAsync(7, new UpdateNoteDto("c", "ROM", 5, 1, 1));
+
+        Assert.Equal([60], note.BoardNotes.Select(bn => bn.BoardId));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Throws_WhenAddingBibleReferenceToSharedNote()
+    {
+        var note = OwnedNote();
+        note.Workspace = Workspace.Shared;
+        note.Book = null;
+        _repository.GetWithBoardsAsync(7).Returns(note);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.UpdateAsync(7, new UpdateNoteDto("c", "ROM", 5, 1, 1)));
         await _repository.DidNotReceive().SaveChangesAsync();
     }
 }

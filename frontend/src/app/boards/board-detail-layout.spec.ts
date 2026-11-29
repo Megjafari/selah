@@ -3,6 +3,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { Component } from '@angular/core';
+
+@Component({ template: '' })
+class Blank {}
+
+const boardRoutes = ['boards', 'boards/:id', 'bible/boards', 'bible/boards/:id'].map((path) => ({
+  path,
+  component: Blank,
+}));
 import { BoardDetail } from './board-detail';
 import { Layout } from '../layout/layout';
 
@@ -14,7 +23,7 @@ describe('BoardDetail full-screen canvas', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter(boardRoutes),
         { provide: ActivatedRoute, useValue: { params: of({ id: '3' }) } },
       ],
     }).compileComponents();
