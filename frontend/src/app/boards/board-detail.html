@@ -1,14 +1,16 @@
-<div class="space-y-6">
-  <a routerLink="/boards" class="text-sm hover:opacity-70" style="color: var(--color-muted)"
-    >← Boards</a
-  >
+<div [class]="isCanvas() ? 'flex flex-col gap-3 flex-1 min-h-0' : 'space-y-6'">
+  @if (!isCanvas()) {
+    <a routerLink="/boards" class="text-sm hover:opacity-70" style="color: var(--color-muted)"
+      >← Boards</a
+    >
+  }
 
   @if (notFound()) {
     <p style="color: var(--color-muted)">This board does not exist.</p>
   } @else if (board(); as b) {
     @if (editingBoard()) {
       <section
-        class="rounded-xl p-4 space-y-3"
+        class="rounded-xl p-4 space-y-3 w-full max-w-2xl"
         style="background: var(--color-surface)"
         aria-label="Edit board"
       >
@@ -54,6 +56,27 @@
           </button>
         </div>
       </section>
+    } @else if (isCanvas()) {
+      <!-- Compact one-row header so the canvas gets the screen. -->
+      <header class="flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
+        <a
+          routerLink="/boards"
+          class="text-sm hover:opacity-70"
+          style="color: var(--color-muted)"
+          aria-label="Back to boards"
+          >←</a
+        >
+        <h1 class="text-2xl font-bold break-words min-w-0" [attr.title]="b.description">
+          {{ b.name }}
+        </h1>
+        <ng-container *ngTemplateOutlet="viewToggle" />
+        <div class="flex flex-wrap gap-2 sm:ml-auto">
+          <ng-container *ngTemplateOutlet="actions" />
+        </div>
+        @if (error()) {
+          <p class="w-full text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
+        }
+      </header>
     } @else {
       <header class="space-y-2">
         <h1 class="text-4xl font-bold break-words">{{ b.name }}</h1>
@@ -61,66 +84,18 @@
           <p class="leading-relaxed" style="color: var(--color-muted)">{{ b.description }}</p>
         }
         <div class="flex flex-wrap gap-2 pt-1">
-          @if (!creating()) {
-            <button
-              type="button"
-              (click)="creating.set(true); editingNoteId.set(null)"
-              class="rounded-lg px-3 py-1.5 text-sm"
-              style="background: var(--color-accent); color: #fff"
-            >
-              New note
-            </button>
-          }
-          <button
-            type="button"
-            (click)="startEdit()"
-            class="rounded-lg px-3 py-1.5 text-sm"
-            style="background: var(--color-surface)"
-          >
-            Edit board
-          </button>
-          <button
-            type="button"
-            (click)="deleteBoard()"
-            class="rounded-lg px-3 py-1.5 text-sm"
-            style="color: var(--color-muted)"
-          >
-            Delete board
-          </button>
+          <ng-container *ngTemplateOutlet="actions" />
         </div>
         @if (error()) {
           <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
         }
       </header>
-
-      <div class="flex gap-1 text-sm" role="tablist" aria-label="Board view">
-        @for (
-          option of [
-            { value: 'list', label: 'List' },
-            { value: 'canvas', label: 'Canvas' },
-          ];
-          track option.value
-        ) {
-          <button
-            type="button"
-            role="tab"
-            [attr.aria-selected]="viewMode() === option.value"
-            (click)="setView($any(option.value))"
-            class="rounded-lg px-3 py-1.5"
-            [style.background]="
-              viewMode() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'
-            "
-            [style.color]="viewMode() === option.value ? '#fff' : 'var(--color-text)'"
-          >
-            {{ option.label }}
-          </button>
-        }
-      </div>
+      <ng-container *ngTemplateOutlet="viewToggle" />
     }
 
     @if (creating()) {
       <section
-        class="rounded-xl p-4"
+        class="rounded-xl p-4 w-full max-w-2xl shrink-0"
         style="background: var(--color-surface)"
         aria-label="New note"
       >
@@ -132,8 +107,13 @@
       </section>
     }
 
-    @if (viewMode() === 'canvas') {
-      <app-board-canvas [boardId]="b.id" [notes]="notes()" [bookNames]="bookNames()" />
+    @if (isCanvas()) {
+      <app-board-canvas
+        class="flex-1 min-h-0"
+        [boardId]="b.id"
+        [notes]="notes()"
+        [bookNames]="bookNames()"
+      />
     } @else {
       @if (notes().length === 0 && !creating()) {
         <p style="color: var(--color-muted)">
@@ -166,5 +146,60 @@
         }
       </div>
     }
+
+    <ng-template #viewToggle>
+      <div class="flex gap-1 text-sm" role="tablist" aria-label="Board view">
+        @for (
+          option of [
+            { value: 'list', label: 'List' },
+            { value: 'canvas', label: 'Canvas' },
+          ];
+          track option.value
+        ) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="viewMode() === option.value"
+            (click)="setView($any(option.value))"
+            class="rounded-lg px-3 py-1.5"
+            [style.background]="
+              viewMode() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'
+            "
+            [style.color]="viewMode() === option.value ? '#fff' : 'var(--color-text)'"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template #actions>
+      @if (!creating()) {
+        <button
+          type="button"
+          (click)="creating.set(true); editingNoteId.set(null)"
+          class="rounded-lg px-3 py-1.5 text-sm"
+          style="background: var(--color-accent); color: #fff"
+        >
+          New note
+        </button>
+      }
+      <button
+        type="button"
+        (click)="startEdit()"
+        class="rounded-lg px-3 py-1.5 text-sm"
+        style="background: var(--color-surface)"
+      >
+        Edit board
+      </button>
+      <button
+        type="button"
+        (click)="deleteBoard()"
+        class="rounded-lg px-3 py-1.5 text-sm"
+        style="color: var(--color-muted)"
+      >
+        Delete board
+      </button>
+    </ng-template>
   }
 </div>
