@@ -4,6 +4,8 @@ import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export type NoteKind = 'reflection' | 'quote';
+export type NoteWorkspace = 'bible' | 'library' | 'shared';
+export type BoardKind = 'board' | 'book';
 
 export interface NoteBoard {
   id: number;
@@ -12,6 +14,7 @@ export interface NoteBoard {
 
 export interface Note {
   id: number;
+  workspace: NoteWorkspace;
   kind: NoteKind;
   content: string;
   attribution: string | null;
@@ -32,6 +35,8 @@ export interface BibleReference {
 }
 
 export interface NoteInput {
+  // Only used when creating; a note keeps its workspace.
+  workspace?: NoteWorkspace;
   content: string;
   kind: NoteKind;
   attribution: string;
@@ -40,6 +45,7 @@ export interface NoteInput {
 }
 
 export interface NoteQuery {
+  workspace?: NoteWorkspace;
   book?: string;
   chapter?: number;
   boardId?: number;
@@ -53,6 +59,15 @@ export interface Board {
   description: string | null;
   createdAt: string;
   noteCount: number;
+  workspace: NoteWorkspace;
+  kind: BoardKind;
+  // For book boards: the book (a USFM id such as ROM for the Bible).
+  book: string | null;
+}
+
+export interface BoardQuery {
+  workspace?: NoteWorkspace;
+  kind?: BoardKind;
 }
 
 export interface CardPosition {
@@ -64,9 +79,11 @@ export interface CardPosition {
 export interface BoardInput {
   name: string;
   description: string;
+  // Only used when creating; defaults to shared.
+  workspace?: NoteWorkspace;
 }
 
-interface BibleBook {
+export interface BibleBook {
   id: string;
   name: string;
 }
@@ -76,13 +93,15 @@ export class NotesApi {
   private http = inject(HttpClient);
   private base = environment.apiUrl;
 
-  // USFM id -> book name ("ROM" -> "Romans"), loaded once.
-  readonly bookNames$: Observable<Record<string, string>> = this.http
+  // Books of the Bible in canonical order, loaded once.
+  readonly bibleBooks$: Observable<BibleBook[]> = this.http
     .get<BibleBook[]>(`${this.base}/api/bible/books?translation=kjv`)
-    .pipe(
-      map((books) => Object.fromEntries(books.map((b) => [b.id, b.name]))),
-      shareReplay(1),
-    );
+    .pipe(shareReplay(1));
+
+  // USFM id -> book name ("ROM" -> "Romans").
+  readonly bookNames$: Observable<Record<string, string>> = this.bibleBooks$.pipe(
+    map((books) => Object.fromEntries(books.map((b) => [b.id, b.name]))),
+  );
 
   listNotes(query: NoteQuery = {}): Observable<Note[]> {
     let params = new HttpParams();
@@ -107,8 +126,16 @@ export class NotesApi {
     return this.http.delete<void>(`${this.base}/api/notes/${id}`);
   }
 
-  listBoards(): Observable<Board[]> {
-    return this.http.get<Board[]>(`${this.base}/api/boards`);
+  listBoards(query: BoardQuery = {}): Observable<Board[]> {
+    let params = new HttpParams();
+    if (query.workspace) params = params.set('workspace', query.workspace);
+    if (query.kind) params = params.set('kind', query.kind);
+    return this.http.get<Board[]>(`${this.base}/api/boards`, { params });
+  }
+
+  // The canvas for one book of the Bible; created on first visit.
+  getBibleBookBoard(book: string): Observable<Board> {
+    return this.http.get<Board>(`${this.base}/api/boards/bible/${encodeURIComponent(book)}`);
   }
 
   getBoard(id: number): Observable<Board> {
@@ -138,6 +165,7 @@ export class NotesApi {
 
 function toNoteBody(input: NoteInput) {
   return {
+    ...(input.workspace ? { workspace: input.workspace } : {}),
     content: input.content.trim(),
     kind: input.kind,
     // "" clears an existing attribution on update; reflections never keep one.
@@ -146,6 +174,32 @@ function toNoteBody(input: NoteInput) {
     ...(input.reference ?? {}),
   };
 }
+
+// Boards a note from `workspace` may be put on: that workspace's own boards
+// and every shared board. Book canvases fill themselves.
+export function boardsForNote(boards: Board[], workspace: NoteWorkspace): Board[] {
+  return boards.filter(
+    (b) => b.kind === 'board' && (b.workspace === 'shared' || b.workspace === workspace),
+  );
+}
+
+// Where a board lives in the app, so the sidebar shows the right section.
+export function boardPath(board: Pick<Board, 'id' | 'workspace'>): string[] {
+  switch (board.workspace) {
+    case 'bible':
+      return ['/bible/boards', String(board.id)];
+    case 'library':
+      return ['/library/boards', String(board.id)];
+    default:
+      return ['/boards', String(board.id)];
+  }
+}
+
+export const WORKSPACE_LABEL: Record<NoteWorkspace, string> = {
+  bible: 'Bible',
+  library: 'Library',
+  shared: 'Shared',
+};
 
 // The API answers 400/409 with a plain-text reason; show it when there is one.
 export function errorMessage(err: unknown, fallback: string): string {

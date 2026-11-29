@@ -1,6 +1,7 @@
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
 using BibleStudy.Application.Interfaces;
+using BibleStudy.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,17 +19,25 @@ public class BoardsController : ControllerBase
         _boardService = boardService;
     }
 
-    // ?name= looks a board up by name (case-insensitive) and returns a list
-    // with zero or one board. Notes on a board: GET /api/notes?boardId={id}.
+    // Filters: ?workspace=bible|library|shared and ?kind=board|book.
+    // ?name= looks up one of the user's own boards by name (case-insensitive,
+    // within ?workspace when given) and returns a list with zero or one board.
+    // Notes on a board: GET /api/notes?boardId={id}.
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<BoardDto>>> GetAll([FromQuery] string? name)
+    public async Task<ActionResult<IEnumerable<BoardDto>>> GetAll(
+        [FromQuery] string? name, [FromQuery] Workspace? workspace, [FromQuery] BoardKind? kind)
     {
         if (name is null)
-            return Ok(await _boardService.GetAllAsync());
+            return Ok(await _boardService.GetAllAsync(new BoardQuery(workspace, kind)));
 
-        var board = await _boardService.FindByNameAsync(name);
+        var board = await _boardService.FindByNameAsync(name, workspace);
         return Ok(board is null ? Array.Empty<BoardDto>() : new[] { board });
     }
+
+    // The canvas for one book of the Bible (USFM id, e.g. ROM); created on first visit.
+    [HttpGet("bible/{book}")]
+    public Task<ActionResult<BoardDto>> GetBibleBookBoard(string book)
+        => Handle<BoardDto>(async () => Ok(await _boardService.GetBibleBookBoardAsync(book)));
 
     [HttpGet("{id}")]
     public Task<ActionResult<BoardDto>> GetById(int id)

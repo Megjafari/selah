@@ -4,6 +4,9 @@ public class Note
 {
     public int Id { get; set; }
     public NoteKind Kind { get; set; } = NoteKind.Reflection;
+
+    // Bible for notes on verses; standalone notes belong to where they were written.
+    public Workspace Workspace { get; set; } = Workspace.Bible;
     public string Content { get; set; } = string.Empty;
 
     // Free-text source for quotes, e.g. "C.S. Lewis, Mere Christianity".

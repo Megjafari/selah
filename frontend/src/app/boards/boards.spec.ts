@@ -22,7 +22,10 @@ describe('Boards', () => {
   it('lists boards with their note counts', () => {
     const fixture = TestBed.createComponent(Boards);
     fixture.detectChanges();
-    http.expectOne(`${base}/api/boards`).flush([
+    const list = http.expectOne((r) => r.method === 'GET' && r.url === `${base}/api/boards`);
+    expect(list.request.params.get('workspace')).toBe('shared');
+    expect(list.request.params.get('kind')).toBe('board');
+    list.flush([
       { id: 1, name: 'Human Nature', description: 'Who we are', createdAt: '', noteCount: 1 },
       { id: 2, name: 'Grace', description: null, createdAt: '', noteCount: 3 },
     ]);
@@ -37,7 +40,7 @@ describe('Boards', () => {
   it('keeps the form open and shows why when the name is taken', () => {
     const fixture = TestBed.createComponent(Boards);
     fixture.detectChanges();
-    http.expectOne(`${base}/api/boards`).flush([]);
+    http.expectOne((r) => r.method === 'GET' && r.url === `${base}/api/boards`).flush([]);
 
     const boards = fixture.componentInstance;
     boards.creating.set(true);
@@ -45,7 +48,7 @@ describe('Boards', () => {
     boards.create();
 
     const req = http.expectOne((r) => r.method === 'POST' && r.url === `${base}/api/boards`);
-    expect(req.request.body).toEqual({ name: 'Grace', description: '' });
+    expect(req.request.body).toEqual({ name: 'Grace', description: '', workspace: 'shared' });
     req.flush("You already have a board named 'Grace'.", { status: 409, statusText: 'Conflict' });
 
     expect(boards.creating()).toBe(true);

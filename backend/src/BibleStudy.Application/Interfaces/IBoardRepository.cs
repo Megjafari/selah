@@ -5,10 +5,14 @@ namespace BibleStudy.Application.Interfaces;
 
 public interface IBoardRepository : IGenericRepository<Board>
 {
-    Task<IEnumerable<BoardDto>> GetAllByUserAsync(int userId);
+    Task<IEnumerable<BoardDto>> GetAllByUserAsync(int userId, BoardQuery query);
     Task<BoardDto?> GetDtoAsync(int id);
-    Task<Board?> GetByNormalizedNameAsync(int userId, string normalizedName);
-    Task<bool> NameExistsAsync(int userId, string normalizedName, int? excludeBoardId = null);
+
+    // User-made boards (Kind Board) by name; any workspace when null.
+    Task<Board?> GetByNormalizedNameAsync(int userId, string normalizedName, Workspace? workspace);
+    Task<bool> NameExistsAsync(int userId, Workspace workspace, string normalizedName, int? excludeBoardId = null);
+
+    Task<Board?> GetBookBoardAsync(int userId, Workspace workspace, string bookRef);
 
     // Returns the subset of boardIds that belong to the user.
     Task<IReadOnlyList<Board>> GetOwnedAsync(int userId, IEnumerable<int> boardIds);

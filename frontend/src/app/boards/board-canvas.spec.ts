@@ -8,6 +8,7 @@ import { environment } from '../../environments/environment';
 function note(id: number, content = `Note ${id}`): Note {
   return {
     id,
+    workspace: 'shared',
     kind: 'reflection',
     content,
     attribution: null,

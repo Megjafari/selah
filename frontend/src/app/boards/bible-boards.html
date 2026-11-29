@@ -1,0 +1,62 @@
+<div class="space-y-6">
+  <h1 class="text-4xl font-bold">Boards</h1>
+
+  <div class="flex gap-1 text-sm" role="tablist" aria-label="Bible boards">
+    @for (
+      option of [
+        { value: 'books', label: 'By book' },
+        { value: 'boards', label: 'Boards' },
+      ];
+      track option.value
+    ) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === option.value"
+        (click)="setTab($any(option.value))"
+        class="rounded-lg px-3 py-1.5"
+        [style.background]="tab() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'"
+        [style.color]="tab() === option.value ? '#fff' : 'var(--color-text)'"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  @if (tab() === 'books') {
+    <p style="color: var(--color-muted)">
+      Each book of the Bible gets its own canvas with every note you write on it.
+    </p>
+
+    @if (error()) {
+      <p role="alert" style="color: #b3412e">{{ error() }}</p>
+    }
+
+    @if (!loading() && books$().length === 0) {
+      <p style="color: var(--color-muted)">
+        No book canvases yet. Select verses in the
+        <a routerLink="/reader" class="underline">reader</a>
+        and write a note; that book shows up here.
+      </p>
+    }
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      @for (item of books$(); track item.board.id) {
+        <a
+          [routerLink]="boardPath(item.board)"
+          class="block rounded-xl p-4 hover:opacity-80"
+          style="background: var(--color-surface)"
+        >
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-lg font-semibold">{{ item.name }}</h2>
+            <span class="text-sm shrink-0" style="color: var(--color-muted)">
+              {{ item.board.noteCount }} {{ item.board.noteCount === 1 ? 'note' : 'notes' }}
+            </span>
+          </div>
+        </a>
+      }
+    </div>
+  } @else {
+    <app-boards workspace="bible" [embedded]="true" />
+  }
+</div>

@@ -76,6 +76,7 @@ public class AppDbContext : DbContext
                 .HasConversion<string>()
                 .HasMaxLength(20);
             note.Property(n => n.Attribution).HasMaxLength(300);
+            note.Property(n => n.Workspace).HasConversion<string>().HasMaxLength(20);
 
             // A Bible reference is all-or-nothing.
             note.ToTable(t => t.HasCheckConstraint(
@@ -83,7 +84,13 @@ public class AppDbContext : DbContext
                 "(\"Book\" IS NULL AND \"Chapter\" IS NULL AND \"StartVerse\" IS NULL AND \"EndVerse\" IS NULL) OR " +
                 "(\"Book\" IS NOT NULL AND \"Chapter\" IS NOT NULL AND \"StartVerse\" IS NOT NULL AND \"EndVerse\" IS NOT NULL)"));
 
+            // A note on a verse always belongs to the Bible workspace.
+            note.ToTable(t => t.HasCheckConstraint(
+                "CK_Notes_BibleReferenceWorkspace",
+                "\"Book\" IS NULL OR \"Workspace\" = 'Bible'"));
+
             note.HasIndex(n => new { n.UserId, n.Book, n.Chapter });
+            note.HasIndex(n => new { n.UserId, n.Workspace });
         });
 
         modelBuilder.Entity<Board>(board =>
@@ -91,7 +98,22 @@ public class AppDbContext : DbContext
             board.Property(b => b.Name).HasMaxLength(100).IsRequired();
             board.Property(b => b.NormalizedName).HasMaxLength(100).IsRequired();
             board.Property(b => b.Description).HasMaxLength(1000);
-            board.HasIndex(b => new { b.UserId, b.NormalizedName }).IsUnique();
+            board.Property(b => b.Workspace).HasConversion<string>().HasMaxLength(20);
+            board.Property(b => b.Kind).HasConversion<string>().HasMaxLength(20);
+            board.Property(b => b.BookRef).HasMaxLength(100);
+
+            // Names are unique per workspace among the user's own boards;
+            // each book has at most one book board.
+            board.HasIndex(b => new { b.UserId, b.Workspace, b.NormalizedName })
+                .IsUnique()
+                .HasFilter("\"Kind\" = 'Board'");
+            board.HasIndex(b => new { b.UserId, b.Workspace, b.BookRef })
+                .IsUnique()
+                .HasFilter("\"Kind\" = 'Book'");
+
+            board.ToTable(t => t.HasCheckConstraint(
+                "CK_Boards_BookRef",
+                "(\"Kind\" = 'Book' AND \"BookRef\" IS NOT NULL) OR (\"Kind\" = 'Board' AND \"BookRef\" IS NULL)"));
         });
 
         // Deleting a board or a note removes only the link, never the other side.

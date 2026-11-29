@@ -1,10 +1,18 @@
 namespace BibleStudy.Domain.Entities;
 
-// A user-defined theme ("Human Nature", "Grace") that collects notes from any
-// source. Boards are always free themes, never tied to a specific book.
+// A board collects notes and lays them out on a canvas.
+//   Kind Board: made by the user around a subject ("Human Nature").
+//     Bible/Library boards mix books within that workspace; Shared boards mix both.
+//   Kind Book: one per book, created and filled automatically ("Romans").
 public class Board
 {
     public int Id { get; set; }
+    public Workspace Workspace { get; set; } = Workspace.Shared;
+    public BoardKind Kind { get; set; } = BoardKind.Board;
+
+    // The book a Book board is for: a USFM id (ROM) for the Bible.
+    public string? BookRef { get; set; }
+
     public string Name { get; set; } = string.Empty;
 
     // Trimmed, upper-cased Name. Unique per user, so names are unique
@@ -20,4 +28,8 @@ public class Board
     public ICollection<BoardNote> BoardNotes { get; set; } = new List<BoardNote>();
 
     public static string Normalize(string name) => name.Trim().ToUpperInvariant();
+
+    // Whether a note may be placed on this board by the user.
+    public bool Accepts(Note note) => Kind == BoardKind.Board
+        && (Workspace == Workspace.Shared || note.Workspace == Workspace);
 }

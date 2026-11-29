@@ -57,6 +57,9 @@
           style="border-color: var(--color-border)"
         >
           {{ board.name }}
+          @if (board.workspace === 'shared' && noteWorkspace() !== 'shared') {
+            <span class="text-xs opacity-70">· shared</span>
+          }
         </button>
       }
 

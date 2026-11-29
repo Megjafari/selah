@@ -5,12 +5,26 @@ import { NoteEditor } from './note-editor';
 import { Note } from './notes-api';
 import { environment } from '../../environments/environment';
 
+function board(id: number, name: string, workspace: string) {
+  return {
+    id,
+    name,
+    description: null,
+    createdAt: '',
+    noteCount: 0,
+    workspace,
+    kind: 'board',
+    book: null,
+  };
+}
+
 describe('NoteEditor', () => {
   let http: HttpTestingController;
   const base = environment.apiUrl;
 
   const existing: Note = {
     id: 7,
+    workspace: 'bible',
     kind: 'quote',
     content: 'Old text',
     attribution: 'Someone',
@@ -39,10 +53,13 @@ describe('NoteEditor', () => {
       fixture.componentRef.setInput(key, value);
     }
     fixture.detectChanges();
-    http.expectOne(`${base}/api/boards`).flush([
-      { id: 4, name: 'Grace', description: null, createdAt: '', noteCount: 1 },
-      { id: 5, name: 'Faith', description: null, createdAt: '', noteCount: 0 },
-    ]);
+    http
+      .expectOne((r) => r.url === `${base}/api/boards` && r.params.get('kind') === 'board')
+      .flush([
+        board(4, 'Grace', 'shared'),
+        board(5, 'Faith', 'bible'),
+        board(6, 'Novels', 'library'),
+      ]);
     return fixture;
   }
 
@@ -72,6 +89,7 @@ describe('NoteEditor', () => {
 
     const req = http.expectOne(`${base}/api/notes`);
     expect(req.request.body).toEqual({
+      workspace: 'bible',
       content: 'A standalone thought',
       kind: 'reflection',
       attribution: '',
@@ -93,11 +111,28 @@ describe('NoteEditor', () => {
     editor.newBoardName.set('grace');
     editor.createBoard();
 
-    http
-      .expectOne(`${base}/api/boards`)
-      .flush("You already have a board named 'grace'.", { status: 409, statusText: 'Conflict' });
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === `${base}/api/boards`);
+    expect(req.request.body.workspace).toBe('bible');
+    req.flush("You already have a board named 'grace'.", { status: 409, statusText: 'Conflict' });
 
     expect(editor.error()).toBe("You already have a board named 'grace'.");
     expect(editor.selectedBoardIds()).toEqual([]);
+  });
+
+  it('offers only boards that can take a note from its workspace', () => {
+    const fixture = create();
+    // A Bible note: Bible and shared boards, not Library ones.
+    expect(fixture.componentInstance.boards().map((b) => b.id)).toEqual([4, 5]);
+  });
+
+  it('creates a note on a shared board as a shared note', () => {
+    const fixture = create({ workspace: 'shared' });
+    expect(fixture.componentInstance.boards().map((b) => b.id)).toEqual([4]);
+
+    fixture.componentInstance.content.set('x');
+    fixture.componentInstance.save();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === `${base}/api/notes`);
+    expect(req.request.body.workspace).toBe('shared');
+    req.flush({});
   });
 });

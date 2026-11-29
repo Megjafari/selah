@@ -13,6 +13,7 @@ import { Profile } from './profile/profile';
 import { ReadBooks } from './read-books/read-books';
 import { Boards } from './boards/boards';
 import { BoardDetail } from './boards/board-detail';
+import { BibleBoards } from './boards/bible-boards';
 import { WorkspaceHome } from './workspace/workspace-home';
 import { ComingSoon, ComingSoonData } from './workspace/coming-soon';
 import { Layout, Workspace } from './layout/layout';
@@ -62,14 +63,8 @@ export const routes: Routes = [
         'Every verse you have highlighted, in one place. Highlight verses in the reader for now.',
     }),
   },
-  {
-    path: 'bible/boards',
-    ...soon('bible', {
-      title: 'Boards',
-      description:
-        'A canvas for each book of the Bible, and boards that gather notes from several books. Use the Shared Canvas until then.',
-    }),
-  },
+  { path: 'bible/boards', component: BibleBoards, canActivate: [authGuard], data: bible },
+  { path: 'bible/boards/:id', component: BoardDetail, canActivate: [authGuard], data: bible },
   { path: 'reader', component: ReaderHome, canActivate: [authGuard], data: bible },
   { path: 'reader/:book', component: BookChapters, canActivate: [authGuard], data: bible },
   { path: 'reader/:book/:chapter', component: Reader, canActivate: [authGuard], data: bible },

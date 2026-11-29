@@ -6,6 +6,7 @@ import { Note } from './notes-api';
 describe('NoteCard', () => {
   const quote: Note = {
     id: 1,
+    workspace: 'shared',
     kind: 'quote',
     content: 'Pain insists upon being attended to.',
     attribution: 'C.S. Lewis',
