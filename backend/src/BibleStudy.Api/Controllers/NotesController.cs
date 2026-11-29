@@ -1,8 +1,9 @@
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
 using BibleStudy.Application.Interfaces;
-using Microsoft.AspNetCore.Mvc;
+using BibleStudy.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace BibleStudy.Api.Controllers;
 
@@ -18,18 +19,24 @@ public class NotesController : ControllerBase
         _noteService = noteService;
     }
 
+    // All filters are optional and combine: ?book=JHN&chapter=3, ?boardId=4,
+    // ?kind=quote, ?q=grace. Newest first.
     [HttpGet]
     public async Task<ActionResult<IEnumerable<NoteDto>>> GetAll(
-        [FromQuery] string? book, [FromQuery] int? chapter)
+        [FromQuery] string? book,
+        [FromQuery] int? chapter,
+        [FromQuery] int? boardId,
+        [FromQuery] NoteKind? kind,
+        [FromQuery] string? q)
     {
-        if (book is not null && chapter is not null)
+        try
         {
-            var filtered = await _noteService.GetByPassageAsync(book, chapter.Value);
-            return Ok(filtered);
+            return Ok(await _noteService.QueryAsync(new NoteQuery(book, chapter, boardId, kind, q)));
         }
-
-        var notes = await _noteService.GetAllAsync();
-        return Ok(notes);
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpGet("{id}")]
@@ -37,8 +44,7 @@ public class NotesController : ControllerBase
     {
         try
         {
-            var note = await _noteService.GetByIdAsync(id);
-            return Ok(note);
+            return Ok(await _noteService.GetByIdAsync(id));
         }
         catch (NotFoundException ex)
         {
