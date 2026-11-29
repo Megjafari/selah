@@ -33,6 +33,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 // Repositories
 builder.Services.AddScoped<IPlanRepository, PlanRepository>();
 builder.Services.AddScoped<INoteRepository, NoteRepository>();
+builder.Services.AddScoped<IBoardRepository, BoardRepository>();
 builder.Services.AddScoped<IHighlightRepository, HighlightRepository>();
 builder.Services.AddScoped<IReadingRepository, ReadingRepository>();
 builder.Services.AddScoped<IChapterProgressRepository, ChapterProgressRepository>();
@@ -41,12 +42,16 @@ builder.Services.AddScoped<IReadingActivityRepository, ReadingActivityRepository
 // Services
 builder.Services.AddScoped<IPlanService, PlanService>();
 builder.Services.AddScoped<INoteService, NoteService>();
+builder.Services.AddScoped<IBoardService, BoardService>();
 builder.Services.AddScoped<IHighlightService, HighlightService>();
 builder.Services.AddScoped<IReadingService, ReadingService>();
 builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
 
 // Add services to the container.
-builder.Services.AddControllers();
+// Enums (e.g. note kind) are sent as camelCase strings: "reflection", "quote".
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<IBibleTextProvider, BibleApiTextProvider>();
 

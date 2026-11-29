@@ -12,6 +12,7 @@ public class User
 
     public ICollection<Plan> Plans { get; set; } = new List<Plan>();
     public ICollection<Note> Notes { get; set; } = new List<Note>();
+    public ICollection<Board> Boards { get; set; } = new List<Board>();
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<Highlight> Highlights { get; set; } = new List<Highlight>();
     public ICollection<ChapterProgress> ChapterProgress { get; set; } = new List<ChapterProgress>();

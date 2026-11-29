@@ -22,6 +22,60 @@ namespace BibleStudy.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.Board", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("Boards");
+                });
+
+            modelBuilder.Entity("BibleStudy.Domain.Entities.BoardNote", b =>
+                {
+                    b.Property<int>("BoardId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NoteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BoardId", "NoteId");
+
+                    b.HasIndex("NoteId");
+
+                    b.ToTable("BoardNotes");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.ChapterProgress", b =>
                 {
                     b.Property<int>("Id")
@@ -96,11 +150,14 @@ namespace BibleStudy.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Attribution")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("Book")
-                        .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("Chapter")
+                    b.Property<int?>("Chapter")
                         .HasColumnType("integer");
 
                     b.Property<string>("Content")
@@ -110,20 +167,31 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("EndVerse")
+                    b.Property<int?>("EndVerse")
                         .HasColumnType("integer");
 
-                    b.Property<int>("StartVerse")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("StartVerse")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "Book", "Chapter");
 
-                    b.ToTable("Notes");
+                    b.ToTable("Notes", t =>
+                        {
+                            t.HasCheckConstraint("CK_Notes_BibleReference", "(\"Book\" IS NULL AND \"Chapter\" IS NULL AND \"StartVerse\" IS NULL AND \"EndVerse\" IS NULL) OR (\"Book\" IS NOT NULL AND \"Chapter\" IS NOT NULL AND \"StartVerse\" IS NOT NULL AND \"EndVerse\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.Plan", b =>
@@ -290,6 +358,36 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.Board", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.User", "User")
+                        .WithMany("Boards")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BibleStudy.Domain.Entities.BoardNote", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.Board", "Board")
+                        .WithMany("BoardNotes")
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BibleStudy.Domain.Entities.Note", "Note")
+                        .WithMany("BoardNotes")
+                        .HasForeignKey("NoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Board");
+
+                    b.Navigation("Note");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.ChapterProgress", b =>
                 {
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
@@ -367,6 +465,16 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.Board", b =>
+                {
+                    b.Navigation("BoardNotes");
+                });
+
+            modelBuilder.Entity("BibleStudy.Domain.Entities.Note", b =>
+                {
+                    b.Navigation("BoardNotes");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Plan", b =>
                 {
                     b.Navigation("Readings");
@@ -374,6 +482,8 @@ namespace BibleStudy.Infrastructure.Migrations
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.User", b =>
                 {
+                    b.Navigation("Boards");
+
                     b.Navigation("ChapterProgress");
 
                     b.Navigation("Highlights");

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Interfaces;
-using System.Text.RegularExpressions;
+using BibleStudy.Application.Validation;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 
@@ -11,9 +11,7 @@ public class BibleApiTextProvider : IBibleTextProvider
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(24);
 
-    // USFM book ids as used by API.Bible: GEN, EXO, 1SA, 2KI, JHN, ...
-    private static readonly Regex BookIdPattern = new("^[1-4]?[A-Z]{2,3}$", RegexOptions.Compiled);
-    private const int MaxChapter = 150;
+    private const int MaxChapter = BibleReference.MaxChapter;
 
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
@@ -74,7 +72,7 @@ public class BibleApiTextProvider : IBibleTextProvider
     // anything but a plain book code (no '/', '.', '..', query characters).
     private static void ValidateBook(string book)
     {
-        if (string.IsNullOrEmpty(book) || !BookIdPattern.IsMatch(book))
+        if (!BibleReference.IsValidBook(book))
             throw new ArgumentException("Unknown book.");
     }
 

@@ -1,3 +1,4 @@
+using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Interfaces;
 using BibleStudy.Domain.Entities;
 using BibleStudy.Infrastructure.Data;
@@ -11,13 +12,46 @@ public class NoteRepository : GenericRepository<Note>, INoteRepository
     {
     }
 
-    public async Task<IEnumerable<Note>> GetByPassageAsync(int userId, string book, int chapter)
-        => await Context.Notes
-            .Where(n => n.UserId == userId && n.Book == book && n.Chapter == chapter)
-            .ToListAsync();
+    public async Task<IEnumerable<Note>> QueryAsync(int userId, NoteQuery query)
+    {
+        var notes = Context.Notes
+            .AsNoTracking()
+            .Include(n => n.BoardNotes).ThenInclude(bn => bn.Board)
+            .Where(n => n.UserId == userId);
 
-    public async Task<IEnumerable<Note>> GetAllByUserAsync(int userId)
-        => await Context.Notes
-            .Where(n => n.UserId == userId)
+        if (query.Book is not null)
+            notes = notes.Where(n => n.Book == query.Book);
+
+        if (query.Chapter is not null)
+            notes = notes.Where(n => n.Chapter == query.Chapter);
+
+        if (query.Kind is not null)
+            notes = notes.Where(n => n.Kind == query.Kind);
+
+        if (query.BoardId is not null)
+            notes = notes.Where(n => n.BoardNotes.Any(bn => bn.BoardId == query.BoardId));
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = $"%{EscapeLike(query.Search.Trim())}%";
+            notes = notes.Where(n =>
+                EF.Functions.ILike(n.Content, pattern, "\\") ||
+                (n.Attribution != null && EF.Functions.ILike(n.Attribution, pattern, "\\")));
+        }
+
+        return await notes
+            .OrderByDescending(n => n.CreatedAt)
+            .AsSplitQuery()
             .ToListAsync();
+    }
+
+    public Task<Note?> GetWithBoardsAsync(int id)
+        => Context.Notes
+            .Include(n => n.BoardNotes).ThenInclude(bn => bn.Board)
+            .FirstOrDefaultAsync(n => n.Id == id);
+
+    public Task SaveChangesAsync() => Context.SaveChangesAsync();
+
+    private static string EscapeLike(string value)
+        => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }
