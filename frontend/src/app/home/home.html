@@ -1,6 +1,6 @@
 <div class="space-y-8">
   <div class="flex items-baseline justify-between">
-    <h1 class="text-4xl font-bold">Home</h1>
+    <h1 class="text-4xl font-bold">Overview</h1>
     <div class="text-right">
       <p class="text-3xl font-bold" style="color: var(--color-accent)">{{ streak() }}</p>
       <p class="text-sm" style="color: var(--color-muted)">day streak</p>
@@ -11,11 +11,14 @@
     <section>
       <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Percent</h2>
       <div class="grid grid-cols-3 gap-3">
-        @for (t of [
-          { label: 'Old Testament', s: f.oldTestament },
-          { label: 'New Testament', s: f.newTestament },
-          { label: 'Whole Bible', s: f.wholeBible }
-        ]; track t.label) {
+        @for (
+          t of [
+            { label: 'Old Testament', s: f.oldTestament },
+            { label: 'New Testament', s: f.newTestament },
+            { label: 'Whole Bible', s: f.wholeBible },
+          ];
+          track t.label
+        ) {
           <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
             <p class="text-2xl font-bold" style="color: var(--color-accent)">
               {{ t.s.chapterPercent | number: '1.0-0' }}%
@@ -29,11 +32,14 @@
     <section>
       <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Chapters</h2>
       <div class="grid grid-cols-3 gap-3">
-        @for (t of [
-          { label: 'OT', s: f.oldTestament },
-          { label: 'NT', s: f.newTestament },
-          { label: 'Bible', s: f.wholeBible }
-        ]; track t.label) {
+        @for (
+          t of [
+            { label: 'OT', s: f.oldTestament },
+            { label: 'NT', s: f.newTestament },
+            { label: 'Bible', s: f.wholeBible },
+          ];
+          track t.label
+        ) {
           <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
             <p class="text-lg font-semibold">{{ t.s.chaptersRead }} / {{ t.s.totalChapters }}</p>
             <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
@@ -45,11 +51,14 @@
     <section>
       <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Books</h2>
       <div class="grid grid-cols-3 gap-3">
-        @for (t of [
-          { label: 'OT', s: f.oldTestament },
-          { label: 'NT', s: f.newTestament },
-          { label: 'Bible', s: f.wholeBible }
-        ]; track t.label) {
+        @for (
+          t of [
+            { label: 'OT', s: f.oldTestament },
+            { label: 'NT', s: f.newTestament },
+            { label: 'Bible', s: f.wholeBible },
+          ];
+          track t.label
+        ) {
           <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
             <p class="text-lg font-semibold">{{ t.s.booksRead }} / {{ t.s.totalBooks }}</p>
             <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
@@ -65,26 +74,64 @@
     </h2>
 
     <div class="overflow-x-auto rounded-xl p-4" style="background: var(--color-surface)">
-      <div class="months grid ml-8 mb-1 text-xs" style="grid-auto-flow: column; grid-auto-columns: 15px; color: var(--color-muted)">
+      <div
+        class="months grid ml-8 mb-1 text-xs"
+        style="grid-auto-flow: column; grid-auto-columns: 15px; color: var(--color-muted)"
+      >
         @for (m of monthLabels(); track m.column) {
           <span [style.grid-column]="m.column + 2" style="grid-row: 1">{{ m.label }}</span>
         }
       </div>
 
       <div class="flex">
-        <div class="grid mr-2 text-xs" style="grid-template-rows: repeat(7, 12px); gap: 3px; width: 24px; color: var(--color-muted)">
+        <div
+          class="grid mr-2 text-xs"
+          style="
+            grid-template-rows: repeat(7, 12px);
+            gap: 3px;
+            width: 24px;
+            color: var(--color-muted);
+          "
+        >
           <span style="grid-row: 2">Mon</span>
           <span style="grid-row: 4">Wed</span>
           <span style="grid-row: 6">Fri</span>
         </div>
 
-        <div class="grid" style="grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px">
+        <div
+          class="grid"
+          style="
+            grid-template-rows: repeat(7, 12px);
+            grid-auto-flow: column;
+            grid-auto-columns: 12px;
+            gap: 3px;
+          "
+        >
           @for (day of grid(); track day.date) {
-            <div class="cell level-{{ day.level }}" style="width: 12px; height: 12px; border-radius: 2px"
-                 [title]="day.date + ': ' + day.count + ' chapters'"></div>
+            <div
+              class="cell level-{{ day.level }}"
+              style="width: 12px; height: 12px; border-radius: 2px"
+              [title]="day.date + ': ' + day.count + ' chapters'"
+            ></div>
           }
         </div>
       </div>
     </div>
+  </section>
+
+  <section>
+    <a
+      routerLink="/history"
+      class="flex items-center justify-between rounded-xl p-4 hover:opacity-90"
+      style="background: var(--color-surface)"
+    >
+      <span>
+        <span class="font-semibold">Reading history</span>
+        <span class="block text-sm mt-1" style="color: var(--color-muted)"
+          >Every chapter you have read, by date</span
+        >
+      </span>
+      <span aria-hidden="true">→</span>
+    </a>
   </section>
 </div>

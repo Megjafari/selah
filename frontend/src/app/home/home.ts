@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 
 interface Stats {
@@ -41,7 +42,7 @@ interface MonthLabel {
 
 @Component({
   selector: 'app-home',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })

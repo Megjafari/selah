@@ -6,73 +6,100 @@
       [class.sidebar-collapsed]="layout.sidebarCollapsed()"
       style="border-color: var(--color-border)"
     >
-      <div class="flex items-center gap-2 px-4 h-16 shrink-0">
+      <div
+        class="flex items-center h-14 px-4 shrink-0"
+        [class.justify-center]="layout.sidebarCollapsed()"
+        [class.px-0]="layout.sidebarCollapsed()"
+      >
         @if (!layout.sidebarCollapsed()) {
-          <span class="text-xl font-bold tracking-wide">Selah</span>
-        } @else {
-          <span class="text-xl font-bold mx-auto" aria-label="Selah">S</span>
+          <a routerLink="/home" class="text-xl font-bold tracking-tight mr-auto">selah.</a>
         }
-      </div>
-
-      <nav class="flex flex-col gap-1 px-2" aria-label="Main">
-        @for (item of navItems; track item.path) {
-          <a
-            [routerLink]="item.path"
-            routerLinkActive="sidebar-active"
-            [routerLinkActiveOptions]="{ exact: !!item.exact }"
-            class="sidebar-link"
-            [attr.title]="layout.sidebarCollapsed() ? item.label : null"
-            [attr.aria-label]="layout.sidebarCollapsed() ? item.label : null"
-          >
-            <app-nav-icon [name]="item.icon" />
-            @if (!layout.sidebarCollapsed()) {
-              <span>{{ item.label }}</span>
-            }
-          </a>
-        }
-      </nav>
-
-      <div class="mt-auto flex flex-col gap-1 px-2 pb-4">
-        <button
-          type="button"
-          (click)="toggleTheme()"
-          class="sidebar-link"
-          [attr.title]="isDark() ? 'Light mode' : 'Dark mode'"
-          [attr.aria-label]="isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
-        >
-          <app-nav-icon [name]="isDark() ? 'sun' : 'moon'" />
-          @if (!layout.sidebarCollapsed()) {
-            <span>{{ isDark() ? 'Light' : 'Dark' }}</span>
-          }
-        </button>
-        <button
-          type="button"
-          (click)="logout()"
-          class="sidebar-link"
-          title="Log out"
-          aria-label="Log out"
-        >
-          <app-nav-icon name="logout" />
-          @if (!layout.sidebarCollapsed()) {
-            <span>Log out</span>
-          }
-        </button>
         <button
           type="button"
           (click)="layout.toggleSidebar()"
-          class="sidebar-link"
+          class="sidebar-icon-button"
           [attr.aria-expanded]="!layout.sidebarCollapsed()"
+          [attr.aria-label]="layout.sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
           [attr.title]="
             (layout.sidebarCollapsed() ? 'Expand' : 'Collapse') + ' sidebar (Ctrl/⌘ + B)'
           "
-          [attr.aria-label]="layout.sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
         >
-          <app-nav-icon [name]="layout.sidebarCollapsed() ? 'expand' : 'collapse'" />
-          @if (!layout.sidebarCollapsed()) {
-            <span>Collapse</span>
-          }
+          <app-nav-icon [name]="layout.sidebarCollapsed() ? 'expand' : 'collapse'" [size]="18" />
         </button>
       </div>
+
+      <!-- Workspace switcher -->
+      <div class="workspace-switcher relative px-2 mb-3">
+        <button
+          type="button"
+          (click)="switcherOpen.set(!switcherOpen())"
+          class="switcher-button"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="switcherOpen()"
+          [attr.aria-label]="'Workspace: ' + current().label + '. Switch workspace'"
+          [attr.title]="layout.sidebarCollapsed() ? 'Switch workspace' : null"
+        >
+          <app-nav-icon [name]="current().icon" [size]="18" />
+          @if (!layout.sidebarCollapsed()) {
+            <span class="font-semibold flex-1 text-left">{{ current().label }}</span>
+            <app-nav-icon name="chevrons" [size]="16" />
+          }
+        </button>
+        @if (!layout.sidebarCollapsed()) {
+          <p class="switcher-caption">Switch workspace</p>
+        }
+
+        @if (switcherOpen()) {
+          <div class="switcher-menu" role="menu" aria-label="Workspaces">
+            @for (ws of workspaces; track ws.id) {
+              <button
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="ws.id === current().id"
+                (click)="switchTo(ws.id)"
+                class="switcher-option"
+              >
+                <app-nav-icon [name]="ws.icon" [size]="18" />
+                <span class="flex-1 text-left">Selah {{ ws.label }}</span>
+                @if (ws.id === current().id) {
+                  <app-nav-icon name="check" [size]="16" />
+                }
+              </button>
+            }
+            <a
+              routerLink="/home"
+              role="menuitem"
+              class="switcher-option"
+              style="color: var(--color-muted)"
+            >
+              <app-nav-icon name="grid" [size]="18" />
+              <span>All workspaces</span>
+            </a>
+          </div>
+        }
+      </div>
+
+      <nav class="flex flex-col flex-1 min-h-0 overflow-y-auto px-2" aria-label="Main">
+        @if (!layout.sidebarCollapsed()) {
+          <p class="sidebar-section">{{ current().label }}</p>
+        }
+        @for (item of current().items; track item.path) {
+          <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
+        }
+
+        <hr class="my-3 mx-2" style="border-color: var(--color-border)" />
+
+        @if (!layout.sidebarCollapsed()) {
+          <p class="sidebar-section">Your space</p>
+        }
+        @for (item of spaceItems; track item.path) {
+          <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
+        }
+
+        <div class="mt-auto pt-3 pb-4">
+          <ng-container *ngTemplateOutlet="navLink; context: { $implicit: settingsItem }" />
+        </div>
+      </nav>
     </aside>
   }
 
@@ -90,13 +117,16 @@
   </main>
 </div>
 
-@if (auth.isLoggedIn()) {
-  <!-- Mobile bottom dock -->
+@if (auth.isLoggedIn() && !onChooser()) {
+  <!-- Mobile bottom dock: the current workspace plus a way back to /home -->
   <nav
-    class="sm:hidden fixed bottom-4 left-1/2 -translate-x-1/2 flex justify-around items-center gap-2 px-4 py-3 rounded-full z-40 dock-glass"
+    class="sm:hidden fixed bottom-4 left-1/2 -translate-x-1/2 flex justify-around items-center gap-1 px-3 py-3 rounded-full z-40 dock-glass"
     aria-label="Main"
   >
-    @for (item of navItems; track item.path) {
+    <a routerLink="/home" class="dock-link p-2 rounded-full" aria-label="Switch workspace">
+      <app-nav-icon name="grid" [size]="24" />
+    </a>
+    @for (item of current().dock; track item.path) {
       <a
         [routerLink]="item.path"
         routerLinkActive="dock-active"
@@ -109,3 +139,19 @@
     }
   </nav>
 }
+
+<ng-template #navLink let-item>
+  <a
+    [routerLink]="item.path"
+    routerLinkActive="sidebar-active"
+    [routerLinkActiveOptions]="{ exact: !!item.exact }"
+    class="sidebar-link"
+    [attr.title]="layout.sidebarCollapsed() ? item.label : null"
+    [attr.aria-label]="layout.sidebarCollapsed() ? item.label : null"
+  >
+    <app-nav-icon [name]="item.icon" [size]="18" />
+    @if (!layout.sidebarCollapsed()) {
+      <span>{{ item.label }}</span>
+    }
+  </a>
+</ng-template>
