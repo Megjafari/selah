@@ -4,6 +4,7 @@ using BibleStudy.Infrastructure.Data;
 using BibleStudy.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using BibleStudy.Infrastructure.Bible;
+using BibleStudy.Infrastructure.Library;
 using System.Text;
 using BibleStudy.Application.Auth;
 using BibleStudy.Infrastructure.Auth;
@@ -34,6 +35,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IPlanRepository, PlanRepository>();
 builder.Services.AddScoped<INoteRepository, NoteRepository>();
 builder.Services.AddScoped<IBoardRepository, BoardRepository>();
+builder.Services.AddScoped<ILibraryBookRepository, LibraryBookRepository>();
 builder.Services.AddScoped<IHighlightRepository, HighlightRepository>();
 builder.Services.AddScoped<IReadingRepository, ReadingRepository>();
 builder.Services.AddScoped<IChapterProgressRepository, ChapterProgressRepository>();
@@ -43,6 +45,7 @@ builder.Services.AddScoped<IReadingActivityRepository, ReadingActivityRepository
 builder.Services.AddScoped<IPlanService, PlanService>();
 builder.Services.AddScoped<INoteService, NoteService>();
 builder.Services.AddScoped<IBoardService, BoardService>();
+builder.Services.AddScoped<ILibraryService, LibraryService>();
 builder.Services.AddScoped<IHighlightService, HighlightService>();
 builder.Services.AddScoped<IReadingService, ReadingService>();
 builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
@@ -54,6 +57,7 @@ builder.Services.AddControllers()
         new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<IBibleTextProvider, BibleApiTextProvider>();
+builder.Services.AddHttpClient<IBookSearchProvider, OpenLibrarySearchProvider>();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -96,7 +100,8 @@ builder.Services.AddCors(options =>
 builder.Services.AddHealthChecks();
 
 // Throttle credential endpoints (per client IP) against brute force, and
-// Bible text (per user) so one account cannot drain the API.Bible quota.
+// Bible text and book search (per user) so one account cannot drain the
+// upstream quotas.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -104,10 +109,11 @@ builder.Services.AddRateLimiter(options =>
         ClientIp.Get(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("bible", httpContext => RateLimitPartition.GetFixedWindowLimiter(
-        httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? httpContext.User.FindFirst("sub")?.Value
-            ?? ClientIp.Get(httpContext),
+        UserPartition(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy("library-search", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        UserPartition(httpContext),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Behind Coolify's reverse proxy: trust X-Forwarded-* so client IP and scheme are correct.
@@ -144,3 +150,8 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+static string UserPartition(HttpContext httpContext)
+    => httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? httpContext.User.FindFirst("sub")?.Value
+        ?? ClientIp.Get(httpContext);

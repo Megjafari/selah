@@ -46,6 +46,9 @@ namespace BibleStudy.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("LibraryBookId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -66,6 +69,10 @@ namespace BibleStudy.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LibraryBookId")
+                        .IsUnique()
+                        .HasFilter("\"LibraryBookId\" IS NOT NULL");
+
                     b.HasIndex("UserId", "Workspace", "BookRef")
                         .IsUnique()
                         .HasFilter("\"Kind\" = 'Book'");
@@ -76,7 +83,7 @@ namespace BibleStudy.Infrastructure.Migrations
 
                     b.ToTable("Boards", t =>
                         {
-                            t.HasCheckConstraint("CK_Boards_BookRef", "(\"Kind\" = 'Book' AND \"BookRef\" IS NOT NULL) OR (\"Kind\" = 'Board' AND \"BookRef\" IS NULL)");
+                            t.HasCheckConstraint("CK_Boards_BookRef", "(\"Kind\" = 'Book' AND ((\"BookRef\" IS NOT NULL) <> (\"LibraryBookId\" IS NOT NULL))) OR (\"Kind\" = 'Board' AND \"BookRef\" IS NULL AND \"LibraryBookId\" IS NULL)");
                         });
                 });
 
@@ -170,6 +177,70 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.ToTable("Highlights");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.LibraryBook", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Authors")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int?>("CoverId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("FirstPublishYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OpenLibraryKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "OpenLibraryKey")
+                        .IsUnique()
+                        .HasFilter("\"OpenLibraryKey\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "Status");
+
+                    b.ToTable("LibraryBooks", t =>
+                        {
+                            t.HasCheckConstraint("CK_LibraryBooks_Rating", "\"Rating\" IS NULL OR (\"Rating\" BETWEEN 1 AND 5)");
+                        });
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Note", b =>
                 {
                     b.Property<int>("Id")
@@ -203,6 +274,13 @@ namespace BibleStudy.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("LibraryBookId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<int?>("StartVerse")
                         .HasColumnType("integer");
 
@@ -219,6 +297,8 @@ namespace BibleStudy.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LibraryBookId");
+
                     b.HasIndex("UserId", "Workspace");
 
                     b.HasIndex("UserId", "Book", "Chapter");
@@ -228,6 +308,8 @@ namespace BibleStudy.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Notes_BibleReference", "(\"Book\" IS NULL AND \"Chapter\" IS NULL AND \"StartVerse\" IS NULL AND \"EndVerse\" IS NULL) OR (\"Book\" IS NOT NULL AND \"Chapter\" IS NOT NULL AND \"StartVerse\" IS NOT NULL AND \"EndVerse\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_Notes_BibleReferenceWorkspace", "\"Book\" IS NULL OR \"Workspace\" = 'Bible'");
+
+                            t.HasCheckConstraint("CK_Notes_LibraryBookWorkspace", "\"LibraryBookId\" IS NULL OR \"Workspace\" = 'Library'");
                         });
                 });
 
@@ -397,11 +479,18 @@ namespace BibleStudy.Infrastructure.Migrations
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.Board", b =>
                 {
+                    b.HasOne("BibleStudy.Domain.Entities.LibraryBook", "LibraryBook")
+                        .WithMany()
+                        .HasForeignKey("LibraryBookId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
                         .WithMany("Boards")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("LibraryBook");
 
                     b.Navigation("User");
                 });
@@ -447,13 +536,31 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.LibraryBook", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.User", "User")
+                        .WithMany("LibraryBooks")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Note", b =>
                 {
+                    b.HasOne("BibleStudy.Domain.Entities.LibraryBook", "LibraryBook")
+                        .WithMany("Notes")
+                        .HasForeignKey("LibraryBookId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
                         .WithMany("Notes")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("LibraryBook");
 
                     b.Navigation("User");
                 });
@@ -507,6 +614,11 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Navigation("BoardNotes");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.LibraryBook", b =>
+                {
+                    b.Navigation("Notes");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.Note", b =>
                 {
                     b.Navigation("BoardNotes");
@@ -524,6 +636,8 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Navigation("ChapterProgress");
 
                     b.Navigation("Highlights");
+
+                    b.Navigation("LibraryBooks");
 
                     b.Navigation("Notes");
 

@@ -13,6 +13,7 @@ public interface IBoardRepository : IGenericRepository<Board>
     Task<bool> NameExistsAsync(int userId, Workspace workspace, string normalizedName, int? excludeBoardId = null);
 
     Task<Board?> GetBookBoardAsync(int userId, Workspace workspace, string bookRef);
+    Task<Board?> GetLibraryBookBoardAsync(int libraryBookId);
 
     // Returns the subset of boardIds that belong to the user.
     Task<IReadOnlyList<Board>> GetOwnedAsync(int userId, IEnumerable<int> boardIds);

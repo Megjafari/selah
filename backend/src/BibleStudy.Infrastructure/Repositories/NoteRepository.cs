@@ -17,6 +17,7 @@ public class NoteRepository : GenericRepository<Note>, INoteRepository
         var notes = Context.Notes
             .AsNoTracking()
             .Include(n => n.BoardNotes).ThenInclude(bn => bn.Board)
+            .Include(n => n.LibraryBook)
             .Where(n => n.UserId == userId);
 
         if (query.Workspace is not null)
@@ -27,6 +28,9 @@ public class NoteRepository : GenericRepository<Note>, INoteRepository
 
         if (query.Chapter is not null)
             notes = notes.Where(n => n.Chapter == query.Chapter);
+
+        if (query.LibraryBookId is not null)
+            notes = notes.Where(n => n.LibraryBookId == query.LibraryBookId);
 
         if (query.Kind is not null)
             notes = notes.Where(n => n.Kind == query.Kind);
@@ -51,6 +55,7 @@ public class NoteRepository : GenericRepository<Note>, INoteRepository
     public Task<Note?> GetWithBoardsAsync(int id)
         => Context.Notes
             .Include(n => n.BoardNotes).ThenInclude(bn => bn.Board)
+            .Include(n => n.LibraryBook)
             .FirstOrDefaultAsync(n => n.Id == id);
 
     public Task SaveChangesAsync() => Context.SaveChangesAsync();

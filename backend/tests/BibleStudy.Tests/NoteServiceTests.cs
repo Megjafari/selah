@@ -11,6 +11,7 @@ public class NoteServiceTests
 {
     private readonly INoteRepository _repository;
     private readonly IBoardRepository _boards;
+    private readonly ILibraryBookRepository _libraryBooks;
     private readonly ICurrentUser _currentUser;
     private readonly NoteService _service;
     private const int TestUserId = 1;
@@ -19,6 +20,7 @@ public class NoteServiceTests
     {
         _repository = Substitute.For<INoteRepository>();
         _boards = Substitute.For<IBoardRepository>();
+        _libraryBooks = Substitute.For<ILibraryBookRepository>();
         _currentUser = Substitute.For<ICurrentUser>();
         _currentUser.UserId.Returns(TestUserId);
         _repository.AddAsync(Arg.Any<Note>()).Returns(call => call.Arg<Note>());
@@ -28,7 +30,7 @@ public class NoteServiceTests
             board.Id = 100;
             return board;
         });
-        _service = new NoteService(_repository, _boards, _currentUser);
+        _service = new NoteService(_repository, _boards, _libraryBooks, _currentUser);
     }
 
     private static Board UserBoard(int id, Workspace workspace = Workspace.Shared, string name = "Board")
@@ -331,5 +333,138 @@ public class NoteServiceTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => _service.UpdateAsync(7, new UpdateNoteDto("c", "ROM", 5, 1, 1)));
         await _repository.DidNotReceive().SaveChangesAsync();
+    }
+
+    // ---- Library book source ----
+
+    private LibraryBook OwnedLibraryBook(int id = 5, string title = "Mere Christianity")
+    {
+        var book = new LibraryBook { Id = id, UserId = TestUserId, Title = title };
+        _libraryBooks.GetByIdAsync(id).Returns(book);
+        return book;
+    }
+
+    private static Board LibraryBoard(int id, int libraryBookId)
+        => new() { Id = id, UserId = TestUserId, Name = "Book", Workspace = Workspace.Library, Kind = BoardKind.Book, LibraryBookId = libraryBookId };
+
+    [Fact]
+    public async Task CreateAsync_WithLibraryBook_DefaultsToLibraryAndLinksBookCanvas()
+    {
+        OwnedLibraryBook();
+
+        var result = await _service.CreateAsync(new CreateNoteDto("Pride", LibraryBookId: 5, Location: " p. 42 "));
+
+        Assert.Equal(Workspace.Library, result.Workspace);
+        Assert.Equal(5, result.LibraryBookId);
+        Assert.Equal("Mere Christianity", result.LibraryBookTitle);
+        Assert.Equal("p. 42", result.Location);
+        Assert.Empty(result.Boards);
+        await _boards.Received(1).AddAsync(Arg.Is<Board>(b =>
+            b.Kind == BoardKind.Book && b.Workspace == Workspace.Library && b.LibraryBookId == 5 && b.BookRef == null));
+        await _repository.Received(1).AddAsync(Arg.Is<Note>(n => n.BoardNotes.Count == 1));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithLibraryBook_ReusesExistingCanvas()
+    {
+        OwnedLibraryBook();
+        _boards.GetLibraryBookBoardAsync(5).Returns(LibraryBoard(40, 5));
+
+        await _service.CreateAsync(new CreateNoteDto("Pride", LibraryBookId: 5));
+
+        await _boards.DidNotReceive().AddAsync(Arg.Any<Board>());
+        await _repository.Received(1).AddAsync(Arg.Is<Note>(n => n.BoardNotes.Single().BoardId == 40));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenLibraryBookBelongsToSomeoneElse()
+    {
+        _libraryBooks.GetByIdAsync(5).Returns(new LibraryBook { Id = 5, UserId = 2, Title = "Other" });
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.CreateAsync(new CreateNoteDto("x", LibraryBookId: 5)));
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Note>());
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenNoteHasBothBibleReferenceAndLibraryBook()
+    {
+        OwnedLibraryBook();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(
+            new CreateNoteDto("x", "JHN", 3, 16, 16, LibraryBookId: 5)));
+    }
+
+    [Theory]
+    [InlineData(Workspace.Bible)]
+    [InlineData(Workspace.Shared)]
+    public async Task CreateAsync_Throws_WhenLibraryBookIsOutsideLibraryWorkspace(Workspace workspace)
+    {
+        OwnedLibraryBook();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(
+            new CreateNoteDto("x", Workspace: workspace, LibraryBookId: 5)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenLocationHasNoLibraryBook()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(
+            new CreateNoteDto("x", Workspace: Workspace.Library, Location: "p. 1")));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenLocationIsTooLong()
+    {
+        OwnedLibraryBook();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(
+            new CreateNoteDto("x", LibraryBookId: 5, Location: new string('a', 101))));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_MovesNoteBetweenLibraryBookCanvases()
+    {
+        OwnedLibraryBook(5);
+        OwnedLibraryBook(6, "The Great Divorce");
+        var oldBoard = LibraryBoard(40, 5);
+        var newBoard = LibraryBoard(41, 6);
+        _boards.GetLibraryBookBoardAsync(6).Returns(newBoard);
+        var note = new Note { Id = 7, UserId = TestUserId, Content = "x", Workspace = Workspace.Library, LibraryBookId = 5 };
+        note.BoardNotes.Add(Link(oldBoard));
+        _repository.GetWithBoardsAsync(7).Returns(note);
+
+        await _service.UpdateAsync(7, new UpdateNoteDto("y", LibraryBookId: 6, Location: "ch. 2"));
+
+        Assert.Equal(6, note.LibraryBookId);
+        Assert.Equal("ch. 2", note.Location);
+        Assert.Equal([41], note.BoardNotes.Select(bn => bn.BoardId));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RemovingLibraryBook_TakesNoteOffItsCanvas()
+    {
+        OwnedLibraryBook(5);
+        var userBoard = UserBoard(3, Workspace.Library);
+        var note = new Note { Id = 7, UserId = TestUserId, Content = "x", Workspace = Workspace.Library, LibraryBookId = 5, Location = "p. 1" };
+        note.BoardNotes.Add(Link(LibraryBoard(40, 5)));
+        note.BoardNotes.Add(Link(userBoard));
+        _repository.GetWithBoardsAsync(7).Returns(note);
+
+        await _service.UpdateAsync(7, new UpdateNoteDto("y"));
+
+        Assert.Null(note.LibraryBookId);
+        Assert.Null(note.Location);
+        Assert.Equal([3], note.BoardNotes.Select(bn => bn.BoardId));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Throws_WhenBibleNoteGetsLibraryBook()
+    {
+        OwnedLibraryBook();
+        _repository.GetWithBoardsAsync(7).Returns(OwnedNote());
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.UpdateAsync(7, new UpdateNoteDto("y", LibraryBookId: 5)));
     }
 }

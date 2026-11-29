@@ -4,6 +4,7 @@ namespace BibleStudy.Domain.Entities;
 //   Kind Board: made by the user around a subject ("Human Nature").
 //     Bible/Library boards mix books within that workspace; Shared boards mix both.
 //   Kind Book: one per book, created and filled automatically ("Romans").
+//     A Bible book board has BookRef; a Library book board has LibraryBookId.
 public class Board
 {
     public int Id { get; set; }
@@ -12,6 +13,10 @@ public class Board
 
     // The book a Book board is for: a USFM id (ROM) for the Bible.
     public string? BookRef { get; set; }
+
+    // The library book a Library Book board is for. Deleted with the book.
+    public int? LibraryBookId { get; set; }
+    public LibraryBook? LibraryBook { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
