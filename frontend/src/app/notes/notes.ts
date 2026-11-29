@@ -1,45 +1,107 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
-import { environment } from '../../environments/environment';
-
-interface Note {
-  id: number;
-  content: string;
-  book: string;
-  chapter: number;
-  startVerse: number;
-  endVerse: number;
-  createdAt: string;
-}
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { of, catchError } from 'rxjs';
+import { Board, Note, NoteKind, NoteQuery, NotesApi } from './notes-api';
+import { NoteCard } from './note-card';
+import { NoteEditor } from './note-editor';
 
 @Component({
   selector: 'app-notes',
-  imports: [],
+  imports: [NoteCard, NoteEditor],
   templateUrl: './notes.html',
   styleUrl: './notes.css',
 })
-export class Notes implements OnInit {
-  private http = inject(HttpClient);
-  private router = inject(Router);
+export class Notes implements OnInit, OnDestroy {
+  private api = inject(NotesApi);
 
   notes = signal<Note[]>([]);
+  boards = signal<Board[]>([]);
+  loading = signal(true);
+  error = signal('');
+
+  search = signal('');
+  kind = signal<NoteKind | ''>('');
+  boardId = signal<number | null>(null);
+
+  creating = signal(false);
+  editingId = signal<number | null>(null);
+
+  bookNames = toSignal(this.api.bookNames$.pipe(catchError(() => of({}))), {
+    initialValue: {} as Record<string, string>,
+  });
+
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit() {
-    this.http
-      .get<Note[]>(`${environment.apiUrl}/api/notes`)
-      .subscribe((data) => this.notes.set(data));
+    this.load();
+    this.api.listBoards().subscribe((boards) => this.boards.set(boards));
   }
 
-  readInContext(note: Note) {
-    this.router.navigate(['/reader', note.book, note.chapter], {
-      queryParams: { verse: note.startVerse },
+  ngOnDestroy() {
+    clearTimeout(this.searchTimer);
+  }
+
+  hasFilters(): boolean {
+    return this.search().trim() !== '' || this.kind() !== '' || this.boardId() !== null;
+  }
+
+  load() {
+    const query: NoteQuery = {
+      q: this.search().trim() || undefined,
+      kind: this.kind() || undefined,
+      boardId: this.boardId() ?? undefined,
+    };
+
+    this.loading.set(true);
+    this.error.set('');
+    this.api.listNotes(query).subscribe({
+      next: (notes) => {
+        this.notes.set(notes);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Could not load notes.');
+        this.loading.set(false);
+      },
     });
   }
 
+  onSearch(value: string) {
+    this.search.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.load(), 300);
+  }
+
+  setKind(value: string) {
+    this.kind.set(value as NoteKind | '');
+    this.load();
+  }
+
+  setBoard(value: string) {
+    this.boardId.set(value ? Number(value) : null);
+    this.load();
+  }
+
+  clearFilters() {
+    this.search.set('');
+    this.kind.set('');
+    this.boardId.set(null);
+    this.load();
+  }
+
+  onSaved() {
+    this.creating.set(false);
+    this.editingId.set(null);
+    this.load();
+    this.api.listBoards().subscribe((boards) => this.boards.set(boards));
+  }
+
   deleteNote(note: Note) {
-    this.http
-      .delete(`${environment.apiUrl}/api/notes/${note.id}`)
-      .subscribe(() => this.notes.set(this.notes().filter((n) => n.id !== note.id)));
+    if (!confirm('Delete this note? This cannot be undone.')) return;
+
+    this.api.deleteNote(note.id).subscribe({
+      next: () => this.notes.update((notes) => notes.filter((n) => n.id !== note.id)),
+      error: () => this.error.set('Could not delete the note.'),
+    });
   }
 }

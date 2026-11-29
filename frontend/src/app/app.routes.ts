@@ -10,6 +10,8 @@ import { authGuard } from './auth/auth-guard';
 import { Home } from './home/home';
 import { Profile } from './profile/profile';
 import { ReadBooks } from './read-books/read-books';
+import { Boards } from './boards/boards';
+import { BoardDetail } from './boards/board-detail';
 
 export const routes: Routes = [
   { path: '', component: Home, canActivate: [authGuard] },
@@ -21,5 +23,7 @@ export const routes: Routes = [
   { path: 'reader/:book', component: BookChapters, canActivate: [authGuard] },
   { path: 'reader/:book/:chapter', component: Reader, canActivate: [authGuard] },
   { path: 'notes', component: Notes, canActivate: [authGuard] },
+  { path: 'boards', component: Boards, canActivate: [authGuard] },
+  { path: 'boards/:id', component: BoardDetail, canActivate: [authGuard] },
   { path: 'history', component: ReadingHistory, canActivate: [authGuard] },
 ];

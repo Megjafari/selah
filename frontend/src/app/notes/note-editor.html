@@ -1,0 +1,120 @@
+<div class="space-y-3">
+  <div class="flex gap-1 text-sm" role="radiogroup" aria-label="Note type">
+    @for (
+      option of [
+        { value: 'reflection', label: 'Reflection' },
+        { value: 'quote', label: 'Quote' },
+      ];
+      track option.value
+    ) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="kind() === option.value"
+        (click)="kind.set($any(option.value))"
+        class="rounded-lg px-3 py-1.5"
+        [style.background]="kind() === option.value ? 'var(--color-accent)' : 'var(--color-bg)'"
+        [style.color]="kind() === option.value ? '#fff' : 'var(--color-text)'"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  <textarea
+    [value]="content()"
+    (input)="content.set($any($event.target).value)"
+    [rows]="compact() ? 3 : 5"
+    aria-label="Note text"
+    [placeholder]="kind() === 'quote' ? 'The quote' : 'What are you thinking?'"
+    class="w-full rounded-lg px-3 py-2 leading-relaxed"
+    style="background: var(--color-bg); color: var(--color-text)"
+  ></textarea>
+
+  @if (kind() === 'quote') {
+    <input
+      [value]="attribution()"
+      (input)="attribution.set($any($event.target).value)"
+      maxlength="300"
+      aria-label="Attribution"
+      placeholder="Who said it? e.g. C.S. Lewis, The Problem of Pain"
+      class="w-full rounded-lg px-3 py-2 text-sm"
+      style="background: var(--color-bg); color: var(--color-text)"
+    />
+  }
+
+  <div>
+    <p class="text-sm mb-2" style="color: var(--color-muted)">Boards</p>
+    <div class="flex flex-wrap gap-2">
+      @for (board of boards(); track board.id) {
+        <button
+          type="button"
+          (click)="toggleBoard(board.id)"
+          [attr.aria-pressed]="isSelected(board.id)"
+          class="rounded-full px-3 py-1 text-sm border"
+          [style.background]="isSelected(board.id) ? 'var(--color-accent)' : 'transparent'"
+          [style.color]="isSelected(board.id) ? '#fff' : 'var(--color-text)'"
+          style="border-color: var(--color-border)"
+        >
+          {{ board.name }}
+        </button>
+      }
+
+      @if (addingBoard()) {
+        <span class="flex gap-1">
+          <input
+            [value]="newBoardName()"
+            (input)="newBoardName.set($any($event.target).value)"
+            (keydown.enter)="createBoard()"
+            maxlength="100"
+            aria-label="New board name"
+            placeholder="Board name"
+            class="rounded-full px-3 py-1 text-sm w-40"
+            style="background: var(--color-bg); color: var(--color-text)"
+          />
+          <button
+            type="button"
+            (click)="createBoard()"
+            class="rounded-full px-3 py-1 text-sm"
+            style="background: var(--color-accent); color: #fff"
+          >
+            Add
+          </button>
+        </span>
+      } @else {
+        <button
+          type="button"
+          (click)="addingBoard.set(true)"
+          class="rounded-full px-3 py-1 text-sm border border-dashed"
+          style="border-color: var(--color-border); color: var(--color-muted)"
+        >
+          + New board
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
+  }
+
+  <div class="flex gap-2">
+    <button
+      type="button"
+      (click)="save()"
+      [disabled]="!canSave()"
+      class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+      style="background: var(--color-accent); color: #fff"
+    >
+      {{ isEdit() ? 'Save changes' : 'Save' }}
+    </button>
+    <button
+      type="button"
+      (click)="cancelled.emit()"
+      class="rounded-lg px-3 py-1.5 text-sm"
+      style="color: var(--color-muted)"
+    >
+      Cancel
+    </button>
+  </div>
+</div>

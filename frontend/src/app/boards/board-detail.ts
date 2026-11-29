@@ -1,0 +1,102 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import { Board, Note, NotesApi, errorMessage } from '../notes/notes-api';
+import { NoteCard } from '../notes/note-card';
+import { NoteEditor } from '../notes/note-editor';
+
+@Component({
+  selector: 'app-board-detail',
+  imports: [NoteCard, NoteEditor, RouterLink],
+  templateUrl: './board-detail.html',
+})
+export class BoardDetail implements OnInit {
+  private api = inject(NotesApi);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+
+  boardId = signal(0);
+  board = signal<Board | null>(null);
+  notes = signal<Note[]>([]);
+  notFound = signal(false);
+  error = signal('');
+
+  editingBoard = signal(false);
+  name = signal('');
+  description = signal('');
+
+  creating = signal(false);
+  editingNoteId = signal<number | null>(null);
+
+  bookNames = toSignal(this.api.bookNames$.pipe(catchError(() => of({}))), {
+    initialValue: {} as Record<string, string>,
+  });
+
+  ngOnInit() {
+    this.route.params.subscribe((params) => {
+      this.boardId.set(Number(params['id']));
+      this.editingBoard.set(false);
+      this.creating.set(false);
+      this.editingNoteId.set(null);
+      this.load();
+    });
+  }
+
+  load() {
+    const id = this.boardId();
+    this.api.getBoard(id).subscribe({
+      next: (board) => {
+        this.board.set(board);
+        this.notFound.set(false);
+      },
+      error: () => this.notFound.set(true),
+    });
+    this.api.listNotes({ boardId: id }).subscribe((notes) => this.notes.set(notes));
+  }
+
+  startEdit() {
+    const board = this.board();
+    if (!board) return;
+    this.name.set(board.name);
+    this.description.set(board.description ?? '');
+    this.error.set('');
+    this.editingBoard.set(true);
+  }
+
+  saveBoard() {
+    const name = this.name().trim();
+    if (!name) return;
+
+    this.api.updateBoard(this.boardId(), { name, description: this.description() }).subscribe({
+      next: () => {
+        this.editingBoard.set(false);
+        this.load();
+      },
+      error: (err) => this.error.set(errorMessage(err, 'Could not save the board.')),
+    });
+  }
+
+  deleteBoard() {
+    const board = this.board();
+    if (!board) return;
+    if (!confirm(`Delete the board "${board.name}"? Its notes are kept.`)) return;
+
+    this.api.deleteBoard(board.id).subscribe({
+      next: () => this.router.navigate(['/boards']),
+      error: () => this.error.set('Could not delete the board.'),
+    });
+  }
+
+  onNoteSaved() {
+    this.creating.set(false);
+    this.editingNoteId.set(null);
+    this.load();
+  }
+
+  deleteNote(note: Note) {
+    if (!confirm('Delete this note everywhere? This cannot be undone.')) return;
+
+    this.api.deleteNote(note.id).subscribe(() => this.load());
+  }
+}
