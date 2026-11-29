@@ -1,6 +1,6 @@
 <div class="space-y-6">
   <div class="flex items-center justify-between gap-3">
-    <h1 class="text-4xl font-bold">Boards</h1>
+    <h1 class="text-4xl font-bold">Shared Canvas</h1>
     @if (!creating()) {
       <button
         type="button"
@@ -14,7 +14,7 @@
   </div>
 
   <p style="color: var(--color-muted)">
-    A board gathers notes around a theme, wherever they come from.
+    Mix notes and quotes from the Bible and your books around one subject, each with its own canvas.
   </p>
 
   @if (creating()) {
@@ -71,7 +71,7 @@
   }
 
   @if (!loading() && boards().length === 0 && !creating()) {
-    <p style="color: var(--color-muted)">No boards yet.</p>
+    <p style="color: var(--color-muted)">Nothing here yet. Create one for a subject you keep coming back to.</p>
   }
 
   <div class="grid gap-3 sm:grid-cols-2">

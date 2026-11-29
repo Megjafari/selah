@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { Login } from './auth/login/login';
 import { Register } from './auth/register/register';
@@ -12,18 +13,113 @@ import { Profile } from './profile/profile';
 import { ReadBooks } from './read-books/read-books';
 import { Boards } from './boards/boards';
 import { BoardDetail } from './boards/board-detail';
+import { WorkspaceHome } from './workspace/workspace-home';
+import { ComingSoon, ComingSoonData } from './workspace/coming-soon';
+import { Layout, Workspace } from './layout/layout';
+import { WORKSPACES } from './layout/workspaces';
+
+// route data: `workspace` switches the sidebar to that workspace when the page
+// opens. Pages without it (Shared Canvas, Search, Settings) keep the current one.
+const bible = { workspace: 'bible' as Workspace };
+const library = { workspace: 'library' as Workspace };
+
+function soon(workspace: Workspace | null, comingSoon: ComingSoonData) {
+  return {
+    component: ComingSoon,
+    canActivate: [authGuard],
+    data: workspace ? { workspace, comingSoon } : { comingSoon },
+  };
+}
 
 export const routes: Routes = [
-  { path: '', component: Home, canActivate: [authGuard] },
+  // Open the workspace used last, or let the user pick one.
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: () => {
+      const layout = inject(Layout);
+      return layout.hasChosenWorkspace() ? WORKSPACES[layout.workspace()].overview : '/home';
+    },
+  },
+  { path: 'home', component: WorkspaceHome, canActivate: [authGuard] },
   { path: 'login', component: Login },
   { path: 'register', component: Register },
-  { path: 'read-books', component: ReadBooks, canActivate: [authGuard] },
-  { path: 'profile', component: Profile, canActivate: [authGuard] },
-  { path: 'reader', component: ReaderHome, canActivate: [authGuard] },
-  { path: 'reader/:book', component: BookChapters, canActivate: [authGuard] },
-  { path: 'reader/:book/:chapter', component: Reader, canActivate: [authGuard] },
-  { path: 'notes', component: Notes, canActivate: [authGuard] },
+
+  // Selah Bible
+  { path: 'bible', component: Home, canActivate: [authGuard], data: bible },
+  {
+    path: 'bible/plans',
+    ...soon('bible', {
+      title: 'Plans',
+      description: 'Reading plans, such as the Gospels in 30 days, with your progress day by day.',
+    }),
+  },
+  {
+    path: 'bible/highlights',
+    ...soon('bible', {
+      title: 'Highlights',
+      description:
+        'Every verse you have highlighted, in one place. Highlight verses in the reader for now.',
+    }),
+  },
+  {
+    path: 'bible/boards',
+    ...soon('bible', {
+      title: 'Boards',
+      description:
+        'A canvas for each book of the Bible, and boards that gather notes from several books. Use the Shared Canvas until then.',
+    }),
+  },
+  { path: 'reader', component: ReaderHome, canActivate: [authGuard], data: bible },
+  { path: 'reader/:book', component: BookChapters, canActivate: [authGuard], data: bible },
+  { path: 'reader/:book/:chapter', component: Reader, canActivate: [authGuard], data: bible },
+  { path: 'notes', component: Notes, canActivate: [authGuard], data: bible },
+  { path: 'history', component: ReadingHistory, canActivate: [authGuard], data: bible },
+  { path: 'read-books', component: ReadBooks, canActivate: [authGuard], data: bible },
+
+  // Selah Library
+  {
+    path: 'library',
+    ...soon('library', {
+      title: 'Library',
+      description:
+        'What you are reading now, what you have finished, and your latest thoughts on them.',
+    }),
+  },
+  {
+    path: 'library/books',
+    ...soon('library', {
+      title: 'Books',
+      description: 'Add any book, rate it, and keep quotes, notes and a canvas for each one.',
+    }),
+  },
+  {
+    path: 'library/notes',
+    ...soon('library', {
+      title: 'Notes',
+      description: 'All your notes and quotes from your books.',
+    }),
+  },
+  {
+    path: 'library/boards',
+    ...soon('library', {
+      title: 'Boards',
+      description: 'Boards that gather thoughts and quotes on one subject from several books.',
+    }),
+  },
+
+  // Your space: shared by both workspaces
   { path: 'boards', component: Boards, canActivate: [authGuard] },
   { path: 'boards/:id', component: BoardDetail, canActivate: [authGuard] },
-  { path: 'history', component: ReadingHistory, canActivate: [authGuard] },
+  {
+    path: 'search',
+    ...soon(null, {
+      title: 'Search',
+      description: 'Search everything at once: Bible notes, book notes, quotes and canvases.',
+    }),
+  },
+  { path: 'settings', component: Profile, canActivate: [authGuard] },
+  { path: 'profile', redirectTo: 'settings' },
+
+  { path: '**', redirectTo: '' },
 ];

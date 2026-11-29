@@ -1,24 +1,48 @@
 <div class="space-y-8">
-  <h1 class="text-4xl font-bold">Profile</h1>
+  <h1 class="text-4xl font-bold">Settings</h1>
 
-  <section class="flex items-center gap-3">
-    <button (click)="toggleTheme()"
-      class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-surface)">
-      {{ isDark() ? 'Light mode' : 'Dark mode' }}
-    </button>
-    <button (click)="logout()"
-      class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-accent); color: #fff">
-      Log out
-    </button>
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Appearance</h2>
+    <div
+      class="flex items-center justify-between gap-4 rounded-xl p-4"
+      style="background: var(--color-surface)"
+    >
+      <span>Theme: {{ isDark() ? 'Dark' : 'Light' }}</span>
+      <button
+        type="button"
+        (click)="toggleTheme()"
+        class="rounded-lg px-4 py-2 text-sm"
+        style="background: var(--color-bg)"
+        [attr.aria-pressed]="isDark()"
+      >
+        Switch to {{ isDark() ? 'light' : 'dark' }}
+      </button>
+    </div>
   </section>
 
-  <section>
-    <a routerLink="/read-books"
-      class="block rounded-xl p-4 hover:opacity-90" style="background: var(--color-surface)">
-      <span class="font-semibold">Mark what you've read </span>
-      <span class="block text-sm mt-1" style="color: var(--color-muted)">
-        Check chapters you've already read
-      </span>
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Bible</h2>
+    <a
+      routerLink="/read-books"
+      class="block rounded-xl p-4 hover:opacity-90"
+      style="background: var(--color-surface)"
+    >
+      <span class="font-semibold">Mark what you've read</span>
+      <span class="block text-sm mt-1" style="color: var(--color-muted)"
+        >Check chapters you've already read</span
+      >
     </a>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Account</h2>
+    <button
+      type="button"
+      (click)="logout()"
+      class="rounded-lg px-4 py-2 text-sm"
+      style="background: var(--color-accent); color: #fff"
+    >
+      Log out
+    </button>
   </section>
 </div>
