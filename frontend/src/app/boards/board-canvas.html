@@ -77,6 +77,8 @@
                 [class.canvas-el-label]="el.type !== 'text'"
                 [style.font-size.px]="fontPx(el)"
                 [style.color]="stroke(el)"
+                [style.text-align]="align(el)"
+                [style.justify-content]="el.type !== 'text' ? justify(el) : null"
               >
                 {{ el.data.text }}
               </div>
@@ -171,6 +173,7 @@
               [value]="draftText()"
               [style.font-size.px]="fontPx(el)"
               [style.color]="stroke(el)"
+              [style.text-align]="align(el)"
               (input)="onEditorInput($event)"
               (keydown)="onEditorKeydown($event)"
               (blur)="commitEditing()"
@@ -209,6 +212,7 @@
       <app-canvas-style-panel
         [value]="panelStyle()"
         [showFill]="showFill()"
+        [align]="panelAlign()"
         [hasSelection]="selectedElements().length > 0"
         (change)="applyStyle($event)"
         (arrange)="arrange($event)"

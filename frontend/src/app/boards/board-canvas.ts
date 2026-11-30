@@ -28,6 +28,8 @@ import {
   FONT_PX,
   LINE_HEIGHT,
   fontPxOf,
+  textAlignOf,
+  TextAlign,
   scaleText,
   hitElement,
   containsPoint,
@@ -198,6 +200,12 @@ export class BoardCanvas implements OnDestroy {
     () => this.selectedElements()[0]?.data ?? this.style(),
   );
 
+  panelAlign = computed<TextAlign>(() => {
+    const first = this.selectedElements()[0];
+    if (first) return textAlignOf(first);
+    return this.style().textAlign ?? (this.tool() === 'text' ? 'left' : 'center');
+  });
+
   showPanel = computed(() => this.selectedElements().length > 0 || isDrawingTool(this.tool()));
 
   showFill = computed(() => {
@@ -231,14 +239,34 @@ export class BoardCanvas implements OnDestroy {
   private clipboard: CanvasElement[] = [];
   private pasteCount = 0;
 
+  // The view (zoom and position) is remembered per board in this browser.
+  private layoutDone = false;
+  private elementsDone = false;
+  private viewReady = false;
+  // The board the current view belongs to (the input may already be the next one).
+  private viewBoardId: number | null = null;
+  private viewSaveTimer: ReturnType<typeof setTimeout> | undefined;
+
   constructor() {
     // Load the saved layout and drawings whenever the board changes.
     effect(() => {
       const boardId = this.boardId();
       untracked(() => {
+        this.saveView();
+        this.layoutDone = false;
+        this.elementsDone = false;
+        this.viewReady = false;
         this.loadLayout(boardId);
         this.loadElements(boardId);
       });
+    });
+
+    // Remember where the user was looking, once the board is shown.
+    effect(() => {
+      this.view();
+      if (!this.viewReady) return;
+      clearTimeout(this.viewSaveTimer);
+      this.viewSaveTimer = setTimeout(() => this.saveView(), 300);
     });
 
     // Give new notes (e.g. just added to the board) a spot.
@@ -264,6 +292,7 @@ export class BoardCanvas implements OnDestroy {
     this.commitEditing();
     this.flushSave();
     this.flushElements();
+    this.saveView();
   }
 
   // Where the note comes from: a Bible passage or a library book.
@@ -287,6 +316,16 @@ export class BoardCanvas implements OnDestroy {
 
   dash(el: CanvasElement): string | null {
     return dashArray(el.data.strokeStyle, el.data.strokeWidth);
+  }
+
+  align(el: CanvasElement): TextAlign {
+    return textAlignOf(el);
+  }
+
+  // Text in a shape: lines up left, centre or right across the shape.
+  justify(el: CanvasElement): string {
+    const align = textAlignOf(el);
+    return align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
   }
 
   fontPx(el: CanvasElement): number {
@@ -1006,6 +1045,27 @@ export class BoardCanvas implements OnDestroy {
 
   // ---- Persistence ----
 
+  // Once cards and drawings are in: back to where the user left this board,
+  // or, the first time, fit everything on screen.
+  private showInitialView() {
+    if (!this.layoutDone || !this.elementsDone || this.viewReady) return;
+    const boardId = this.boardId();
+    const saved = readView(boardId);
+    setTimeout(() => {
+      if (boardId !== this.boardId()) return; // the board changed meanwhile
+      if (saved) this.view.set(saved);
+      else this.fit();
+      this.viewBoardId = boardId;
+      this.viewReady = true;
+    });
+  }
+
+  private saveView() {
+    clearTimeout(this.viewSaveTimer);
+    if (!this.viewReady || this.viewBoardId === null) return;
+    writeView(this.viewBoardId, untracked(this.view));
+  }
+
   private loadLayout(boardId: number) {
     this.loaded.set(false);
     this.api.getLayout(boardId).subscribe({
@@ -1013,12 +1073,15 @@ export class BoardCanvas implements OnDestroy {
         this.savedPositions = new Map(layout.map((p) => [p.noteId, { x: p.x, y: p.y }]));
         this.placeUnplaced(this.notes(), this.savedPositions);
         this.loaded.set(true);
-        setTimeout(() => this.fit());
+        this.layoutDone = true;
+        this.showInitialView();
       },
       error: () => {
         this.positions.set(layoutUnplaced(this.notes(), new Map()));
         this.loaded.set(true);
         this.saveState.set('error');
+        this.layoutDone = true;
+        this.showInitialView();
       },
     });
   }
@@ -1033,10 +1096,15 @@ export class BoardCanvas implements OnDestroy {
         this.savedElements = map;
         this.elements.set(map);
         this.elementsLoaded = true;
-        setTimeout(() => this.fit());
+        this.elementsDone = true;
+        this.showInitialView();
       },
       // Without the saved drawings, saving could only lose them: stay unsaved.
-      error: () => this.saveState.set('error'),
+      error: () => {
+        this.saveState.set('error');
+        this.elementsDone = true;
+        this.showInitialView();
+      },
     });
   }
 
@@ -1153,6 +1221,35 @@ export class BoardCanvas implements OnDestroy {
     const local = this.toLocal({ x: event.clientX, y: event.clientY });
     const v = this.view();
     return { x: round((local.x - v.x) / v.zoom), y: round((local.y - v.y) / v.zoom) };
+  }
+}
+
+const VIEW_KEY = (boardId: number) => `canvasView:${boardId}`;
+
+function readView(boardId: number): View | null {
+  try {
+    const raw = localStorage.getItem(VIEW_KEY(boardId));
+    const v = raw ? JSON.parse(raw) : null;
+    const valid =
+      v &&
+      [v.x, v.y, v.zoom].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+      v.zoom >= MIN_ZOOM &&
+      v.zoom <= MAX_ZOOM;
+    return valid ? { x: v.x, y: v.y, zoom: v.zoom } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeView(boardId: number, view: View) {
+  try {
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    localStorage.setItem(
+      VIEW_KEY(boardId),
+      JSON.stringify({ x: round2(view.x), y: round2(view.y), zoom: round2(view.zoom) }),
+    );
+  } catch {
+    // Remembering the view is a convenience only.
   }
 }
 

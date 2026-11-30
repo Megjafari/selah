@@ -5,6 +5,7 @@
 export type ElementType = 'text' | 'rectangle' | 'ellipse' | 'diamond';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type FontSize = 'sm' | 'md' | 'lg' | 'xl';
+export type TextAlign = 'left' | 'center' | 'right';
 
 // Colours are stored by name so they follow the light or dark theme.
 export type ColorName = 'ink' | 'brown' | 'red' | 'blue' | 'green' | 'gold';
@@ -16,6 +17,8 @@ export interface ElementStyle {
   strokeWidth: 1 | 2 | 4;
   strokeStyle: StrokeStyle;
   fontSize: FontSize;
+  // Unset: text boxes are left-aligned, text in a shape is centred.
+  textAlign?: TextAlign;
 }
 
 export interface ElementData extends ElementStyle {
@@ -69,6 +72,10 @@ export const FONT_PX: Record<FontSize, number> = { sm: 14, md: 18, lg: 26, xl: 3
 export const MIN_FONT_PX = 6;
 export const MAX_FONT_PX = 400;
 export const LINE_HEIGHT = 1.4;
+
+export function textAlignOf(el: Pick<CanvasElement, 'type' | 'data'>): TextAlign {
+  return el.data.textAlign ?? (el.type === 'text' ? 'left' : 'center');
+}
 
 export function fontPxOf(data: Pick<ElementData, 'fontSize' | 'fontPx'>): number {
   return data.fontPx ?? FONT_PX[data.fontSize];

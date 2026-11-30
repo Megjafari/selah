@@ -514,5 +514,75 @@ describe('BoardCanvas', () => {
       viewport.dispatchEvent(pointer('pointerup', 130, 70));
       expect(canvas.elements().get('e')).toMatchObject({ x: 30, y: 20 });
     });
+
+    it('aligns text left, centre or right, with sensible defaults', () => {
+      const text: CanvasElement = {
+        ...rect('t'),
+        type: 'text',
+        data: { ...DEFAULT_STYLE, text: 'Hi' },
+      };
+      const label: CanvasElement = {
+        ...rect('r', 0, 200, 2),
+        data: { ...DEFAULT_STYLE, text: 'Box' },
+      };
+      const fixture = create([], [], [text, label]);
+      const canvas = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      const textStyle = (id: string) =>
+        (root.querySelector(`[data-id="${id}"] .canvas-el-text`) as HTMLElement).style;
+
+      expect(textStyle('t').textAlign).toBe('left');
+      expect(textStyle('r').justifyContent).toBe('center');
+
+      canvas.selection.set(new Set(['t']));
+      expect(canvas.panelAlign()).toBe('left');
+      canvas.applyStyle({ textAlign: 'center' });
+      canvas.selection.set(new Set(['r']));
+      canvas.applyStyle({ textAlign: 'right' });
+      fixture.detectChanges();
+
+      expect(textStyle('t').textAlign).toBe('center');
+      expect(textStyle('r').textAlign).toBe('right');
+      expect(textStyle('r').justifyContent).toBe('flex-end');
+    });
+  });
+
+  describe('remembering the view', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('opens a board where it was left', () => {
+      vi.useFakeTimers();
+      localStorage.setItem('canvasView:3', JSON.stringify({ x: -120, y: 40, zoom: 2.5 }));
+      const fixture = create([], []);
+
+      vi.advanceTimersByTime(0);
+      expect(fixture.componentInstance.view()).toEqual({ x: -120, y: 40, zoom: 2.5 });
+    });
+
+    it('saves zoom and position as they change', () => {
+      vi.useFakeTimers();
+      const fixture = create([], []);
+      const canvas = fixture.componentInstance;
+      vi.advanceTimersByTime(0);
+
+      canvas.view.set({ x: 10, y: 20, zoom: 0.5 });
+      fixture.detectChanges();
+      vi.advanceTimersByTime(400);
+
+      expect(JSON.parse(localStorage.getItem('canvasView:3')!)).toEqual({
+        x: 10,
+        y: 20,
+        zoom: 0.5,
+      });
+    });
+
+    it('ignores a saved view that makes no sense', () => {
+      vi.useFakeTimers();
+      localStorage.setItem('canvasView:3', JSON.stringify({ x: 'a', y: 0, zoom: 99 }));
+      const fixture = create([], []);
+
+      vi.advanceTimersByTime(0);
+      expect(fixture.componentInstance.view().zoom).toBe(1);
+    });
   });
 });

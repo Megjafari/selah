@@ -8,6 +8,7 @@ import {
   FillName,
   FontSize,
   StrokeStyle,
+  TextAlign,
   fillVar,
   strokeVar,
 } from './canvas-elements';
@@ -131,6 +132,35 @@ import {
         </div>
       </fieldset>
 
+      <fieldset>
+        <legend class="canvas-legend">Align text</legend>
+        <div class="canvas-segmented">
+          @for (a of aligns; track a.value) {
+            <button
+              type="button"
+              [class.canvas-seg-on]="align() === a.value"
+              [attr.aria-pressed]="align() === a.value"
+              [attr.aria-label]="a.label"
+              [title]="a.label"
+              (click)="change.emit({ textAlign: a.value })"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path [attr.d]="a.path" />
+              </svg>
+            </button>
+          }
+        </div>
+      </fieldset>
+
       @if (hasSelection()) {
         <fieldset>
           <legend class="canvas-legend">Arrange</legend>
@@ -177,6 +207,8 @@ export class CanvasStylePanel {
   // fontPx: a text size made by scaling a text box, which none of S/M/L/XL is.
   value = input.required<ElementStyle & { fontPx?: number }>();
   showFill = input(true);
+  // How text lines up now (the default depends on text box or shape).
+  align = input<TextAlign>('left');
   hasSelection = input(false);
 
   change = output<Partial<ElementStyle>>();
@@ -199,6 +231,11 @@ export class CanvasStylePanel {
     { value: 'solid', label: 'Solid', dash: null },
     { value: 'dashed', label: 'Dashed', dash: '5 4' },
     { value: 'dotted', label: 'Dotted', dash: '0 4' },
+  ];
+  readonly aligns: { value: TextAlign; label: string; path: string }[] = [
+    { value: 'left', label: 'Align left', path: 'M4 6h16M4 10h10M4 14h16M4 18h10' },
+    { value: 'center', label: 'Centre', path: 'M4 6h16M7 10h10M4 14h16M7 18h10' },
+    { value: 'right', label: 'Align right', path: 'M4 6h16M10 10h10M4 14h16M10 18h10' },
   ];
   readonly fontSizes: { value: FontSize; label: string; short: string }[] = [
     { value: 'sm', label: 'Small', short: 'S' },
