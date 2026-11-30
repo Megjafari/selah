@@ -16,14 +16,8 @@
       (mouseenter)="peekSoon()"
       (mouseleave)="unpeekSoon()"
     >
-      <div
-        class="flex items-center h-14 px-4 shrink-0"
-        [class.justify-center]="compact()"
-        [class.px-0]="compact()"
-      >
-        @if (!compact()) {
-          <a routerLink="/home" class="text-xl font-bold tracking-tight mr-auto">selah.</a>
-        }
+      <!-- The button stays in the icon column whether the sidebar is open or not. -->
+      <div class="sidebar-header flex items-center gap-2 h-14 shrink-0">
         <button
           type="button"
           (click)="toggleSidebar()"
@@ -36,6 +30,9 @@
         >
           <app-nav-icon [name]="layout.sidebarCollapsed() ? 'expand' : 'collapse'" [size]="18" />
         </button>
+        @if (!compact()) {
+          <a routerLink="/home" class="text-xl font-bold tracking-tight">selah.</a>
+        }
       </div>
 
       <!-- Workspace switcher -->

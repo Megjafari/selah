@@ -135,6 +135,12 @@
   background: var(--color-border);
 }
 
+/* Lines the button's icon up with the icons below it: nav padding
+   (0.5rem) + link padding (0.875rem), less the button's own inset. */
+.sidebar-header {
+  padding-left: calc(0.5rem + 0.875rem - 7px);
+}
+
 .sidebar-icon-button {
   display: inline-flex;
   align-items: center;
