@@ -469,5 +469,50 @@ describe('BoardCanvas', () => {
       expect(el.data.fontPx).toBeUndefined();
       expect(el.height).toBe(25);
     });
+
+    it('lets clicks through an empty circle to the rectangle underneath', () => {
+      const filledRect: CanvasElement = { ...rect('r', 0, 0, 1), width: 200, height: 100 };
+      filledRect.data = { ...filledRect.data, fill: 'blue' };
+      const circle: CanvasElement = {
+        ...rect('c', 50, 0, 2),
+        type: 'ellipse',
+        width: 100,
+        height: 100,
+      };
+      const fixture = create([], [], [filledRect, circle]);
+      const canvas = fixture.componentInstance;
+      const viewport = viewportOf(fixture);
+      const click = (x: number, y: number) => {
+        canvas.selection.set(new Set());
+        viewport.dispatchEvent(pointer('pointerdown', x, y));
+        viewport.dispatchEvent(pointer('pointerup', x, y));
+        return [...canvas.selection()];
+      };
+
+      // Inside the circle's empty middle: the filled rectangle underneath.
+      expect(click(100, 50)).toEqual(['r']);
+      // On the circle's outline: the circle.
+      expect(click(100, 1)).toEqual(['c']);
+      // In the corner of the circle's frame, outside the circle itself.
+      expect(click(55, 5)).toEqual(['r']);
+    });
+
+    it('drags a selected element from anywhere inside its frame', () => {
+      const empty: CanvasElement = { ...rect('e', 0, 0, 1), width: 200, height: 100 };
+      const fixture = create([], [], [empty]);
+      const canvas = fixture.componentInstance;
+      const viewport = viewportOf(fixture);
+
+      // Not selected: the empty middle is not the shape.
+      viewport.dispatchEvent(pointer('pointerdown', 100, 50));
+      viewport.dispatchEvent(pointer('pointerup', 100, 50));
+      expect(canvas.selection().size).toBe(0);
+
+      canvas.selection.set(new Set(['e']));
+      viewport.dispatchEvent(pointer('pointerdown', 100, 50));
+      viewport.dispatchEvent(pointer('pointermove', 130, 70));
+      viewport.dispatchEvent(pointer('pointerup', 130, 70));
+      expect(canvas.elements().get('e')).toMatchObject({ x: 30, y: 20 });
+    });
   });
 });

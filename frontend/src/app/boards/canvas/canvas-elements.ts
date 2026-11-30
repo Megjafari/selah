@@ -260,3 +260,69 @@ export function withDefaults(el: CanvasElement): CanvasElement {
   const data: Partial<ElementData> = el.data ?? {};
   return { ...el, data: { ...DEFAULT_STYLE, text: '', ...data } };
 }
+
+// ---- Hit testing by the real outline ----
+
+// Whether the point is on the element's outline (within `tolerance`) or,
+// for text, a filled shape or a shape with text, anywhere inside it. An
+// empty, unfilled shape lets clicks through to whatever is underneath.
+export function hitElement(el: CanvasElement, p: Point, tolerance: number): boolean {
+  if (el.type === 'text') return insideRect(el, p, tolerance);
+  const solid = el.data.fill !== 'none' || el.data.text.trim() !== '';
+  return edgeDistance(el, p) <= tolerance || (solid && isInside(el, p));
+}
+
+// Whether the point is inside the element's shape (or on its outline).
+export function containsPoint(el: CanvasElement, p: Point, tolerance = 0): boolean {
+  if (el.type === 'text' || el.type === 'rectangle') return insideRect(el, p, tolerance);
+  return isInside(el, p) || edgeDistance(el, p) <= tolerance;
+}
+
+function insideRect(r: Rect, p: Point, pad: number): boolean {
+  return (
+    p.x >= r.x - pad &&
+    p.x <= r.x + r.width + pad &&
+    p.y >= r.y - pad &&
+    p.y <= r.y + r.height + pad
+  );
+}
+
+function isInside(el: CanvasElement, p: Point): boolean {
+  const hw = el.width / 2;
+  const hh = el.height / 2;
+  const dx = p.x - (el.x + hw);
+  const dy = p.y - (el.y + hh);
+  switch (el.type) {
+    case 'ellipse':
+      return (dx * dx) / (hw * hw) + (dy * dy) / (hh * hh) <= 1;
+    case 'diamond':
+      return Math.abs(dx) / hw + Math.abs(dy) / hh <= 1;
+    default:
+      return insideRect(el, p, 0);
+  }
+}
+
+// Approximate distance from the point to the element's outline.
+function edgeDistance(el: CanvasElement, p: Point): number {
+  const hw = Math.max(el.width / 2, 0.5);
+  const hh = Math.max(el.height / 2, 0.5);
+  const dx = p.x - (el.x + hw);
+  const dy = p.y - (el.y + hh);
+  switch (el.type) {
+    case 'ellipse': {
+      const t = Math.sqrt((dx * dx) / (hw * hw) + (dy * dy) / (hh * hh));
+      return Math.abs(t - 1) * Math.min(hw, hh);
+    }
+    case 'diamond': {
+      const t = Math.abs(dx) / hw + Math.abs(dy) / hh;
+      return (Math.abs(t - 1) * hw * hh) / Math.hypot(hw, hh);
+    }
+    default: {
+      // Rectangle: distance to the nearest side, inside or out.
+      const ox = Math.abs(dx) - hw;
+      const oy = Math.abs(dy) - hh;
+      if (ox <= 0 && oy <= 0) return Math.min(-ox, -oy);
+      return Math.hypot(Math.max(ox, 0), Math.max(oy, 0));
+    }
+  }
+}

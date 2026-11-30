@@ -80,6 +80,8 @@
   position: absolute;
   top: 0;
   left: 0;
+  /* Clicks are matched to shapes by their outline in the component. */
+  pointer-events: none;
 }
 
 .canvas-el-shape {
@@ -145,14 +147,46 @@
   inset: calc(-8px / var(--zoom, 1));
 }
 
-.canvas-handle-nw { left: 0; top: 0; cursor: nwse-resize; }
-.canvas-handle-n { left: 50%; top: 0; cursor: ns-resize; }
-.canvas-handle-ne { left: 100%; top: 0; cursor: nesw-resize; }
-.canvas-handle-e { left: 100%; top: 50%; cursor: ew-resize; }
-.canvas-handle-se { left: 100%; top: 100%; cursor: nwse-resize; }
-.canvas-handle-s { left: 50%; top: 100%; cursor: ns-resize; }
-.canvas-handle-sw { left: 0; top: 100%; cursor: nesw-resize; }
-.canvas-handle-w { left: 0; top: 50%; cursor: ew-resize; }
+.canvas-handle-nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.canvas-handle-n {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.canvas-handle-ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.canvas-handle-e {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.canvas-handle-se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.canvas-handle-s {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.canvas-handle-sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.canvas-handle-w {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
 
 .canvas-marquee {
   position: absolute;

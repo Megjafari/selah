@@ -29,6 +29,8 @@ import {
   LINE_HEIGHT,
   fontPxOf,
   scaleText,
+  hitElement,
+  containsPoint,
   HANDLES,
   Handle,
   Rect,
@@ -90,6 +92,8 @@ export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 5;
 const SAVE_DELAY_MS = 500;
 const PASTE_OFFSET = 24;
+// How close (in screen pixels) a click must be to a shape's outline.
+const HIT_PX = 8;
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
@@ -158,6 +162,8 @@ export class BoardCanvas implements OnDestroy {
   private historyVersion = signal(0);
   private history = new CanvasHistory();
   spaceHeld = signal(false);
+  // The pointer is over something the select tool can grab.
+  private hovering = signal(false);
 
   readonly cardWidth = CARD_WIDTH;
 
@@ -207,7 +213,7 @@ export class BoardCanvas implements OnDestroy {
     if (this.spaceHeld() || this.tool() === 'hand') return 'grab';
     if (this.tool() === 'text') return 'text';
     if (this.tool() !== 'select') return 'crosshair';
-    return 'default';
+    return this.hovering() ? 'move' : 'default';
   });
 
   private savedPositions = new Map<number, Point>();
@@ -329,15 +335,8 @@ export class BoardCanvas implements OnDestroy {
     };
   }
 
-  onElementPointerDown(event: PointerEvent, el: CanvasElement) {
-    if (event.button !== 0 && event.pointerType === 'mouse') return;
-    if (this.tool() !== 'select' || this.spaceHeld()) return;
-    if (this.editingId() === el.id) return;
-    event.stopPropagation();
-    this.commitEditing();
-    this.activeNoteId.set(null);
-    this.capture(event);
-
+  // Selects the element (Shift adds or removes it) and starts moving the selection.
+  private pressElement(event: PointerEvent, el: CanvasElement, point: Point) {
     const selection = new Set(this.selection());
     if (event.shiftKey) {
       if (selection.has(el.id)) selection.delete(el.id);
@@ -347,13 +346,19 @@ export class BoardCanvas implements OnDestroy {
       selection.add(el.id);
     }
     this.selection.set(selection);
-    if (!selection.has(el.id)) return;
+    if (selection.has(el.id)) this.startMove(point);
+  }
 
+  private startMove(point: Point) {
     const els = this.elements();
     this.gesture = {
       kind: 'move',
-      start: this.toWorld(event),
-      origins: new Map([...selection].map((id) => [id, { x: els.get(id)!.x, y: els.get(id)!.y }])),
+      start: point,
+      origins: new Map(
+        [...this.selection()]
+          .filter((id) => els.has(id))
+          .map((id) => [id, { x: els.get(id)!.x, y: els.get(id)!.y }]),
+      ),
       before: els,
       moved: false,
     };
@@ -430,14 +435,31 @@ export class BoardCanvas implements OnDestroy {
       return;
     }
 
-    // Select tool: drag out a box to select several elements.
+    // Select tool. A selected element can be dragged from anywhere in its
+    // frame; otherwise the topmost element under the pointer is picked by
+    // its real outline, so an empty circle on a rectangle lets clicks
+    // through to the rectangle.
+    if (!event.shiftKey && this.inSelectedFrame(point)) {
+      this.startMove(point);
+      return;
+    }
+    const hit = this.hitAt(point);
+    if (hit) {
+      this.pressElement(event, hit, point);
+      return;
+    }
+
+    // Empty canvas: drag out a box to select several elements.
     const base = event.shiftKey ? new Set(this.selection()) : new Set<string>();
     this.selection.set(base);
     this.gesture = { kind: 'marquee', start: point, base };
   }
 
   onPointerMove(event: PointerEvent) {
-    if (!this.pointers.has(event.pointerId)) return;
+    if (!this.pointers.has(event.pointerId)) {
+      this.updateHover(event);
+      return;
+    }
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const g = this.gesture;
     if (!g) return;
@@ -566,21 +588,50 @@ export class BoardCanvas implements OnDestroy {
     else this.addText(point);
   }
 
-  // The topmost element whose bounds contain the point.
+  // The topmost element whose shape contains the point (for double-click:
+  // inside an empty shape still means that shape).
   elementAt(point: Point): CanvasElement | null {
+    const tolerance = HIT_PX / this.view().zoom;
+    return this.topmost((el) => containsPoint(el, point, tolerance));
+  }
+
+  // The topmost element the pointer is on, by its real outline.
+  hitAt(point: Point): CanvasElement | null {
+    const tolerance = HIT_PX / this.view().zoom;
+    return this.topmost((el) => hitElement(el, point, tolerance));
+  }
+
+  private topmost(test: (el: CanvasElement) => boolean): CanvasElement | null {
     const elements = this.sortedElements();
     for (let i = elements.length - 1; i >= 0; i--) {
-      const el = elements[i];
-      if (
+      if (test(elements[i])) return elements[i];
+    }
+    return null;
+  }
+
+  private inSelectedFrame(point: Point): boolean {
+    return this.selectedElements().some(
+      (el) =>
         point.x >= el.x &&
         point.x <= el.x + el.width &&
         point.y >= el.y &&
-        point.y <= el.y + el.height
-      ) {
-        return el;
-      }
+        point.y <= el.y + el.height,
+    );
+  }
+
+  private updateHover(event: PointerEvent) {
+    if (this.tool() !== 'select' || event.pointerType === 'touch') {
+      if (this.hovering()) this.hovering.set(false);
+      return;
     }
-    return null;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('.canvas-card, .canvas-handle')) {
+      if (this.hovering()) this.hovering.set(false);
+      return;
+    }
+    const point = this.toWorld(event);
+    const over = this.inSelectedFrame(point) || this.hitAt(point) !== null;
+    if (over !== this.hovering()) this.hovering.set(over);
   }
 
   bringToFront(noteId: number) {

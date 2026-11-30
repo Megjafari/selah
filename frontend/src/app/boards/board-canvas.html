@@ -25,7 +25,6 @@
             [style.transform]="'translate(' + el.x + 'px, ' + el.y + 'px)'"
             [style.width.px]="el.width"
             [style.height.px]="el.height"
-            (pointerdown)="onElementPointerDown($event, el)"
           >
             @if (el.type !== 'text') {
               <svg

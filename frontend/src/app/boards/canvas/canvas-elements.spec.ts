@@ -6,6 +6,8 @@ import {
   diffElements,
   rectFromPoints,
   resizeRect,
+  containsPoint,
+  hitElement,
   scaleText,
   squareFromPoints,
   withDefaults,
@@ -84,6 +86,28 @@ describe('canvas elements', () => {
     const bigger = scaleText(text, { x: 0, y: 0, width: 300, height: 75 });
     expect(bigger).toMatchObject({ width: 300, height: 75, data: { fontPx: 54 } });
     expect(scaleText(text, { x: 0, y: 0, width: 1, height: 1 }).data.fontPx).toBe(6);
+  });
+
+  it('hits shapes by their outline, and inside only when filled or labelled', () => {
+    const box = { ...el('b'), width: 100, height: 100 };
+    expect(hitElement(box, { x: 2, y: 50 }, 4)).toBe(true);
+    expect(hitElement(box, { x: 50, y: 50 }, 4)).toBe(false);
+    expect(hitElement({ ...box, data: { ...box.data, fill: 'red' } }, { x: 50, y: 50 }, 4)).toBe(
+      true,
+    );
+    expect(hitElement({ ...box, data: { ...box.data, text: 'Hi' } }, { x: 50, y: 50 }, 4)).toBe(
+      true,
+    );
+
+    const ring = { ...box, type: 'ellipse' as const };
+    expect(hitElement(ring, { x: 50, y: 1 }, 4)).toBe(true);
+    expect(hitElement(ring, { x: 3, y: 3 }, 4)).toBe(false);
+    expect(containsPoint(ring, { x: 50, y: 50 })).toBe(true);
+    expect(containsPoint(ring, { x: 3, y: 3 })).toBe(false);
+
+    const diamond = { ...box, type: 'diamond' as const };
+    expect(hitElement(diamond, { x: 75, y: 25 }, 4)).toBe(true);
+    expect(containsPoint(diamond, { x: 5, y: 5 })).toBe(false);
   });
 
   it('fills in style missing from older data', () => {
