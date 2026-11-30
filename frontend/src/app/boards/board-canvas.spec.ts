@@ -407,5 +407,67 @@ describe('BoardCanvas', () => {
 
       expect([...canvas.selection()]).toEqual(['a']);
     });
+
+    it('scales a text box and its text from a corner, but only widens it from a side', () => {
+      const text: CanvasElement = {
+        id: 't',
+        type: 'text',
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 25,
+        z: 1,
+        data: { ...DEFAULT_STYLE, fontSize: 'md', text: 'Pride' },
+      };
+      const fixture = create([], [], [text]);
+      const canvas = fixture.componentInstance;
+      canvas.selection.set(new Set(['t']));
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const viewport = viewportOf(fixture);
+
+      expect(root.querySelectorAll('.canvas-handle').length).toBe(6);
+      root.querySelector('.canvas-handle-se')!.dispatchEvent(pointer('pointerdown', 200, 25));
+      viewport.dispatchEvent(pointer('pointermove', 400, 25));
+      viewport.dispatchEvent(pointer('pointerup', 400, 25));
+
+      const scaled = canvas.elements().get('t')!;
+      expect(scaled).toMatchObject({ width: 400, height: 50 });
+      expect(scaled.data.fontPx).toBe(36);
+      expect(canvas.fontPx(scaled)).toBe(36);
+      fixture.detectChanges();
+
+      root.querySelector('.canvas-handle-e')!.dispatchEvent(pointer('pointerdown', 400, 25));
+      viewport.dispatchEvent(pointer('pointermove', 300, 25));
+      viewport.dispatchEvent(pointer('pointerup', 300, 25));
+      expect(canvas.elements().get('t')).toMatchObject({ width: 300 });
+      expect(canvas.elements().get('t')!.data.fontPx).toBe(36);
+
+      canvas.undo();
+      canvas.undo();
+      expect(canvas.elements().get('t')).toMatchObject({ width: 200, height: 25 });
+    });
+
+    it('picking a text size replaces a scaled size and resizes the box', () => {
+      const text: CanvasElement = {
+        id: 't',
+        type: 'text',
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 50,
+        z: 1,
+        data: { ...DEFAULT_STYLE, fontSize: 'md', fontPx: 36, text: 'Pride' },
+      };
+      const fixture = create([], [], [text]);
+      const canvas = fixture.componentInstance;
+      canvas.selection.set(new Set(['t']));
+
+      canvas.applyStyle({ fontSize: 'md' });
+
+      const el = canvas.elements().get('t')!;
+      expect(el.data.fontPx).toBeUndefined();
+      expect(el.height).toBe(25);
+    });
   });
 });

@@ -26,6 +26,9 @@ import {
   ElementStyle,
   ElementType,
   FONT_PX,
+  LINE_HEIGHT,
+  fontPxOf,
+  scaleText,
   HANDLES,
   Handle,
   Rect,
@@ -72,6 +75,7 @@ type Gesture =
       handle: Handle;
       start: Point;
       rect: Rect;
+      element: CanvasElement;
       before: Snapshot;
       moved: boolean;
     }
@@ -184,7 +188,9 @@ export class BoardCanvas implements OnDestroy {
     return id ? (this.elements().get(id) ?? null) : null;
   });
 
-  panelStyle = computed<ElementStyle>(() => this.selectedElements()[0]?.data ?? this.style());
+  panelStyle = computed<ElementStyle & { fontPx?: number }>(
+    () => this.selectedElements()[0]?.data ?? this.style(),
+  );
 
   showPanel = computed(() => this.selectedElements().length > 0 || isDrawingTool(this.tool()));
 
@@ -278,7 +284,7 @@ export class BoardCanvas implements OnDestroy {
   }
 
   fontPx(el: CanvasElement): number {
-    return FONT_PX[el.data.fontSize];
+    return fontPxOf(el.data);
   }
 
   inset(el: CanvasElement): number {
@@ -296,9 +302,11 @@ export class BoardCanvas implements OnDestroy {
     return this.selection().has(id);
   }
 
-  // Text only stretches sideways; its height follows the text.
+  // Every element has all eight handles. On text, the corners scale the
+  // text and the sides change its width (its height follows the text);
+  // top and bottom would only add empty space, so text has none there.
   handlesFor(el: CanvasElement): Handle[] {
-    return el.type === 'text' ? ['e', 'w'] : HANDLES;
+    return el.type === 'text' ? ['nw', 'ne', 'e', 'se', 'sw', 'w'] : HANDLES;
   }
 
   // ---- Pointer gestures ----
@@ -361,6 +369,7 @@ export class BoardCanvas implements OnDestroy {
       handle,
       start: this.toWorld(event),
       rect: { x: el.x, y: el.y, width: el.width, height: el.height },
+      element: el,
       before: this.elements(),
       moved: false,
     };
@@ -489,14 +498,17 @@ export class BoardCanvas implements OnDestroy {
       case 'resize': {
         const point = this.toWorld(event);
         g.moved = true;
+        const isText = g.element.type === 'text';
+        const corner = g.handle.length === 2;
         const rect = resizeRect(
           g.rect,
           g.handle,
           point.x - g.start.x,
           point.y - g.start.y,
-          event.shiftKey,
+          // Text keeps its proportions when scaled from a corner.
+          event.shiftKey || (isText && corner),
         );
-        this.updateElement(g.id, rect);
+        this.updateElement(g.id, isText && corner ? scaleText(g.element, rect) : rect);
         return;
       }
       case 'marquee': {
@@ -517,6 +529,7 @@ export class BoardCanvas implements OnDestroy {
     const g = this.gesture;
     if (g?.kind === 'drag' && g.moved) this.markDirty(g.noteId);
     if (g?.kind === 'create') this.finishCreate(g);
+    if (g?.kind === 'resize' && g.moved && g.element.type === 'text') this.fitTextHeight(g.id);
     if ((g?.kind === 'move' || g?.kind === 'resize') && g.moved) this.recordChange(g.before);
     if (g?.kind === 'marquee') this.marquee.set(null);
 
@@ -719,7 +732,17 @@ export class BoardCanvas implements OnDestroy {
     if (selected.length === 0) return;
     const before = this.elements();
     const next = new Map(before);
-    for (const el of selected) next.set(el.id, { ...el, data: { ...el.data, ...change } });
+    for (const el of selected) {
+      const data = { ...el.data, ...change };
+      // Picking S/M/L/XL replaces a size made by scaling the text, and a
+      // text box grows or shrinks with its text.
+      if (change.fontSize) delete data.fontPx;
+      const height =
+        el.type === 'text' && change.fontSize
+          ? round((el.height * fontPxOf(data)) / fontPxOf(el.data))
+          : el.height;
+      next.set(el.id, { ...el, height, data });
+    }
     this.elements.set(next);
     this.recordChange(before);
   }
@@ -906,9 +929,19 @@ export class BoardCanvas implements OnDestroy {
     this.scheduleElementSave();
   }
 
+  // After a text box gets narrower or wider, its height follows the wrapped text.
+  private fitTextHeight(id: string) {
+    const root = this.viewport().nativeElement;
+    const text = root.querySelector<HTMLElement>(`.canvas-el[data-id="${id}"] .canvas-el-text`);
+    const el = this.elements().get(id);
+    if (!text || !el || text.offsetHeight === 0) return;
+    const height = Math.max(text.offsetHeight, this.fontPx(el) * LINE_HEIGHT);
+    if (Math.abs(height - el.height) > 0.5) this.updateElement(id, { height: round(height) });
+  }
+
   // The text's height at its width: measured from the editor while editing.
   private textHeight(el: CanvasElement, text: string): number {
-    const lineHeight = FONT_PX[el.data.fontSize] * 1.4;
+    const lineHeight = fontPxOf(el.data) * LINE_HEIGHT;
     const editor = this.editor()?.nativeElement;
     const measured = editor && this.editingId() === el.id ? editor.scrollHeight : 0;
     const lines = Math.max(1, text.split('\n').length) * lineHeight;

@@ -119,8 +119,8 @@ import {
           @for (f of fontSizes; track f.value) {
             <button
               type="button"
-              [class.canvas-seg-on]="value().fontSize === f.value"
-              [attr.aria-pressed]="value().fontSize === f.value"
+              [class.canvas-seg-on]="value().fontSize === f.value && !value().fontPx"
+              [attr.aria-pressed]="value().fontSize === f.value && !value().fontPx"
               [attr.aria-label]="f.label"
               [title]="f.label"
               (click)="change.emit({ fontSize: f.value })"
@@ -174,7 +174,8 @@ import {
   `,
 })
 export class CanvasStylePanel {
-  value = input.required<ElementStyle>();
+  // fontPx: a text size made by scaling a text box, which none of S/M/L/XL is.
+  value = input.required<ElementStyle & { fontPx?: number }>();
   showFill = input(true);
   hasSelection = input(false);
 

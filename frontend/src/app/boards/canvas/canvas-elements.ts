@@ -20,6 +20,9 @@ export interface ElementStyle {
 
 export interface ElementData extends ElementStyle {
   text: string;
+  // Exact text size after scaling a text box from a corner; otherwise the
+  // size comes from fontSize.
+  fontPx?: number;
 }
 
 export interface CanvasElement {
@@ -63,6 +66,27 @@ export const COLOR_LABEL: Record<ColorName, string> = {
 
 // Font sizes in canvas units.
 export const FONT_PX: Record<FontSize, number> = { sm: 14, md: 18, lg: 26, xl: 38 };
+export const MIN_FONT_PX = 6;
+export const MAX_FONT_PX = 400;
+export const LINE_HEIGHT = 1.4;
+
+export function fontPxOf(data: Pick<ElementData, 'fontSize' | 'fontPx'>): number {
+  return data.fontPx ?? FONT_PX[data.fontSize];
+}
+
+// Dragging a text box's corner scales the text with it.
+export function scaleText(
+  start: CanvasElement,
+  rect: Rect,
+): Pick<CanvasElement, 'x' | 'y' | 'width' | 'height' | 'data'> {
+  const scale = rect.width / start.width;
+  const fontPx = Math.min(MAX_FONT_PX, Math.max(MIN_FONT_PX, fontPxOf(start.data) * scale));
+  return {
+    ...rect,
+    height: Math.round(start.height * scale * 10) / 10,
+    data: { ...start.data, fontPx: Math.round(fontPx * 10) / 10 },
+  };
+}
 
 export const DEFAULT_STYLE: ElementStyle = {
   stroke: 'ink',

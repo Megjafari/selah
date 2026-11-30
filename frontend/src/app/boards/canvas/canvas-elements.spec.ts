@@ -6,6 +6,7 @@ import {
   diffElements,
   rectFromPoints,
   resizeRect,
+  scaleText,
   squareFromPoints,
   withDefaults,
 } from './canvas-elements';
@@ -76,6 +77,13 @@ describe('canvas elements', () => {
 
     expect(diffElements(saved, current)).toEqual({ upserts: [moved, added], deletes: ['a'] });
     expect(diffElements(current, current)).toEqual({ upserts: [], deletes: [] });
+  });
+
+  it('scales text size with the box, within limits', () => {
+    const text = { ...el('t'), type: 'text' as const, width: 100, height: 25 };
+    const bigger = scaleText(text, { x: 0, y: 0, width: 300, height: 75 });
+    expect(bigger).toMatchObject({ width: 300, height: 75, data: { fontPx: 54 } });
+    expect(scaleText(text, { x: 0, y: 0, width: 1, height: 1 }).data.fontPx).toBe(6);
   });
 
   it('fills in style missing from older data', () => {
