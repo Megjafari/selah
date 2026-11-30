@@ -50,8 +50,8 @@ describe('zoomAround', () => {
   });
 
   it('clamps the zoom level', () => {
-    expect(zoomAround({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, 10).zoom).toBe(2);
-    expect(zoomAround({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, 0.01).zoom).toBe(0.25);
+    expect(zoomAround({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, 10).zoom).toBe(5);
+    expect(zoomAround({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, 0.01).zoom).toBe(0.05);
   });
 });
 

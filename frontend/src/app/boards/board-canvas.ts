@@ -81,8 +81,9 @@ export const CARD_WIDTH = 240;
 const CARD_HEIGHT_GUESS = 180;
 const GRID_X = 280;
 const GRID_Y = 220;
-const MIN_ZOOM = 0.25;
-const MAX_ZOOM = 2;
+// From a whole large board at a glance up to close detail.
+export const MIN_ZOOM = 0.05;
+export const MAX_ZOOM = 5;
 const SAVE_DELAY_MS = 500;
 const PASTE_OFFSET = 24;
 
