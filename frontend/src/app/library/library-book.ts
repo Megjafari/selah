@@ -69,7 +69,7 @@ export class LibraryBookPage implements OnInit {
 
   private loadNotes() {
     this.notesApi
-      .listNotes({ libraryBookId: this.bookId() })
+      .listNotes({ workspace: 'library', libraryBookId: this.bookId() })
       .subscribe((notes) => this.notes.set(notes));
   }
 

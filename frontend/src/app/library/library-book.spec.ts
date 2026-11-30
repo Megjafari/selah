@@ -47,7 +47,12 @@ describe('LibraryBookPage', () => {
     fixture.detectChanges();
     http.expectOne(`${base}/api/library/books/5`).flush(book);
     http
-      .expectOne((r) => r.url === `${base}/api/notes` && r.params.get('libraryBookId') === '5')
+      .expectOne(
+        (r) =>
+          r.url === `${base}/api/notes` &&
+          r.params.get('libraryBookId') === '5' &&
+          r.params.get('workspace') === 'library',
+      )
       .flush([]);
     fixture.detectChanges();
     return fixture;
