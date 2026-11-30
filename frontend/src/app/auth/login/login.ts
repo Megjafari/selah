@@ -1,10 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../auth';
+import { Logo } from '../../brand/logo';
 
 @Component({
   selector: 'app-login',
-  imports: [RouterLink],
+  imports: [RouterLink, Logo],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })

@@ -1,11 +1,11 @@
 {
   "name": "Selah",
   "short_name": "Selah",
-  "description": "A quiet space to read and reflect on Scripture",
+  "description": "Selah: pause in God’s presence, read Scripture and keep your thoughts on it and on your books.",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",
-  "background_color": "#ddd0b4",
+  "background_color": "#f5f1d3",
   "theme_color": "#6f4e37",
   "icons": [
     {
