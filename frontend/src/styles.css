@@ -34,3 +34,105 @@ select option {
   background: var(--color-surface);
   color: var(--color-text);
 }
+/* ---- Liquid glass ----
+   A few cards only (see .glass): translucent and blurred, with a soft
+   shadow; no sheen or highlights. */
+
+:root {
+  --glass-bg: rgb(255 250 240 / 0.42);
+  --glass-bg-strong: rgb(255 250 240 / 0.62);
+  --glass-edge: rgb(111 78 55 / 0.14);
+  --glass-shadow: 0 1px 2px rgb(53 41 26 / 0.05), 0 6px 20px rgb(53 41 26 / 0.07);
+}
+
+.dark {
+  --glass-bg: rgb(48 40 32 / 0.42);
+  --glass-bg-strong: rgb(48 40 32 / 0.7);
+  --glass-edge: rgb(0 0 0 / 0.35);
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 32px rgb(0 0 0 / 0.35);
+}
+
+
+.glass,
+.glass-strong {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-strong {
+  background: var(--glass-bg-strong);
+}
+
+
+a.glass,
+button.glass,
+.glass-hover {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+a.glass:hover,
+button.glass:hover,
+.glass-hover:hover {
+  background: var(--glass-bg-strong);
+  transform: translateY(-1px);
+}
+
+/* Browsers without backdrop-filter get a solid surface instead. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong {
+    background: var(--color-surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.glass:hover,
+  button.glass:hover,
+  .glass-hover:hover {
+    transform: none;
+  }
+}
+
+/* Loading placeholder for cards. */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--glass-bg) 0%,
+    var(--glass-bg-strong) 50%,
+    var(--glass-bg) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

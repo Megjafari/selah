@@ -17,6 +17,11 @@
 }
 .sidebar {
   width: 14rem;
+}
+
+/* Only a real open/close animates the width; a hover never does, since
+   animating width re-lays out the whole page on every frame. */
+.sidebar-animate {
   transition: width 160ms ease;
 }
 
@@ -24,11 +29,50 @@
   width: 4rem;
 }
 
+/* Hovering a collapsed sidebar: full width, floating over the page. It
+   unrolls from the icon rail with a clip, which repaints only the sidebar. */
+.sidebar-peek {
+  position: fixed;
+  left: 0;
+  z-index: 45;
+  background: var(--color-bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.18);
+  animation: sidebar-unroll 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.sidebar-peek-closing {
+  animation: sidebar-roll-up 120ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes sidebar-unroll {
+  from {
+    clip-path: inset(0 calc(100% - 4rem) 0 0);
+  }
+  to {
+    clip-path: inset(0 -3rem 0 0);
+  }
+}
+
+@keyframes sidebar-roll-up {
+  from {
+    clip-path: inset(0 -3rem 0 0);
+  }
+  to {
+    clip-path: inset(0 calc(100% - 4rem) 0 0);
+  }
+}
+
+.sidebar-placeholder {
+  width: 4rem;
+}
+
 .sidebar-link {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.45rem 0.7rem;
+  /* Same height with or without the label, so rows never shift. */
+  min-height: 2.375rem;
+  padding: 0.45rem 0.875rem;
   font-size: 0.95rem;
   border-radius: 0.6rem;
   color: var(--color-text);
@@ -37,36 +81,58 @@
   text-align: left;
 }
 
-.sidebar-collapsed .sidebar-link {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+
+/* No boxes: hover tints the text, the current page is brown and bold. */
+.sidebar-link:hover {
+  color: var(--color-accent);
 }
 
-.sidebar-link:hover {
-  background: var(--color-surface);
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .sidebar-active {
-  background: var(--color-surface);
   color: var(--color-accent);
   font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar {
+  .sidebar-animate {
     transition: none;
+  }
+
+  .sidebar-peek,
+  .sidebar-peek-closing {
+    animation: none;
   }
 }
 
 .sidebar-section {
-  padding: 0.25rem 0.7rem 0.35rem;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0.25rem 0.875rem 0.35rem;
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted);
   font-family: system-ui, sans-serif;
+}
+
+.sidebar-collapsed .sidebar-section {
+  position: relative;
+  color: transparent;
+}
+
+.sidebar-collapsed .sidebar-section::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 0.5rem);
+  width: 1rem;
+  height: 1px;
+  background: var(--color-border);
 }
 
 .sidebar-icon-button {
@@ -89,26 +155,13 @@
   align-items: center;
   gap: 0.6rem;
   width: 100%;
-  padding: 0.55rem 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.8rem;
   border-radius: 0.6rem;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 
-.sidebar-collapsed .switcher-button {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.switcher-caption {
-  padding: 0.3rem 0.7rem 0;
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-  font-family: system-ui, sans-serif;
-}
 
 .switcher-menu {
   position: absolute;

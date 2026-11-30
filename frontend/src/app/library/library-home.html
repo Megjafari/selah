@@ -30,7 +30,7 @@
           ];
           track stat.label
         ) {
-          <div class="rounded-xl p-4 text-center" style="background: var(--color-surface)">
+          <div class="glass rounded-xl p-4 text-center">
             <p class="text-2xl font-bold" style="color: var(--color-accent)">{{ stat.value }}</p>
             <p class="text-xs mt-1" style="color: var(--color-muted)">{{ stat.label }}</p>
           </div>
@@ -45,26 +45,25 @@
             <a routerLink="/library/books" class="underline">Books</a>.
           </p>
         }
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           @for (book of reading(); track book.id) {
             <a
               [routerLink]="['/library/books', book.id]"
-              class="flex items-center gap-3 rounded-xl p-3 hover:opacity-80 min-w-0"
-              style="background: var(--color-surface)"
+              class="glass flex items-center gap-4 rounded-xl p-4 min-w-0"
             >
               <app-book-cover
-                class="w-12 h-[4.5rem]"
+                class="w-28 sm:w-40 aspect-[2/3] drop-shadow-sm"
                 [coverId]="book.coverId"
                 [title]="book.title"
               />
               <div class="min-w-0">
-                <p class="font-semibold break-words">{{ book.title }}</p>
+                <p class="text-xl font-semibold leading-snug break-words">{{ book.title }}</p>
                 @if (book.authors) {
-                  <p class="text-sm truncate" style="color: var(--color-muted)">
+                  <p class="text-sm mt-0.5 truncate" style="color: var(--color-muted)">
                     {{ book.authors }}
                   </p>
                 }
-                <p class="text-xs mt-1" style="color: var(--color-muted)">
+                <p class="text-xs mt-2" style="color: var(--color-muted)">
                   {{ book.noteCount }} {{ book.noteCount === 1 ? 'note' : 'notes' }}
                 </p>
               </div>
@@ -76,18 +75,20 @@
       @if (upNext().length > 0) {
         <section class="space-y-3">
           <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Up next</h2>
-          <div class="flex gap-3 overflow-x-auto pb-1">
+          <div class="flex gap-4 overflow-x-auto pb-2">
             @for (book of upNext(); track book.id) {
               <a
                 [routerLink]="['/library/books', book.id]"
-                class="w-20 shrink-0 hover:opacity-80"
-                [attr.aria-label]="book.title"
+                class="w-36 sm:w-44 shrink-0 space-y-2 hover:opacity-80"
               >
                 <app-book-cover
-                  class="w-20 aspect-[2/3]"
+                  class="w-full aspect-[2/3] drop-shadow-sm"
                   [coverId]="book.coverId"
                   [title]="book.title"
                 />
+                <p class="text-sm font-semibold leading-snug line-clamp-2 break-words">
+                  {{ book.title }}
+                </p>
               </a>
             }
           </div>

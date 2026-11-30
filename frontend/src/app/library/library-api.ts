@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, concat, of, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Board } from '../notes/notes-api';
 
@@ -85,36 +85,109 @@ export function toUpdate(
   };
 }
 
+// The user's books are kept in localStorage so library pages open instantly;
+// every read still asks the server and replaces the copy. Cleared on login
+// and logout (see auth.ts).
+export const BOOKS_CACHE_KEY = 'selah.libraryBooks';
+const SEARCH_CACHE_SIZE = 50;
+
+function readCachedBooks(): LibraryBook[] | null {
+  try {
+    const raw = localStorage.getItem(BOOKS_CACHE_KEY);
+    const books = raw ? JSON.parse(raw) : null;
+    return Array.isArray(books) ? books : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedBooks(books: LibraryBook[]) {
+  try {
+    localStorage.setItem(BOOKS_CACHE_KEY, JSON.stringify(books));
+  } catch {
+    // The cache is a speed-up only.
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class LibraryApi {
   private http = inject(HttpClient);
   private base = `${environment.apiUrl}/api/library`;
 
+  // Recent Open Library searches, so going back to one is instant.
+  private searches = new Map<string, BookSearchResult[]>();
+
   search(q: string): Observable<BookSearchResult[]> {
-    return this.http.get<BookSearchResult[]>(`${this.base}/search`, {
-      params: new HttpParams().set('q', q),
-    });
+    const key = q.trim().toLowerCase();
+    const cached = this.searches.get(key);
+    if (cached) return of(cached);
+
+    return this.http
+      .get<BookSearchResult[]>(`${this.base}/search`, { params: new HttpParams().set('q', q) })
+      .pipe(
+        tap((results) => {
+          this.searches.delete(key);
+          this.searches.set(key, results);
+          if (this.searches.size > SEARCH_CACHE_SIZE) {
+            this.searches.delete(this.searches.keys().next().value!);
+          }
+        }),
+      );
   }
 
+  // Emits the cached books first (when there are any), then the server's.
   listBooks(status?: ReadingStatus): Observable<LibraryBook[]> {
-    const params = status ? new HttpParams().set('status', status) : undefined;
-    return this.http.get<LibraryBook[]>(`${this.base}/books`, { params });
+    if (status) {
+      return this.http.get<LibraryBook[]>(`${this.base}/books`, {
+        params: new HttpParams().set('status', status),
+      });
+    }
+
+    const fresh = this.http
+      .get<LibraryBook[]>(`${this.base}/books`)
+      .pipe(tap((books) => writeCachedBooks(books)));
+    const cached = readCachedBooks();
+    return cached ? concat(of(cached), fresh) : fresh;
   }
 
+  // Emits the cached copy first (when there is one), then the server's.
   getBook(id: number): Observable<LibraryBook> {
-    return this.http.get<LibraryBook>(`${this.base}/books/${id}`);
+    const fresh = this.http
+      .get<LibraryBook>(`${this.base}/books/${id}`)
+      .pipe(tap((book) => this.patchCache(id, () => book)));
+    const cached = readCachedBooks()?.find((b) => b.id === id);
+    return cached ? concat(of(cached), fresh) : fresh;
   }
 
   addBook(book: NewLibraryBook): Observable<LibraryBook> {
-    return this.http.post<LibraryBook>(`${this.base}/books`, book);
+    return this.http.post<LibraryBook>(`${this.base}/books`, book).pipe(
+      tap((created) => {
+        const books = readCachedBooks();
+        if (books) writeCachedBooks([created, ...books.filter((b) => b.id !== created.id)]);
+      }),
+    );
   }
 
   updateBook(id: number, update: LibraryBookUpdate): Observable<void> {
-    return this.http.put<void>(`${this.base}/books/${id}`, update);
+    return this.http
+      .put<void>(`${this.base}/books/${id}`, update)
+      .pipe(tap(() => this.patchCache(id, (b) => ({ ...b, ...update }))));
   }
 
   deleteBook(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/books/${id}`);
+    return this.http.delete<void>(`${this.base}/books/${id}`).pipe(
+      tap(() => {
+        const books = readCachedBooks();
+        if (books) writeCachedBooks(books.filter((b) => b.id !== id));
+      }),
+    );
+  }
+
+  private patchCache(id: number, change: (book: LibraryBook) => LibraryBook) {
+    const books = readCachedBooks();
+    if (books?.some((b) => b.id === id)) {
+      writeCachedBooks(books.map((b) => (b.id === id ? change(b) : b)));
+    }
   }
 
   // The book's canvas; created on first visit.

@@ -40,7 +40,7 @@
       </p>
     }
 
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       @for (item of items(); track item.board.id) {
         <a
           [routerLink]="boardPath(item.board)"

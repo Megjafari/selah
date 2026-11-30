@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import {
   BookSearchResult,
   LibraryApi,
@@ -43,7 +44,8 @@ export class LibraryBooks implements OnInit, OnDestroy {
   manualAuthors = signal('');
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  private searchSeq = 0;
+  private searchSub: Subscription | undefined;
+  readonly skeletonRows = [1, 2, 3, 4];
 
   // Open Library work id -> the user's copy, to show "In your library".
   owned = computed(
@@ -85,36 +87,37 @@ export class LibraryBooks implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearTimeout(this.searchTimer);
+    this.searchSub?.unsubscribe();
   }
 
   onQuery(value: string) {
     this.query.set(value);
     clearTimeout(this.searchTimer);
     if (value.trim().length < 2) {
-      this.searchSeq++;
+      this.searchSub?.unsubscribe();
       this.results.set([]);
       this.searching.set(false);
       this.searchError.set('');
       return;
     }
-    this.searchTimer = setTimeout(() => this.runSearch(), 400);
+    this.searchTimer = setTimeout(() => this.runSearch(), 250);
   }
 
   runSearch() {
     const q = this.query().trim();
     if (q.length < 2) return;
 
-    const seq = ++this.searchSeq;
+    // Only the latest search matters; drop any still on its way.
+    clearTimeout(this.searchTimer);
+    this.searchSub?.unsubscribe();
     this.searching.set(true);
     this.searchError.set('');
-    this.api.search(q).subscribe({
+    this.searchSub = this.api.search(q).subscribe({
       next: (results) => {
-        if (seq !== this.searchSeq) return;
         this.results.set(results);
         this.searching.set(false);
       },
       error: (err) => {
-        if (seq !== this.searchSeq) return;
         this.results.set([]);
         this.searching.set(false);
         this.searchError.set(
