@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map, shareReplay } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { CanvasElement } from '../boards/canvas/canvas-elements';
 
 export type NoteKind = 'reflection' | 'quote';
 export type NoteWorkspace = 'bible' | 'library' | 'shared';
@@ -174,6 +175,15 @@ export class NotesApi {
 
   saveLayout(boardId: number, positions: CardPosition[]): Observable<void> {
     return this.http.put<void>(`${this.base}/api/boards/${boardId}/layout`, { positions });
+  }
+
+  // Shapes and text drawn on the canvas, bottom to top.
+  getElements(boardId: number): Observable<CanvasElement[]> {
+    return this.http.get<CanvasElement[]>(`${this.base}/api/boards/${boardId}/elements`);
+  }
+
+  saveElements(boardId: number, upserts: CanvasElement[], deletes: string[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/api/boards/${boardId}/elements`, { upserts, deletes });
   }
 }
 

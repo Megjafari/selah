@@ -5,22 +5,95 @@
   <div
     #viewport
     class="canvas-viewport"
+    [style.cursor]="cursor()"
     role="application"
-    aria-label="Board canvas. Drag cards to arrange them, drag the background to move around."
+    aria-label="Board canvas. Draw with the tools above, drag cards to arrange them."
     (pointerdown)="onBackgroundPointerDown($event)"
     (pointermove)="onPointerMove($event)"
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerUp($event)"
     (wheel)="onWheel($event)"
+    (dblclick)="onBackgroundDoubleClick($event)"
   >
-    <div class="canvas-world" [style.transform]="worldTransform()">
+    <div class="canvas-world" [style.transform]="worldTransform()" [style.--zoom]="view().zoom">
+      <!-- Shapes and text, under the note cards. -->
+      <div class="canvas-elements">
+        @for (el of sortedElements(); track el.id) {
+          <div
+            class="canvas-el"
+            [attr.data-id]="el.id"
+            [style.transform]="'translate(' + el.x + 'px, ' + el.y + 'px)'"
+            [style.width.px]="el.width"
+            [style.height.px]="el.height"
+          >
+            @if (el.type !== 'text') {
+              <svg
+                class="canvas-el-shape"
+                [attr.width]="el.width"
+                [attr.height]="el.height"
+                aria-hidden="true"
+              >
+                @switch (el.type) {
+                  @case ('rectangle') {
+                    <rect
+                      [attr.x]="inset(el)"
+                      [attr.y]="inset(el)"
+                      [attr.width]="el.width - el.data.strokeWidth"
+                      [attr.height]="el.height - el.data.strokeWidth"
+                      rx="6"
+                      [attr.fill]="fill(el)"
+                      [attr.stroke]="stroke(el)"
+                      [attr.stroke-width]="el.data.strokeWidth"
+                      [attr.stroke-dasharray]="dash(el)"
+                    />
+                  }
+                  @case ('ellipse') {
+                    <ellipse
+                      [attr.cx]="el.width / 2"
+                      [attr.cy]="el.height / 2"
+                      [attr.rx]="el.width / 2 - inset(el)"
+                      [attr.ry]="el.height / 2 - inset(el)"
+                      [attr.fill]="fill(el)"
+                      [attr.stroke]="stroke(el)"
+                      [attr.stroke-width]="el.data.strokeWidth"
+                      [attr.stroke-dasharray]="dash(el)"
+                    />
+                  }
+                  @case ('diamond') {
+                    <polygon
+                      [attr.points]="diamondPoints(el)"
+                      [attr.fill]="fill(el)"
+                      [attr.stroke]="stroke(el)"
+                      [attr.stroke-width]="el.data.strokeWidth"
+                      [attr.stroke-dasharray]="dash(el)"
+                    />
+                  }
+                }
+              </svg>
+            }
+            @if (el.data.text && editingId() !== el.id) {
+              <div
+                class="canvas-el-text"
+                [class.canvas-el-label]="el.type !== 'text'"
+                [style.font-size.px]="fontPx(el)"
+                [style.color]="stroke(el)"
+                [style.text-align]="align(el)"
+                [style.justify-content]="el.type !== 'text' ? justify(el) : null"
+              >
+                {{ el.data.text }}
+              </div>
+            }
+          </div>
+        }
+      </div>
+
       @for (note of notes(); track note.id) {
         <article
           class="canvas-card rounded-xl p-3"
           tabindex="0"
           [class.canvas-card-active]="activeNoteId() === note.id"
           [style.width.px]="cardWidth"
-          [style.z-index]="zIndex(note.id)"
+          [style.z-index]="zIndex(note.id) + 1"
           [style.transform]="
             'translate(' + position(note.id).x + 'px, ' + position(note.id).y + 'px)'
           "
@@ -50,32 +123,123 @@
           }
         </article>
       }
+
+      <!-- Selection, handles, the selection box and the text editor, on top. -->
+      <div class="canvas-overlay">
+        @if (selectionBounds(); as b) {
+          <div
+            class="canvas-selection"
+            [style.transform]="'translate(' + b.x + 'px, ' + b.y + 'px)'"
+            [style.width.px]="b.width"
+            [style.height.px]="b.height"
+          >
+            @if (resizable(); as el) {
+              @for (h of handlesFor(el); track h) {
+                <span
+                  [class]="'canvas-handle canvas-handle-' + h"
+                  aria-hidden="true"
+                  (pointerdown)="onHandlePointerDown($event, el, h)"
+                ></span>
+              }
+            }
+          </div>
+        }
+
+        @if (marquee(); as m) {
+          <div
+            class="canvas-marquee"
+            [style.transform]="'translate(' + m.x + 'px, ' + m.y + 'px)'"
+            [style.width.px]="m.width"
+            [style.height.px]="m.height"
+          ></div>
+        }
+
+        @if (editingElement(); as el) {
+          <div
+            class="canvas-editor-frame"
+            [class.canvas-editor-center]="el.type !== 'text'"
+            [style.transform]="'translate(' + el.x + 'px, ' + el.y + 'px)'"
+            [style.width.px]="el.width"
+            [style.height.px]="el.type === 'text' ? null : el.height"
+            (pointerdown)="$event.stopPropagation()"
+            (dblclick)="$event.stopPropagation()"
+          >
+            <textarea
+              #editor
+              class="canvas-editor"
+              [class.canvas-editor-label]="el.type !== 'text'"
+              rows="1"
+              aria-label="Text"
+              [value]="draftText()"
+              [style.font-size.px]="fontPx(el)"
+              [style.color]="stroke(el)"
+              [style.text-align]="align(el)"
+              (input)="onEditorInput($event)"
+              (keydown)="onEditorKeydown($event)"
+              (blur)="commitEditing()"
+            ></textarea>
+          </div>
+        }
+      </div>
     </div>
 
-    @if (loaded() && notes().length === 0) {
+    @if (loaded() && notes().length === 0 && elements().size === 0 && tool() === 'select') {
       <p
-        class="absolute inset-0 flex items-center justify-center text-sm pointer-events-none"
+        class="absolute inset-0 flex items-center justify-center text-sm pointer-events-none text-center px-6"
         style="color: var(--color-muted)"
       >
-        No notes on this board yet.
+        Empty canvas. Pick a shape or text above, or double-click to write.
       </p>
     }
   </div>
 
+  <!-- Tools along the top, style on the left. -->
   <div
-    class="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg px-1 py-1 text-sm canvas-toolbar"
+    class="absolute top-3 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-1.5rem)] overflow-x-auto"
+  >
+    <app-canvas-toolbar
+      [tool]="tool()"
+      [canUndo]="canUndo()"
+      [canRedo]="canRedo()"
+      (toolChange)="setTool($event)"
+      (undo)="undo()"
+      (redo)="redo()"
+    />
+  </div>
+
+  @if (showPanel()) {
+    <div class="absolute top-16 left-3 z-10 max-h-[calc(100%-6rem)] overflow-y-auto">
+      <app-canvas-style-panel
+        [value]="panelStyle()"
+        [showFill]="showFill()"
+        [align]="panelAlign()"
+        [hasSelection]="selectedElements().length > 0"
+        (change)="applyStyle($event)"
+        (arrange)="arrange($event)"
+        (duplicate)="duplicate()"
+        (remove)="deleteSelection()"
+      />
+    </div>
+  }
+
+  <div
+    class="absolute bottom-3 right-3 z-10 flex items-center gap-1 rounded-lg px-1 py-1 text-sm canvas-toolbar"
   >
     <button type="button" (click)="zoomBy(1 / 1.2)" class="canvas-tool" aria-label="Zoom out">
       −
     </button>
     <span class="w-12 text-center tabular-nums" aria-live="polite">{{ zoomPercent() }}%</span>
     <button type="button" (click)="zoomBy(1.2)" class="canvas-tool" aria-label="Zoom in">+</button>
-    <button type="button" (click)="fit()" class="canvas-tool px-2" aria-label="Fit all cards">
+    <button type="button" (click)="fit()" class="canvas-tool px-2" aria-label="Fit everything">
       Fit
     </button>
   </div>
 
-  <p class="absolute bottom-3 left-3 text-xs" style="color: var(--color-muted)" aria-live="polite">
+  <p
+    class="absolute bottom-3 left-3 z-10 text-xs"
+    style="color: var(--color-muted)"
+    aria-live="polite"
+  >
     @switch (saveState()) {
       @case ('saving') {
         Saving…
@@ -84,7 +248,7 @@
         Saved
       }
       @case ('error') {
-        <span style="color: #b3412e">Could not save the layout</span>
+        <span style="color: #b3412e">Could not save the canvas</span>
       }
     }
   </p>

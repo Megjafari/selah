@@ -31,6 +31,7 @@ public class Board
     public User User { get; set; } = null!;
 
     public ICollection<BoardNote> BoardNotes { get; set; } = new List<BoardNote>();
+    public ICollection<CanvasElement> CanvasElements { get; set; } = new List<CanvasElement>();
 
     public static string Normalize(string name) => name.Trim().ToUpperInvariant();
 

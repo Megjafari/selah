@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<Board> Boards => Set<Board>();
     public DbSet<BoardNote> BoardNotes => Set<BoardNote>();
     public DbSet<LibraryBook> LibraryBooks => Set<LibraryBook>();
+    public DbSet<CanvasElement> CanvasElements => Set<CanvasElement>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Highlight> Highlights => Set<Highlight>();
@@ -161,6 +162,20 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(b => b.LibraryBookId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // A board's drawings go with the board.
+        modelBuilder.Entity<CanvasElement>(element =>
+        {
+            element.HasKey(e => e.Id);
+            element.Property(e => e.Id).ValueGeneratedNever();
+            element.Property(e => e.Type).HasConversion<string>().HasMaxLength(20);
+            element.Property(e => e.Data).HasColumnType("jsonb").IsRequired();
+            element.HasOne(e => e.Board)
+                .WithMany(b => b.CanvasElements)
+                .HasForeignKey(e => e.BoardId)
+                .OnDelete(DeleteBehavior.Cascade);
+            element.HasIndex(e => e.BoardId);
         });
 
         // Deleting a board or a note removes only the link, never the other side.
