@@ -1,0 +1,238 @@
+// Free-form elements drawn on a board's canvas (shapes and text), next to
+// the note cards. Elements are immutable: every change makes a new object,
+// so undo, redo and "what changed since the last save" are cheap to work out.
+
+export type ElementType = 'text' | 'rectangle' | 'ellipse' | 'diamond';
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
+export type FontSize = 'sm' | 'md' | 'lg' | 'xl';
+
+// Colours are stored by name so they follow the light or dark theme.
+export type ColorName = 'ink' | 'brown' | 'red' | 'blue' | 'green' | 'gold';
+export type FillName = 'none' | ColorName;
+
+export interface ElementStyle {
+  stroke: ColorName;
+  fill: FillName;
+  strokeWidth: 1 | 2 | 4;
+  strokeStyle: StrokeStyle;
+  fontSize: FontSize;
+}
+
+export interface ElementData extends ElementStyle {
+  text: string;
+}
+
+export interface CanvasElement {
+  id: string;
+  type: ElementType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  z: number;
+  data: ElementData;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export type Handle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+
+export const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+export const SHAPES: ElementType[] = ['rectangle', 'ellipse', 'diamond'];
+export const COLORS: ColorName[] = ['ink', 'brown', 'red', 'blue', 'green', 'gold'];
+export const FILLS: FillName[] = ['none', ...COLORS];
+
+export const COLOR_LABEL: Record<ColorName, string> = {
+  ink: 'Ink',
+  brown: 'Brown',
+  red: 'Red',
+  blue: 'Blue',
+  green: 'Green',
+  gold: 'Gold',
+};
+
+// Font sizes in canvas units.
+export const FONT_PX: Record<FontSize, number> = { sm: 14, md: 18, lg: 26, xl: 38 };
+
+export const DEFAULT_STYLE: ElementStyle = {
+  stroke: 'ink',
+  fill: 'none',
+  strokeWidth: 2,
+  strokeStyle: 'solid',
+  fontSize: 'md',
+};
+
+export const MIN_SIZE = 8;
+export const DEFAULT_SHAPE_SIZE = { width: 160, height: 100 };
+export const DEFAULT_TEXT_WIDTH = 240;
+
+export function strokeVar(color: ColorName): string {
+  return `var(--canvas-${color})`;
+}
+
+export function fillVar(fill: FillName): string {
+  return fill === 'none' ? 'transparent' : `var(--canvas-${fill}-fill)`;
+}
+
+export function dashArray(style: StrokeStyle, width: number): string | null {
+  if (style === 'dashed') return `${width * 4} ${width * 3}`;
+  if (style === 'dotted') return `0 ${width * 2.5}`;
+  return null;
+}
+
+export function newId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? fallbackUuid();
+}
+
+function fallbackUuid(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+export function createElement(
+  type: ElementType,
+  rect: Rect,
+  style: ElementStyle,
+  z: number,
+  text = '',
+): CanvasElement {
+  return {
+    id: newId(),
+    type,
+    ...roundRect(rect),
+    z,
+    data: { ...style, text },
+  };
+}
+
+// The rectangle spanned by two corners, in either direction.
+export function rectFromPoints(a: Point, b: Point): Rect {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(b.x - a.x),
+    height: Math.abs(b.y - a.y),
+  };
+}
+
+// Dragging a shape tool with Shift held draws a square or circle.
+export function squareFromPoints(a: Point, b: Point): Rect {
+  const side = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  return rectFromPoints(a, {
+    x: a.x + Math.sign(b.x - a.x || 1) * side,
+    y: a.y + Math.sign(b.y - a.y || 1) * side,
+  });
+}
+
+export function roundRect(rect: Rect): Rect {
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return { x: r(rect.x), y: r(rect.y), width: r(rect.width), height: r(rect.height) };
+}
+
+// New bounds when `handle` is dragged by (dx, dy). Keeps the opposite edge
+// in place and never goes below MIN_SIZE (it stops instead of flipping).
+export function resizeRect(
+  start: Rect,
+  handle: Handle,
+  dx: number,
+  dy: number,
+  keepRatio = false,
+): Rect {
+  let { x, y, width, height } = start;
+  const right = x + width;
+  const bottom = y + height;
+
+  if (handle.includes('e')) width = Math.max(MIN_SIZE, start.width + dx);
+  if (handle.includes('s')) height = Math.max(MIN_SIZE, start.height + dy);
+  if (handle.includes('w')) {
+    width = Math.max(MIN_SIZE, start.width - dx);
+    x = right - width;
+  }
+  if (handle.includes('n')) {
+    height = Math.max(MIN_SIZE, start.height - dy);
+    y = bottom - height;
+  }
+
+  if (keepRatio && handle.length === 2 && start.width > 0 && start.height > 0) {
+    const ratio = start.width / start.height;
+    if (width / height > ratio) height = width / ratio;
+    else width = height * ratio;
+    if (handle.includes('w')) x = right - width;
+    if (handle.includes('n')) y = bottom - height;
+  }
+
+  return roundRect({ x, y, width, height });
+}
+
+export function intersects(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+export function boundsOf(rects: Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  const minX = Math.min(...rects.map((r) => r.x));
+  const minY = Math.min(...rects.map((r) => r.y));
+  const maxX = Math.max(...rects.map((r) => r.x + r.width));
+  const maxY = Math.max(...rects.map((r) => r.y + r.height));
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+export function topZ(elements: Iterable<CanvasElement>): number {
+  let z = 0;
+  for (const el of elements) z = Math.max(z, el.z);
+  return z;
+}
+
+export function bottomZ(elements: Iterable<CanvasElement>): number {
+  let z = 0;
+  for (const el of elements) z = Math.min(z, el.z);
+  return z;
+}
+
+// Copies with new ids, moved by `offset`, stacked above everything else.
+export function cloneElements(
+  source: CanvasElement[],
+  offset: Point,
+  startZ: number,
+): CanvasElement[] {
+  return [...source]
+    .sort((a, b) => a.z - b.z)
+    .map((el, i) => ({
+      ...el,
+      id: newId(),
+      x: el.x + offset.x,
+      y: el.y + offset.y,
+      z: startZ + i + 1,
+      data: { ...el.data },
+    }));
+}
+
+// What to send to the server so it matches `current`, given what it last
+// accepted (`saved`). Unchanged elements keep the same object, so a
+// reference check is enough.
+export function diffElements(
+  saved: ReadonlyMap<string, CanvasElement>,
+  current: ReadonlyMap<string, CanvasElement>,
+): { upserts: CanvasElement[]; deletes: string[] } {
+  const upserts = [...current.values()].filter((el) => saved.get(el.id) !== el);
+  const deletes = [...saved.keys()].filter((id) => !current.has(id));
+  return { upserts, deletes };
+}
+
+// Fills in anything missing from data saved by an older version.
+export function withDefaults(el: CanvasElement): CanvasElement {
+  const data: Partial<ElementData> = el.data ?? {};
+  return { ...el, data: { ...DEFAULT_STYLE, text: '', ...data } };
+}

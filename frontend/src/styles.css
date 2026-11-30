@@ -24,6 +24,140 @@
   --color-border: #3a3229;
 }
 
+/* ---- Canvas colours (stored by name, so drawings follow the theme) ---- */
+:root {
+  --canvas-ink: #35291a;
+  --canvas-brown: #6f4e37;
+  --canvas-red: #b3412e;
+  --canvas-blue: #2f5d8a;
+  --canvas-green: #4a7a4a;
+  --canvas-gold: #a67c1a;
+}
+
+.dark {
+  --canvas-ink: #e8ddc9;
+  --canvas-brown: #c4a06a;
+  --canvas-red: #e07a62;
+  --canvas-blue: #7aa7d6;
+  --canvas-green: #8fbf8a;
+  --canvas-gold: #d9b45a;
+}
+
+:root,
+.dark {
+  --canvas-ink-fill: color-mix(in srgb, var(--canvas-ink) 14%, transparent);
+  --canvas-brown-fill: color-mix(in srgb, var(--canvas-brown) 22%, transparent);
+  --canvas-red-fill: color-mix(in srgb, var(--canvas-red) 22%, transparent);
+  --canvas-blue-fill: color-mix(in srgb, var(--canvas-blue) 22%, transparent);
+  --canvas-green-fill: color-mix(in srgb, var(--canvas-green) 22%, transparent);
+  --canvas-gold-fill: color-mix(in srgb, var(--canvas-gold) 24%, transparent);
+}
+
+/* ---- Canvas tools and style panel ---- */
+.canvas-panel {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.1);
+}
+
+.canvas-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  color: var(--color-text);
+}
+
+.canvas-icon-button:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.canvas-icon-button:disabled {
+  opacity: 0.35;
+}
+
+.canvas-icon-button-on,
+.canvas-icon-button-on:hover:not(:disabled) {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.canvas-divider {
+  width: 1px;
+  height: 1.5rem;
+  margin: 0 0.25rem;
+  background: var(--color-border);
+}
+
+.canvas-legend {
+  margin-bottom: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  font-family: system-ui, sans-serif;
+}
+
+.canvas-swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--color-border);
+}
+
+.canvas-swatch-on {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* "No fill": a diagonal line through an empty swatch. */
+.canvas-swatch-none {
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--canvas-red) 45%,
+    var(--canvas-red) 55%,
+    transparent 55%
+  ) !important;
+}
+
+.canvas-segmented {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.canvas-segmented button {
+  flex: 1;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.canvas-segmented button.canvas-seg-on {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.canvas-text-button {
+  height: 2rem;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+  background: var(--color-surface);
+}
+
+.canvas-text-button:hover {
+  background: var(--color-border);
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-text);

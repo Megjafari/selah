@@ -13,10 +13,12 @@ namespace BibleStudy.Api.Controllers;
 public class BoardsController : ControllerBase
 {
     private readonly IBoardService _boardService;
+    private readonly ICanvasService _canvas;
 
-    public BoardsController(IBoardService boardService)
+    public BoardsController(IBoardService boardService, ICanvasService canvas)
     {
         _boardService = boardService;
+        _canvas = canvas;
     }
 
     // Filters: ?workspace=bible|library|shared and ?kind=board|book.
@@ -95,6 +97,20 @@ public class BoardsController : ControllerBase
         => Handle<BoardDto>(async () =>
         {
             await _boardService.UpdateLayoutAsync(id, dto);
+            return NoContent();
+        });
+
+    // Shapes and text drawn on the canvas, bottom to top.
+    [HttpGet("{id}/elements")]
+    public Task<ActionResult<IReadOnlyList<CanvasElementDto>>> GetElements(int id)
+        => Handle<IReadOnlyList<CanvasElementDto>>(async () => Ok(await _canvas.GetElementsAsync(id)));
+
+    // Creates or replaces the given elements and deletes the given ids.
+    [HttpPut("{id}/elements")]
+    public Task<ActionResult<BoardDto>> SaveElements(int id, SaveCanvasElementsDto dto)
+        => Handle<BoardDto>(async () =>
+        {
+            await _canvas.SaveElementsAsync(id, dto);
             return NoContent();
         });
 

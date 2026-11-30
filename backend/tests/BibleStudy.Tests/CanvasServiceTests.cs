@@ -1,0 +1,181 @@
+using System.Text.Json;
+using BibleStudy.Application.DTOs;
+using BibleStudy.Application.Exceptions;
+using BibleStudy.Application.Interfaces;
+using BibleStudy.Application.Services;
+using BibleStudy.Domain.Entities;
+using NSubstitute;
+
+namespace BibleStudy.Tests;
+
+public class CanvasServiceTests
+{
+    private readonly ICanvasElementRepository _elements;
+    private readonly IBoardRepository _boards;
+    private readonly CanvasService _service;
+    private const int TestUserId = 1;
+    private const int BoardId = 3;
+
+    public CanvasServiceTests()
+    {
+        _elements = Substitute.For<ICanvasElementRepository>();
+        _boards = Substitute.For<IBoardRepository>();
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.UserId.Returns(TestUserId);
+        _boards.GetByIdAsync(BoardId).Returns(new Board { Id = BoardId, UserId = TestUserId });
+        _boards.GetByIdAsync(9).Returns(new Board { Id = 9, UserId = 2 });
+        _elements.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns([]);
+        _service = new CanvasService(_elements, _boards, currentUser);
+    }
+
+    private static JsonElement Json(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
+
+    private static CanvasElementDto Rect(Guid? id = null, double x = 10, double w = 120, string data = "{\"stroke\":\"#333\"}")
+        => new(id ?? Guid.NewGuid(), CanvasElementType.Rectangle, x, 20, w, 80, 1, Json(data));
+
+    [Fact]
+    public async Task GetElementsAsync_Throws_ForSomeoneElsesBoard()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.GetElementsAsync(9));
+    }
+
+    [Fact]
+    public async Task GetElementsAsync_ReturnsElementsBottomToTop_WithTheirData()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([
+            new CanvasElement { Id = Guid.NewGuid(), BoardId = BoardId, Type = CanvasElementType.Text, Z = 5, Width = 10, Height = 10, Data = "{\"text\":\"top\"}" },
+            new CanvasElement { Id = Guid.NewGuid(), BoardId = BoardId, Type = CanvasElementType.Ellipse, Z = 1, Width = 10, Height = 10, Data = "{}" },
+        ]);
+
+        var result = await _service.GetElementsAsync(BoardId);
+
+        Assert.Equal([CanvasElementType.Ellipse, CanvasElementType.Text], result.Select(e => e.Type));
+        Assert.Equal("top", result[1].Data.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_AddsNewElements_AndUpdatesExistingOnes()
+    {
+        var existingId = Guid.NewGuid();
+        var existing = new CanvasElement { Id = existingId, BoardId = BoardId, Type = CanvasElementType.Rectangle, Data = "{}" };
+        _elements.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns([existing]);
+        var newId = Guid.NewGuid();
+
+        await _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto(
+            [Rect(existingId, x: 55.55), Rect(newId)]));
+
+        Assert.Equal(55.6, existing.X);
+        Assert.Equal("{\"stroke\":\"#333\"}", existing.Data);
+        Assert.NotNull(existing.UpdatedAt);
+        _elements.Received(1).Add(Arg.Is<CanvasElement>(e => e.Id == newId && e.BoardId == BoardId));
+        await _elements.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_DeletesElements_AndIgnoresOnesAlreadyGone()
+    {
+        var id = Guid.NewGuid();
+        var existing = new CanvasElement { Id = id, BoardId = BoardId, Data = "{}" };
+        _elements.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns([existing]);
+
+        await _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto(Deletes: [id, Guid.NewGuid()]));
+
+        _elements.Received(1).Remove(existing);
+        await _elements.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_RefusesElementsFromAnotherBoard()
+    {
+        var id = Guid.NewGuid();
+        _elements.GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>())
+            .Returns([new CanvasElement { Id = id, BoardId = 99, Data = "{}" }]);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto(Deletes: [id])));
+        await _elements.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_Throws_ForSomeoneElsesBoard()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.SaveElementsAsync(9, new SaveCanvasElementsDto([Rect()])));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, 100)]
+    [InlineData(2_000_000, 100)]
+    [InlineData(10, 0)]
+    [InlineData(10, 200_000)]
+    public async Task SaveElementsAsync_RejectsBadPositionsAndSizes(double x, double width)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect(x: x, w: width)])));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("\"text\"")]
+    public async Task SaveElementsAsync_RequiresDataToBeAnObject(string data)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect(data: data)])));
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_RejectsTooMuchData()
+    {
+        var data = $"{{\"text\":\"{new string('a', CanvasService.MaxDataLength)}\"}}";
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect(data: data)])));
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_RejectsDuplicateOrConflictingIds()
+    {
+        var id = Guid.NewGuid();
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect(id), Rect(id)])));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect(id)], [id])));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect(Guid.Empty)])));
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_RejectsUnknownTypes()
+    {
+        var bad = Rect() with { Type = (CanvasElementType)42 };
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([bad])));
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_CapsElementsPerBoard()
+    {
+        _elements.CountAsync(BoardId).Returns(CanvasService.MaxElementsPerBoard);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([Rect()])));
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_CapsChangesPerSave()
+    {
+        var many = Enumerable.Range(0, CanvasService.MaxChangesPerSave + 1).Select(_ => Rect()).ToList();
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto(many)));
+    }
+
+    [Fact]
+    public async Task SaveElementsAsync_DoesNothing_WhenEmpty()
+    {
+        await _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto());
+        await _elements.DidNotReceive().SaveChangesAsync();
+    }
+}

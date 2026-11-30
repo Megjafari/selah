@@ -111,6 +111,51 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.ToTable("BoardNotes");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.CanvasElement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BoardId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<double>("Height")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Width")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("X")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Y")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Z")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoardId");
+
+                    b.ToTable("CanvasElements");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.ChapterProgress", b =>
                 {
                     b.Property<int>("Id")
@@ -514,6 +559,17 @@ namespace BibleStudy.Infrastructure.Migrations
                     b.Navigation("Note");
                 });
 
+            modelBuilder.Entity("BibleStudy.Domain.Entities.CanvasElement", b =>
+                {
+                    b.HasOne("BibleStudy.Domain.Entities.Board", "Board")
+                        .WithMany("CanvasElements")
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Board");
+                });
+
             modelBuilder.Entity("BibleStudy.Domain.Entities.ChapterProgress", b =>
                 {
                     b.HasOne("BibleStudy.Domain.Entities.User", "User")
@@ -612,6 +668,8 @@ namespace BibleStudy.Infrastructure.Migrations
             modelBuilder.Entity("BibleStudy.Domain.Entities.Board", b =>
                 {
                     b.Navigation("BoardNotes");
+
+                    b.Navigation("CanvasElements");
                 });
 
             modelBuilder.Entity("BibleStudy.Domain.Entities.LibraryBook", b =>
