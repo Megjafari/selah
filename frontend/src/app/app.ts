@@ -13,11 +13,12 @@ import { filter } from 'rxjs';
 import { Auth } from './auth/auth';
 import { Layout, Workspace } from './layout/layout';
 import { NavIcon } from './layout/nav-icon';
+import { Logo } from './brand/logo';
 import { SETTINGS_ITEM, SPACE_ITEMS, WORKSPACES } from './layout/workspaces';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIcon, NgTemplateOutlet],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIcon, NgTemplateOutlet, Logo],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

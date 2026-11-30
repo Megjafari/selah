@@ -1,4 +1,10 @@
-# Selah
+<p align="center">
+  <img src="frontend/public/favicon.svg" alt="Selahs logga: ett pausmärke där ena stapeln är ett svärd" width="96" height="96">
+</p>
+
+<h1 align="center">Selah</h1>
+
+<p align="center"><i>Paus och vila i Guds närvaro. Och Guds ord, Andens svärd.</i></p>
 
 Personlig bibelstudie-app: läs Skriften på flera översättningar, markera verser, skriv anteckningar och följ din läshistorik med statistik och aktivitetsgraf. Flera användare, JWT-inloggning.
 

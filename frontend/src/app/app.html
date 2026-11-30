@@ -21,17 +21,31 @@
         <button
           type="button"
           (click)="toggleSidebar()"
-          class="sidebar-icon-button"
+          class="sidebar-icon-button sidebar-toggle"
           [attr.aria-expanded]="!layout.sidebarCollapsed()"
           [attr.aria-label]="layout.sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
           [attr.title]="
             (layout.sidebarCollapsed() ? 'Expand' : 'Collapse') + ' sidebar (Ctrl/⌘ + B)'
           "
         >
-          <app-nav-icon [name]="layout.sidebarCollapsed() ? 'expand' : 'collapse'" [size]="18" />
+          <!-- The logo, which turns into the open/close icon on hover. -->
+          <app-logo class="sidebar-toggle-logo" [size]="28" />
+          <app-nav-icon
+            class="sidebar-toggle-icon"
+            [name]="layout.sidebarCollapsed() ? 'expand' : 'collapse'"
+            [size]="18"
+          />
         </button>
         @if (!compact()) {
-          <a routerLink="/home" class="text-xl font-bold tracking-tight">selah.</a>
+          <a
+            routerLink="/home"
+            class="sidebar-brand flex items-center text-xl font-bold tracking-tight"
+            aria-label="Selah home"
+          >
+            <!-- Slides in while the button shows the open/close icon. -->
+            <app-logo class="sidebar-logo" [size]="26" />
+            selah.
+          </a>
         }
       </div>
 

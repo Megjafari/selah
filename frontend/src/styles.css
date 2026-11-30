@@ -24,6 +24,21 @@
   --color-border: #3a3229;
 }
 
+/* The Selah mark and the meaning card: deep green on cream, softened on dark pages. */
+:root {
+  --color-logo: #1f4d2c;
+  --meaning-bg: #f5f1d3;
+  --meaning-ink: #1f4d2c;
+  --meaning-line: #e4dfb8;
+}
+
+.dark {
+  --color-logo: #9cc497;
+  --meaning-bg: #1c241c;
+  --meaning-ink: #dfe8cf;
+  --meaning-line: #2c382b;
+}
+
 /* ---- Canvas colours (stored by name, so drawings follow the theme) ---- */
 :root {
   --canvas-ink: #35291a;
