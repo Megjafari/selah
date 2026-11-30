@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { combineLatest } from 'rxjs';
 import { Board, NotesApi, boardPath } from '../notes/notes-api';
 import { Boards } from '../boards/boards';
 import { LibraryApi, LibraryBook } from './library-api';
@@ -46,7 +46,7 @@ export class LibraryBoards implements OnInit {
   });
 
   ngOnInit() {
-    forkJoin({
+    combineLatest({
       boards: this.notesApi.listBoards({ workspace: 'library', kind: 'book' }),
       books: this.api.listBooks(),
     }).subscribe({

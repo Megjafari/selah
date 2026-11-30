@@ -29,6 +29,7 @@ describe('LibraryBooks', () => {
   });
 
   beforeEach(async () => {
+    localStorage.clear();
     vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [LibraryBooks],
@@ -65,7 +66,7 @@ describe('LibraryBooks', () => {
     const page = fixture.componentInstance;
 
     page.onQuery('lewis');
-    vi.advanceTimersByTime(399);
+    vi.advanceTimersByTime(249);
     http.expectNone((r) => r.url === `${base}/search`);
     vi.advanceTimersByTime(1);
     const search = http.expectOne((r) => r.url === `${base}/search`);
@@ -100,11 +101,56 @@ describe('LibraryBooks', () => {
   it('explains when search is rate limited', () => {
     const page = create().componentInstance;
     page.onQuery('lewis');
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(250);
     http
       .expectOne((r) => r.url === `${base}/search`)
       .flush('', { status: 429, statusText: 'Too Many Requests' });
 
     expect(page.searchError()).toContain('Too many searches');
+  });
+
+  it('shows cached books at once, then the server copy', () => {
+    localStorage.setItem(
+      'selah.libraryBooks',
+      JSON.stringify([{ ...owned, title: 'Cached title' }]),
+    );
+    const fixture = TestBed.createComponent(LibraryBooks);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+
+    expect(page.loading()).toBe(false);
+    expect(page.books()[0].title).toBe('Cached title');
+
+    http.expectOne(`${base}/books`).flush([owned]);
+    expect(page.books()[0].title).toBe('Mere Christianity');
+    expect(JSON.parse(localStorage.getItem('selah.libraryBooks')!)[0].title).toBe(
+      'Mere Christianity',
+    );
+  });
+
+  it('answers a repeated search from memory and drops a stale one', () => {
+    const page = create().componentInstance;
+
+    page.onQuery('lewis');
+    vi.advanceTimersByTime(250);
+    const first = http.expectOne(
+      (r) => r.url === `${base}/search` && r.params.get('q') === 'lewis',
+    );
+
+    page.onQuery('tolkien');
+    vi.advanceTimersByTime(250);
+    expect(first.cancelled).toBe(true);
+    http.expectOne((r) => r.params.get('q') === 'tolkien').flush([result('OL9W', 'The Hobbit')]);
+
+    page.onQuery('lewis');
+    vi.advanceTimersByTime(250);
+    http
+      .expectOne((r) => r.params.get('q') === 'lewis')
+      .flush([result('OL1W', 'Mere Christianity')]);
+
+    page.onQuery('tolkien');
+    vi.advanceTimersByTime(250);
+    http.expectNone((r) => r.url === `${base}/search`);
+    expect(page.results().map((r) => r.title)).toEqual(['The Hobbit']);
   });
 });

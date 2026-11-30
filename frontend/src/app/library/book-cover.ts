@@ -12,9 +12,13 @@ import { coverUrl } from './library-api';
         [src]="src()"
         [alt]="'Cover of ' + title()"
         loading="lazy"
+        decoding="async"
+        crossorigin="anonymous"
+        (load)="loaded.set(true)"
         (error)="failed.set(true)"
-        class="w-full h-full object-cover rounded-md"
-        style="background: var(--color-bg)"
+        class="w-full h-full object-cover rounded-md transition-opacity duration-300"
+        [class.opacity-0]="!loaded()"
+        style="background: var(--glass-bg)"
       />
     } @else {
       <div
@@ -33,5 +37,6 @@ export class BookCover {
   size = input<'S' | 'M' | 'L'>('M');
 
   failed = signal(false);
+  loaded = signal(false);
   src = computed(() => coverUrl(this.coverId(), this.size()));
 }

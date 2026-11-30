@@ -101,7 +101,7 @@
     }
   }
 
-  <div class="space-y-3">
+  <div class="grid gap-3 xl:grid-cols-2 items-start">
     @for (note of notes(); track note.id) {
       @if (editingId() === note.id) {
         <section

@@ -47,7 +47,8 @@
     </div>
   </div>
 
-  <div class="max-w-2xl mx-auto leading-relaxed text-lg space-y-1">
+  <!-- Side margin on phones keeps the chapter buttons off the text. -->
+  <div class="max-w-2xl mx-auto leading-relaxed text-lg space-y-1 px-4 sm:px-0">
     @for (v of ch.verses; track v.verse) {
       <p [id]="'v' + v.verse"
          class="rounded px-2 py-1 cursor-pointer select-none transition"
@@ -63,6 +64,24 @@
   </div>
 
   <p class="max-w-2xl mx-auto mt-6 text-xs" style="color: var(--color-muted)">{{ ch.copyright }}</p>
+
+  <!-- Always-there chapter buttons at the left and right edges. -->
+  @if (hasPrev()) {
+    <button type="button" (click)="goToChapter(ch.chapter - 1)"
+      class="glass chapter-nav chapter-nav-prev"
+      [attr.aria-label]="'Previous chapter, ' + (ch.chapter - 1)"
+      title="Previous chapter (←)">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+  }
+  @if (hasNext()) {
+    <button type="button" (click)="goToChapter(ch.chapter + 1)"
+      class="glass chapter-nav chapter-nav-next"
+      [attr.aria-label]="'Next chapter, ' + (ch.chapter + 1)"
+      title="Next chapter (→)">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+    </button>
+  }
 
   <div class="max-w-2xl mx-auto mt-6 flex justify-between">
     @if (hasPrev()) {

@@ -6,189 +6,200 @@
   @if (notFound()) {
     <p style="color: var(--color-muted)">This book is not in your library.</p>
   } @else if (book(); as b) {
-    <header class="flex gap-4 sm:gap-6">
-      <app-book-cover class="w-24 sm:w-32 aspect-[2/3]" [coverId]="b.coverId" [title]="b.title" />
+    <!-- Wide screens: the book stays on the left while its notes scroll on the right. -->
+    <div
+      class="space-y-6 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-10 lg:items-start"
+    >
+      <div class="space-y-6 lg:sticky lg:top-6">
+        <header class="flex gap-4 sm:gap-6 lg:flex-col">
+          <app-book-cover
+            class="w-24 sm:w-32 lg:w-44 aspect-[2/3] drop-shadow-md"
+            [coverId]="b.coverId"
+            [title]="b.title"
+          />
 
-      <div class="flex-1 min-w-0 space-y-3">
-        @if (editing()) {
-          <div class="space-y-2">
-            <input
-              [value]="title()"
-              (input)="title.set($any($event.target).value)"
-              (keydown.enter)="saveEdit()"
-              maxlength="300"
-              aria-label="Title"
-              class="w-full rounded-lg px-3 py-2 text-xl font-semibold"
-              style="background: var(--color-surface); color: var(--color-text)"
-            />
-            <input
-              [value]="authors()"
-              (input)="authors.set($any($event.target).value)"
-              (keydown.enter)="saveEdit()"
-              maxlength="300"
-              aria-label="Author"
-              placeholder="Author"
-              class="w-full rounded-lg px-3 py-2 text-sm"
-              style="background: var(--color-surface); color: var(--color-text)"
-            />
-            <div class="flex gap-2">
-              <button
-                type="button"
-                (click)="saveEdit()"
-                [disabled]="!title().trim()"
-                class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-                style="background: var(--color-accent); color: #fff"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                (click)="editing.set(false)"
-                class="rounded-lg px-3 py-1.5 text-sm"
-                style="color: var(--color-muted)"
-              >
-                Cancel
-              </button>
+          <div class="flex-1 min-w-0 space-y-3">
+            @if (editing()) {
+              <div class="space-y-2">
+                <input
+                  [value]="title()"
+                  (input)="title.set($any($event.target).value)"
+                  (keydown.enter)="saveEdit()"
+                  maxlength="300"
+                  aria-label="Title"
+                  class="w-full rounded-lg px-3 py-2 text-xl font-semibold"
+                  style="background: var(--color-surface); color: var(--color-text)"
+                />
+                <input
+                  [value]="authors()"
+                  (input)="authors.set($any($event.target).value)"
+                  (keydown.enter)="saveEdit()"
+                  maxlength="300"
+                  aria-label="Author"
+                  placeholder="Author"
+                  class="w-full rounded-lg px-3 py-2 text-sm"
+                  style="background: var(--color-surface); color: var(--color-text)"
+                />
+                <div class="flex gap-2">
+                  <button
+                    type="button"
+                    (click)="saveEdit()"
+                    [disabled]="!title().trim()"
+                    class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+                    style="background: var(--color-accent); color: #fff"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    (click)="editing.set(false)"
+                    class="rounded-lg px-3 py-1.5 text-sm"
+                    style="color: var(--color-muted)"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div>
+                <h1 class="text-2xl sm:text-4xl font-bold break-words">{{ b.title }}</h1>
+                <p class="mt-1" style="color: var(--color-muted)">
+                  {{ b.authors ?? 'Unknown author' }}
+                  @if (b.firstPublishYear) {
+                    · {{ b.firstPublishYear }}
+                  }
+                  @if (b.pageCount) {
+                    · {{ b.pageCount }} pages
+                  }
+                </p>
+              </div>
+            }
+
+            <div class="flex flex-wrap gap-1 text-sm" role="radiogroup" aria-label="Reading status">
+              @for (status of STATUSES; track status) {
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="b.status === status"
+                  (click)="setStatus(status)"
+                  class="rounded-lg px-3 py-1.5"
+                  [style.background]="
+                    b.status === status ? 'var(--color-accent)' : 'var(--color-surface)'
+                  "
+                  [style.color]="b.status === status ? '#fff' : 'var(--color-text)'"
+                >
+                  {{ STATUS_LABEL[status] }}
+                </button>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
+              @if (b.finishedAt) {
+                <span class="text-sm" style="color: var(--color-muted)">
+                  Finished {{ b.finishedAt | date: 'mediumDate' }}
+                </span>
+              }
             </div>
           </div>
-        } @else {
-          <div>
-            <h1 class="text-2xl sm:text-4xl font-bold break-words">{{ b.title }}</h1>
-            <p class="mt-1" style="color: var(--color-muted)">
-              {{ b.authors ?? 'Unknown author' }}
-              @if (b.firstPublishYear) {
-                · {{ b.firstPublishYear }}
-              }
-              @if (b.pageCount) {
-                · {{ b.pageCount }} pages
-              }
-            </p>
-          </div>
-        }
+        </header>
 
-        <div class="flex flex-wrap gap-1 text-sm" role="radiogroup" aria-label="Reading status">
-          @for (status of STATUSES; track status) {
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="openCanvas()"
+            [disabled]="openingCanvas()"
+            class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+            style="background: var(--color-accent); color: #fff"
+          >
+            Open canvas
+          </button>
+          @if (!creating()) {
             <button
               type="button"
-              role="radio"
-              [attr.aria-checked]="b.status === status"
-              (click)="setStatus(status)"
-              class="rounded-lg px-3 py-1.5"
-              [style.background]="
-                b.status === status ? 'var(--color-accent)' : 'var(--color-surface)'
-              "
-              [style.color]="b.status === status ? '#fff' : 'var(--color-text)'"
+              (click)="creating.set(true); editingNoteId.set(null)"
+              class="rounded-lg px-3 py-1.5 text-sm"
+              style="background: var(--color-surface)"
             >
-              {{ STATUS_LABEL[status] }}
+              New note
             </button>
           }
-        </div>
-
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
-          @if (b.finishedAt) {
-            <span class="text-sm" style="color: var(--color-muted)">
-              Finished {{ b.finishedAt | date: 'mediumDate' }}
-            </span>
+          @if (!editing()) {
+            <button
+              type="button"
+              (click)="startEdit()"
+              class="rounded-lg px-3 py-1.5 text-sm"
+              style="background: var(--color-surface)"
+            >
+              Edit
+            </button>
           }
+          <button
+            type="button"
+            (click)="remove()"
+            class="rounded-lg px-3 py-1.5 text-sm"
+            style="color: var(--color-muted)"
+          >
+            Remove from library
+          </button>
         </div>
-      </div>
-    </header>
 
-    <div class="flex flex-wrap gap-2">
-      <button
-        type="button"
-        (click)="openCanvas()"
-        [disabled]="openingCanvas()"
-        class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-        style="background: var(--color-accent); color: #fff"
-      >
-        Open canvas
-      </button>
-      @if (!creating()) {
-        <button
-          type="button"
-          (click)="creating.set(true); editingNoteId.set(null)"
-          class="rounded-lg px-3 py-1.5 text-sm"
-          style="background: var(--color-surface)"
-        >
-          New note
-        </button>
-      }
-      @if (!editing()) {
-        <button
-          type="button"
-          (click)="startEdit()"
-          class="rounded-lg px-3 py-1.5 text-sm"
-          style="background: var(--color-surface)"
-        >
-          Edit
-        </button>
-      }
-      <button
-        type="button"
-        (click)="remove()"
-        class="rounded-lg px-3 py-1.5 text-sm"
-        style="color: var(--color-muted)"
-      >
-        Remove from library
-      </button>
-    </div>
-
-    @if (error()) {
-      <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
-    }
-
-    <section class="space-y-3" aria-label="Notes on this book">
-      <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
-        Notes and quotes
-        @if (b.noteCount > 0) {
-          <span class="font-normal">· {{ b.noteCount }}</span>
+        @if (error()) {
+          <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
         }
-      </h2>
+      </div>
 
-      @if (creating()) {
-        <section
-          class="rounded-xl p-4"
-          style="background: var(--color-surface)"
-          aria-label="New note"
-        >
-          <app-note-editor
-            workspace="library"
-            [presetLibraryBookId]="b.id"
-            (saved)="onNoteSaved()"
-            (cancelled)="creating.set(false)"
-          />
-        </section>
-      }
+      <section class="space-y-3" aria-label="Notes on this book">
+        <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
+          Notes and quotes
+          @if (b.noteCount > 0) {
+            <span class="font-normal">· {{ b.noteCount }}</span>
+          }
+        </h2>
 
-      @if (notes().length === 0 && !creating()) {
-        <p style="color: var(--color-muted)">
-          No notes yet. Keep a quote or a thought, and where in the book it was.
-        </p>
-      }
-
-      @for (note of notes(); track note.id) {
-        @if (editingNoteId() === note.id) {
+        @if (creating()) {
           <section
             class="rounded-xl p-4"
             style="background: var(--color-surface)"
-            aria-label="Edit note"
+            aria-label="New note"
           >
             <app-note-editor
-              [note]="note"
+              workspace="library"
+              [presetLibraryBookId]="b.id"
               (saved)="onNoteSaved()"
-              (cancelled)="editingNoteId.set(null)"
+              (cancelled)="creating.set(false)"
             />
           </section>
-        } @else {
-          <app-note-card
-            [note]="note"
-            (edit)="editingNoteId.set($event.id); creating.set(false)"
-            (delete)="deleteNote($event)"
-          />
         }
-      }
-    </section>
+
+        @if (notes().length === 0 && !creating()) {
+          <p style="color: var(--color-muted)">
+            No notes yet. Keep a quote or a thought, and where in the book it was.
+          </p>
+        }
+
+        @for (note of notes(); track note.id) {
+          @if (editingNoteId() === note.id) {
+            <section
+              class="rounded-xl p-4"
+              style="background: var(--color-surface)"
+              aria-label="Edit note"
+            >
+              <app-note-editor
+                [note]="note"
+                (saved)="onNoteSaved()"
+                (cancelled)="editingNoteId.set(null)"
+              />
+            </section>
+          } @else {
+            <app-note-card
+              [note]="note"
+              (edit)="editingNoteId.set($event.id); creating.set(false)"
+              (delete)="deleteNote($event)"
+            />
+          }
+        }
+      </section>
+    </div>
   }
 </div>

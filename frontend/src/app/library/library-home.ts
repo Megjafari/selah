@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, combineLatest, of } from 'rxjs';
 import { Note, NotesApi } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
 import { LibraryApi, LibraryBook } from './library-api';
@@ -35,7 +35,7 @@ export class LibraryHome implements OnInit {
   recentNotes = computed(() => this.notes().slice(0, 5));
 
   ngOnInit() {
-    forkJoin({
+    combineLatest({
       books: this.api.listBooks(),
       notes: this.notesApi.listNotes({ workspace: 'library' }).pipe(catchError(() => of([]))),
     }).subscribe({

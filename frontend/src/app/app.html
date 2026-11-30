@@ -1,22 +1,32 @@
 <div class="sm:flex min-h-dvh">
   @if (auth.isLoggedIn()) {
-    <!-- Desktop sidebar -->
+    <!-- Desktop sidebar. Collapsed, it shows icons only; hovering it slides
+         it out over the page for a moment, and the button keeps it open. -->
+    @if (peeking()) {
+      <!-- Holds the icon rail's place while the sidebar floats over the page. -->
+      <div class="sidebar-placeholder hidden sm:block shrink-0" aria-hidden="true"></div>
+    }
     <aside
       class="sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-dvh border-r"
-      [class.sidebar-collapsed]="layout.sidebarCollapsed()"
+      [class.sidebar-collapsed]="compact()"
+      [class.sidebar-peek]="peeking()"
+      [class.sidebar-peek-closing]="peekClosing()"
+      [class.sidebar-animate]="animating()"
       style="border-color: var(--color-border)"
+      (mouseenter)="peekSoon()"
+      (mouseleave)="unpeekSoon()"
     >
       <div
         class="flex items-center h-14 px-4 shrink-0"
-        [class.justify-center]="layout.sidebarCollapsed()"
-        [class.px-0]="layout.sidebarCollapsed()"
+        [class.justify-center]="compact()"
+        [class.px-0]="compact()"
       >
-        @if (!layout.sidebarCollapsed()) {
+        @if (!compact()) {
           <a routerLink="/home" class="text-xl font-bold tracking-tight mr-auto">selah.</a>
         }
         <button
           type="button"
-          (click)="layout.toggleSidebar()"
+          (click)="toggleSidebar()"
           class="sidebar-icon-button"
           [attr.aria-expanded]="!layout.sidebarCollapsed()"
           [attr.aria-label]="layout.sidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'"
@@ -37,17 +47,14 @@
           aria-haspopup="menu"
           [attr.aria-expanded]="switcherOpen()"
           [attr.aria-label]="'Workspace: ' + current().label + '. Switch workspace'"
-          [attr.title]="layout.sidebarCollapsed() ? 'Switch workspace' : null"
+          [attr.title]="compact() ? 'Switch workspace' : null"
         >
           <app-nav-icon [name]="current().icon" [size]="18" />
-          @if (!layout.sidebarCollapsed()) {
+          @if (!compact()) {
             <span class="font-semibold flex-1 text-left">{{ current().label }}</span>
             <app-nav-icon name="chevrons" [size]="16" />
           }
         </button>
-        @if (!layout.sidebarCollapsed()) {
-          <p class="switcher-caption">Switch workspace</p>
-        }
 
         @if (switcherOpen()) {
           <div class="switcher-menu" role="menu" aria-label="Workspaces">
@@ -80,18 +87,14 @@
       </div>
 
       <nav class="flex flex-col flex-1 min-h-0 overflow-y-auto px-2" aria-label="Main">
-        @if (!layout.sidebarCollapsed()) {
-          <p class="sidebar-section">{{ current().label }}</p>
-        }
+        <!-- Collapsed, a heading shows as a short line in the same space,
+             so the icons stay put when the sidebar opens. -->
+        <p class="sidebar-section">{{ current().label }}</p>
         @for (item of current().items; track item.path) {
           <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
         }
 
-        <hr class="my-3 mx-2" style="border-color: var(--color-border)" />
-
-        @if (!layout.sidebarCollapsed()) {
-          <p class="sidebar-section">Your space</p>
-        }
+        <p class="sidebar-section mt-3">Your space</p>
         @for (item of spaceItems; track item.path) {
           <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
         }
@@ -109,7 +112,7 @@
       [class]="
         layout.fullBleed()
           ? 'h-dvh flex flex-col p-3 pb-24 sm:p-4'
-          : 'max-w-4xl mx-auto p-6 pb-24 sm:pb-6'
+          : 'max-w-6xl mx-auto px-4 py-6 pb-28 sm:px-8 sm:pb-10 lg:px-10'
       "
     >
       <router-outlet></router-outlet>
@@ -146,11 +149,11 @@
     routerLinkActive="sidebar-active"
     [routerLinkActiveOptions]="{ exact: !!item.exact }"
     class="sidebar-link"
-    [attr.title]="layout.sidebarCollapsed() ? item.label : null"
-    [attr.aria-label]="layout.sidebarCollapsed() ? item.label : null"
+    [attr.title]="compact() ? item.label : null"
+    [attr.aria-label]="compact() ? item.label : null"
   >
     <app-nav-icon [name]="item.icon" [size]="18" />
-    @if (!layout.sidebarCollapsed()) {
+    @if (!compact()) {
       <span>{{ item.label }}</span>
     }
   </a>

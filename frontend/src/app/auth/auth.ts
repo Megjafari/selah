@@ -17,13 +17,13 @@ export class Auth {
   register(email: string, username: string, password: string): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${environment.apiUrl}/api/auth/register`, { email, username, password })
-      .pipe(tap((res) => this.storeTokens(res)));
+      .pipe(tap((res) => this.startSession(res)));
   }
 
   login(username: string, password: string): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${environment.apiUrl}/api/auth/login`, { username, password })
-      .pipe(tap((res) => this.storeTokens(res)));
+      .pipe(tap((res) => this.startSession(res)));
   }
 
   logout(): void {
@@ -32,6 +32,7 @@ export class Auth {
       this.http.post(`${environment.apiUrl}/api/auth/logout`, { refreshToken }).subscribe();
     }
     this.clearTokens();
+    clearUserCaches();
   }
 
   refresh(): Observable<string> {
@@ -52,6 +53,12 @@ export class Auth {
     return localStorage.getItem('refreshToken');
   }
 
+  // A new login may be a different user: drop what the last one had cached.
+  private startSession(res: AuthResponse): void {
+    clearUserCaches();
+    this.storeTokens(res);
+  }
+
   private storeTokens(res: AuthResponse): void {
     localStorage.setItem('accessToken', res.accessToken);
     localStorage.setItem('refreshToken', res.refreshToken);
@@ -66,5 +73,18 @@ export class Auth {
 
   private hasToken(): boolean {
     return !!localStorage.getItem('accessToken');
+  }
+}
+
+// Per-user data kept in the browser for speed (e.g. the library's books).
+export const USER_CACHE_KEYS = ['selah.libraryBooks'];
+
+export function clearUserCaches(): void {
+  for (const key of USER_CACHE_KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Nothing cached, or storage unavailable.
+    }
   }
 }

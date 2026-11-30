@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { BibleReference, Note } from '../notes/notes-api';
 import { NoteEditor } from '../notes/note-editor';
+import { Layout } from '../layout/layout';
 
 interface Verse {
   verse: number;
@@ -39,8 +40,13 @@ interface ChapterProgress {
   imports: [NoteEditor],
   templateUrl: './reader.html',
   styleUrl: './reader.css',
+  host: {
+    // The side buttons sit just right of the desktop sidebar.
+    '[style.--sidebar-w]': "layout.sidebarCollapsed() ? '4rem' : '14rem'",
+  },
 })
 export class Reader implements OnInit {
+  protected layout = inject(Layout);
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -335,6 +341,26 @@ export class Reader implements OnInit {
 
   backToBook(book: string) {
     this.router.navigate(['/reader', book]);
+  }
+
+  // ← and → change chapter, unless the user is typing or a menu is open.
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (this.menuVerses() || this.selectedNote() || this.selectedHighlight()) return;
+
+    const ch = this.chapter();
+    if (!ch) return;
+    if (event.key === 'ArrowLeft' && this.hasPrev()) {
+      event.preventDefault();
+      this.goToChapter(ch.chapter - 1);
+    } else if (event.key === 'ArrowRight' && this.hasNext()) {
+      event.preventDefault();
+      this.goToChapter(ch.chapter + 1);
+    }
   }
 
   hasPrev(): boolean {
