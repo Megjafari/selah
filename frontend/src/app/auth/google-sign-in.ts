@@ -197,6 +197,7 @@ export class GoogleSignIn implements OnDestroy {
     this.drawButton(host, id);
 
     // Keep Google's button as wide as ours when the page resizes.
+    if (typeof ResizeObserver === 'undefined') return;
     this.resizeWatcher = new ResizeObserver(() => {
       if (Math.abs(host.clientWidth - this.lastWidth) > 4) this.drawButton(host, id);
     });
