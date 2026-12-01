@@ -5,7 +5,7 @@ using BibleStudy.Domain.Entities;
 
 namespace BibleStudy.Application.Services;
 
-public class HighlightService : IHighlightService
+public partial class HighlightService : IHighlightService
 {
     private readonly IHighlightRepository _repository;
     private readonly ICurrentUser _currentUser;
@@ -85,6 +85,10 @@ public class HighlightService : IHighlightService
     {
         if (string.IsNullOrWhiteSpace(color))
             throw new ArgumentException("Color is required.");
+        // A named pen colour (the app maps it to light and dark shades), or
+        // a #rrggbb colour as older highlights have.
+        if (!AllowedColor().IsMatch(color))
+            throw new ArgumentException("Color must be yellow, green, blue, pink, purple or a #rrggbb colour.");
         if (chapter <= 0)
             throw new ArgumentException("Chapter must be greater than zero.");
         if (startVerse <= 0)
@@ -96,4 +100,7 @@ public class HighlightService : IHighlightService
     private static HighlightDto MapToDto(Highlight highlight)
         => new(highlight.Id, highlight.Color, highlight.Book, highlight.Chapter,
             highlight.StartVerse, highlight.EndVerse, highlight.CreatedAt);
+
+    [System.Text.RegularExpressions.GeneratedRegex("^(yellow|green|blue|pink|purple|#[0-9a-fA-F]{6})$")]
+    private static partial System.Text.RegularExpressions.Regex AllowedColor();
 }

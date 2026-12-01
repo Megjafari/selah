@@ -302,3 +302,40 @@ button.glass:hover,
     animation: none;
   }
 }
+
+/* ---- Verse highlights ----
+   Soft enough to read through, and tuned for each theme. The solid
+   versions are for the colour buttons. */
+:root {
+  --hl-yellow: rgb(236 190 60 / 0.42);
+  --hl-green: rgb(110 175 100 / 0.36);
+  --hl-blue: rgb(100 155 220 / 0.34);
+  --hl-pink: rgb(230 120 155 / 0.34);
+  --hl-purple: rgb(160 125 210 / 0.34);
+  --hl-select: rgb(31 77 44 / 0.14);
+  --hl-note: rgb(201 139 94 / 0.34);
+  --hl-erase: rgb(110 100 90 / 0.16);
+
+  --hl-yellow-solid: #e3b341;
+  --hl-green-solid: #6aa865;
+  --hl-blue-solid: #5b92d4;
+  --hl-pink-solid: #de7898;
+  --hl-purple-solid: #9479cc;
+}
+
+.dark {
+  --hl-yellow: rgb(230 190 80 / 0.27);
+  --hl-green: rgb(120 190 120 / 0.25);
+  --hl-blue: rgb(100 160 230 / 0.27);
+  --hl-pink: rgb(230 120 160 / 0.27);
+  --hl-purple: rgb(170 140 230 / 0.29);
+  --hl-select: rgb(134 185 143 / 0.2);
+  --hl-note: rgb(201 139 94 / 0.3);
+  --hl-erase: rgb(255 255 255 / 0.08);
+
+  --hl-yellow-solid: #d9b25a;
+  --hl-green-solid: #78b878;
+  --hl-blue-solid: #6f9fdc;
+  --hl-pink-solid: #d98aa6;
+  --hl-purple-solid: #a58ad8;
+}

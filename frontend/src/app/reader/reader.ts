@@ -29,6 +29,35 @@ interface Highlight {
   endVerse: number;
 }
 
+export type PenColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
+type PenTool = PenColor | 'erase';
+
+export const PEN_COLORS: PenColor[] = ['yellow', 'green', 'blue', 'pink', 'purple'];
+const FONT_SIZES = [16, 18, 20, 22, 24, 28, 32];
+const DEFAULT_FONT_SIZE = 20;
+const FONT_KEY = 'readerFontSize';
+const PEN_KEY = 'readerPen';
+const POSITIONS_KEY = 'readerPositions';
+const MAX_POSITIONS = 60;
+
+function readNumber(key: string, fallback: number): number {
+  try {
+    const n = Number(localStorage.getItem(key));
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function readPositions(): Record<string, number> {
+  try {
+    const value = JSON.parse(localStorage.getItem(POSITIONS_KEY) ?? '{}');
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
 interface ChapterProgress {
   book: string;
   chapter: number;
@@ -66,6 +95,19 @@ export class Reader implements OnInit {
   writingNote = signal(false);
   editingSelectedNote = signal(false);
 
+  // ---- Text size, remembered between visits ----
+  readonly fontSizes = FONT_SIZES;
+  fontSize = signal(readNumber(FONT_KEY, DEFAULT_FONT_SIZE));
+
+  // ---- Highlight pen (desktop): drag over verses to mark them ----
+  readonly penColors = PEN_COLORS;
+  penOn = signal(false);
+  pen = signal<PenTool>(readPenTool());
+  // Verses being painted right now (start and end may be in any order).
+  private paint = signal<{ start: number; end: number } | null>(null);
+  // After painting: offer to keep it as a highlight or add a note.
+  justMarked = signal<{ start: number; end: number; color: PenColor } | null>(null);
+
   // The selected verses as a reference for a new note.
   menuReference = computed<BibleReference | null>(() => {
     const sel = this.menuVerses();
@@ -81,6 +123,44 @@ export class Reader implements OnInit {
   tapStart = signal<number | null>(null);
   menuVerses = signal<{ start: number; end: number } | null>(null);
 
+  setFontSize(size: number) {
+    const next = Math.min(FONT_SIZES[FONT_SIZES.length - 1], Math.max(FONT_SIZES[0], size));
+    this.fontSize.set(next);
+    try {
+      localStorage.setItem(FONT_KEY, String(next));
+    } catch {
+      // Remembering the size is a convenience only.
+    }
+  }
+
+  smallerText() {
+    const smaller = [...FONT_SIZES].reverse().find((s) => s < this.fontSize());
+    if (smaller) this.setFontSize(smaller);
+  }
+
+  largerText() {
+    const larger = FONT_SIZES.find((s) => s > this.fontSize());
+    if (larger) this.setFontSize(larger);
+  }
+
+  togglePen() {
+    this.penOn.update((on) => !on);
+    this.clearSelection();
+    this.selectedNote.set(null);
+    this.selectedHighlight.set(null);
+    this.justMarked.set(null);
+  }
+
+  choosePen(tool: PenTool) {
+    this.pen.set(tool);
+    this.penOn.set(true);
+    try {
+      localStorage.setItem(PEN_KEY, tool);
+    } catch {
+      // Remembering the pen is a convenience only.
+    }
+  }
+
   ngOnInit() {
     this.route.params.subscribe((params) => {
       this.load(params['book'], params['chapter']);
@@ -95,16 +175,26 @@ export class Reader implements OnInit {
     this.error.set('');
 
     this.http
-      .get<Chapter>(`${environment.apiUrl}/api/bible/${book}/${chapter}?translation=${this.translation()}`)
+      .get<Chapter>(
+        `${environment.apiUrl}/api/bible/${book}/${chapter}?translation=${this.translation()}`,
+      )
       .subscribe({
         next: (data) => {
+          const sameChapter =
+            this.chapter()?.book === data.book && this.chapter()?.chapter === data.chapter;
           this.chapter.set(data);
           if (this.highlightVerse()) {
             this.scrollToVerse();
-          } else {
-            window.scrollTo({ top: 0 });
+          } else if (!sameChapter) {
+            // Back where you left this chapter, or at the top the first time.
+            const saved = readPositions()[`${data.book}.${data.chapter}`];
+            if (saved && saved > 1) this.scrollToVerse(saved, 'start', 'auto');
+            else window.scrollTo({ top: 0 });
           }
-          localStorage.setItem('lastRead', JSON.stringify({ book: data.book, chapter: data.chapter }));
+          localStorage.setItem(
+            'lastRead',
+            JSON.stringify({ book: data.book, chapter: data.chapter }),
+          );
         },
         error: () => this.error.set('Could not load chapter'),
       });
@@ -142,6 +232,7 @@ export class Reader implements OnInit {
   }
 
   startDrag(verse: number) {
+    if (this.penOn()) return;
     this.dragging.set(true);
     this.dragStart.set(verse);
     this.dragEnd.set(verse);
@@ -185,6 +276,7 @@ export class Reader implements OnInit {
 
   // Mobile: tap first verse, tap last verse to select a range.
   onVerseTap(verse: number) {
+    if (this.penOn()) return; // the pen handles clicks itself
     if (this.tapStart() === null) {
       // First tap on a verse with a note → open note
       const note = this.noteForVerse(verse);
@@ -251,7 +343,7 @@ export class Reader implements OnInit {
 
     this.http
       .post(`${environment.apiUrl}/api/highlights`, {
-        color: '#d9a441',
+        color: this.pen() === 'erase' ? 'yellow' : this.pen(),
         book: ch.book,
         chapter: ch.chapter,
         startVerse: sel.start,
@@ -285,12 +377,10 @@ export class Reader implements OnInit {
     const ch = this.chapter();
     if (!note || !ch) return;
 
-    this.http
-      .delete(`${environment.apiUrl}/api/notes/${note.id}`)
-      .subscribe(() => {
-        this.load(ch.book, String(ch.chapter));
-        this.selectedNote.set(null);
-      });
+    this.http.delete(`${environment.apiUrl}/api/notes/${note.id}`).subscribe(() => {
+      this.load(ch.book, String(ch.chapter));
+      this.selectedNote.set(null);
+    });
   }
 
   deleteHighlight() {
@@ -298,25 +388,10 @@ export class Reader implements OnInit {
     const ch = this.chapter();
     if (!hl || !ch) return;
 
-    this.http
-      .delete(`${environment.apiUrl}/api/highlights/${hl.id}`)
-      .subscribe(() => {
-        this.load(ch.book, String(ch.chapter));
-        this.selectedHighlight.set(null);
-      });
-  }
-
-  colorForVerse(verse: number): string | null {
-    if (this.inDragRange(verse)) {
-      return '#c4b596';
-    }
-    if (this.noteForVerse(verse)) {
-      return '#c98b5e';
-    }
-    const match = this.highlights().find(
-      (h) => verse >= h.startVerse && verse <= h.endVerse,
-    );
-    return match ? match.color : null;
+    this.http.delete(`${environment.apiUrl}/api/highlights/${hl.id}`).subscribe(() => {
+      this.load(ch.book, String(ch.chapter));
+      this.selectedHighlight.set(null);
+    });
   }
 
   changeTranslation(value: string) {
@@ -346,11 +421,17 @@ export class Reader implements OnInit {
   // ← and → change chapter, unless the user is typing or a menu is open.
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && (this.penOn() || this.justMarked())) {
+      if (this.justMarked()) this.justMarked.set(null);
+      else this.penOn.set(false);
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-    if (this.menuVerses() || this.selectedNote() || this.selectedHighlight()) return;
+    if (this.menuVerses() || this.selectedNote() || this.selectedHighlight() || this.justMarked())
+      return;
 
     const ch = this.chapter();
     if (!ch) return;
@@ -373,11 +454,180 @@ export class Reader implements OnInit {
     return !!ch && ch.chapter < this.totalChapters();
   }
 
-  private scrollToVerse() {
-    const verse = this.highlightVerse();
+  private scrollToVerse(
+    verse = this.highlightVerse(),
+    block: ScrollLogicalPosition = 'center',
+    behavior: ScrollBehavior = 'smooth',
+  ) {
     if (!verse) return;
     setTimeout(() => {
-      document.getElementById('v' + verse)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('v' + verse)?.scrollIntoView({ behavior, block });
     });
   }
+
+  // ---- Remembering where you were in each chapter ----
+
+  private positionTimer: ReturnType<typeof setTimeout> | undefined;
+
+  @HostListener('window:scroll')
+  onScroll() {
+    clearTimeout(this.positionTimer);
+    this.positionTimer = setTimeout(() => this.savePosition(), 300);
+  }
+
+  // The first verse at the top of the screen, per chapter.
+  private savePosition() {
+    const ch = this.chapter();
+    if (!ch) return;
+    const top = ch.verses.find((v) => {
+      const el = document.getElementById('v' + v.verse);
+      return el && el.getBoundingClientRect().bottom > 96;
+    });
+    if (!top) return;
+    try {
+      const positions = readPositions();
+      const key = `${ch.book}.${ch.chapter}`;
+      delete positions[key];
+      positions[key] = top.verse;
+      const keys = Object.keys(positions);
+      for (const old of keys.slice(0, Math.max(0, keys.length - MAX_POSITIONS)))
+        delete positions[old];
+      localStorage.setItem(POSITIONS_KEY, JSON.stringify(positions));
+    } catch {
+      // Remembering the place is a convenience only.
+    }
+  }
+
+  // ---- Highlight pen ----
+
+  onPenDown(event: MouseEvent, verse: number) {
+    if (event.button !== 0) return;
+    event.preventDefault(); // no text selection while painting
+    this.justMarked.set(null);
+    this.paint.set({ start: verse, end: verse });
+  }
+
+  onPenOver(verse: number) {
+    const p = this.paint();
+    if (p) this.paint.set({ ...p, end: verse });
+  }
+
+  @HostListener('document:mouseup')
+  onPenUp() {
+    const p = this.paint();
+    const ch = this.chapter();
+    this.paint.set(null);
+    if (!p || !ch) return;
+
+    const start = Math.min(p.start, p.end);
+    const end = Math.max(p.start, p.end);
+    const tool = this.pen();
+    if (tool === 'erase') {
+      this.erase(start, end);
+      return;
+    }
+
+    // Shown at once; the saved highlight replaces this stand-in.
+    const temp: Highlight = {
+      id: -Date.now(),
+      color: tool,
+      book: ch.book,
+      chapter: ch.chapter,
+      startVerse: start,
+      endVerse: end,
+    };
+    this.highlights.update((list) => [...list, temp]);
+    this.justMarked.set({ start, end, color: tool });
+    this.http
+      .post<Highlight>(`${environment.apiUrl}/api/highlights`, {
+        color: tool,
+        book: ch.book,
+        chapter: ch.chapter,
+        startVerse: start,
+        endVerse: end,
+      })
+      .subscribe({
+        next: (saved) =>
+          this.highlights.update((list) => list.map((h) => (h.id === temp.id ? saved : h))),
+        error: () => {
+          this.highlights.update((list) => list.filter((h) => h.id !== temp.id));
+          this.justMarked.set(null);
+          this.error.set("Couldn't save the highlight.");
+        },
+      });
+  }
+
+  // Removes every highlight that touches the painted verses.
+  private erase(start: number, end: number) {
+    const hit = this.highlights().filter((h) => h.endVerse >= start && h.startVerse <= end);
+    if (hit.length === 0) return;
+    this.highlights.update((list) => list.filter((h) => !hit.includes(h)));
+    for (const h of hit.filter((x) => x.id > 0)) {
+      this.http.delete(`${environment.apiUrl}/api/highlights/${h.id}`).subscribe({
+        error: () => this.highlights.update((list) => [...list, h]),
+      });
+    }
+  }
+
+  // After painting: write a note on the same verses.
+  noteOnMarked() {
+    const marked = this.justMarked();
+    if (!marked) return;
+    this.justMarked.set(null);
+    this.menuVerses.set({ start: marked.start, end: marked.end });
+    this.writingNote.set(true);
+  }
+
+  // After painting: take the highlight back.
+  undoMarked() {
+    const marked = this.justMarked();
+    if (!marked) return;
+    this.justMarked.set(null);
+    const h = [...this.highlights()]
+      .reverse()
+      .find(
+        (x) =>
+          x.startVerse === marked.start && x.endVerse === marked.end && x.color === marked.color,
+      );
+    if (!h) return;
+    this.highlights.update((list) => list.filter((x) => x !== h));
+    if (h.id > 0) this.http.delete(`${environment.apiUrl}/api/highlights/${h.id}`).subscribe();
+  }
+
+  // The colour a verse is shown in: being painted, selected, noted or highlighted.
+  verseColor(verse: number): string | null {
+    const p = this.paint();
+    if (p && verse >= Math.min(p.start, p.end) && verse <= Math.max(p.start, p.end)) {
+      return this.pen() === 'erase' ? 'var(--hl-erase)' : `var(--hl-${this.pen()})`;
+    }
+    if (this.inDragRange(verse)) return 'var(--hl-select)';
+    if (this.noteForVerse(verse)) return 'var(--hl-note)';
+    // The most recent highlight wins where they overlap.
+    const match = [...this.highlights()]
+      .reverse()
+      .find((h) => verse >= h.startVerse && verse <= h.endVerse);
+    return match ? highlightColor(match.color) : null;
+  }
+
+  // The book's name for the back link ("John" from "John 3").
+  bookTitle(reference: string): string {
+    return reference.replace(/\s+\d+$/, '');
+  }
+}
+
+function readPenTool(): PenTool {
+  try {
+    const saved = localStorage.getItem(PEN_KEY);
+    return saved === 'erase' || PEN_COLORS.includes(saved as PenColor)
+      ? (saved as PenTool)
+      : 'yellow';
+  } catch {
+    return 'yellow';
+  }
+}
+
+// Named pen colours follow light and dark mode; older highlights saved a
+// fixed colour, shown as yellow.
+export function highlightColor(color: string): string {
+  return PEN_COLORS.includes(color as PenColor) ? `var(--hl-${color})` : 'var(--hl-yellow)';
 }

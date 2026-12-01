@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Reader } from './reader';
+import { Reader, highlightColor } from './reader';
 
 describe('Reader', () => {
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Reader],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -83,5 +84,69 @@ describe('Reader', () => {
 
     expect(navigate).not.toHaveBeenCalled();
     input.remove();
+  });
+
+  it('changes the text size within limits and remembers it', () => {
+    const { fixture, reader } = createAt(3, 21);
+    expect(reader.fontSize()).toBe(20);
+
+    reader.largerText();
+    fixture.detectChanges();
+    expect(reader.fontSize()).toBe(22);
+    expect(localStorage.getItem('readerFontSize')).toBe('22');
+    const verses = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.verses');
+    expect(verses?.style.fontSize).toBe('22px');
+
+    for (let i = 0; i < 10; i++) reader.smallerText();
+    expect(reader.fontSize()).toBe(16);
+  });
+
+  it('paints verses with the pen and saves the highlight', () => {
+    const { reader } = createAt(3, 21);
+    const http = TestBed.inject(HttpTestingController);
+    reader.choosePen('green');
+    expect(reader.penOn()).toBe(true);
+
+    reader.onPenDown(new MouseEvent('mousedown', { button: 0 }), 4);
+    reader.onPenOver(2);
+    expect(reader.verseColor(3)).toBe('var(--hl-green)');
+    reader.onPenUp();
+
+    const req = http.expectOne((r) => r.url.endsWith('/api/highlights') && r.method === 'POST');
+    expect(req.request.body).toMatchObject({ color: 'green', startVerse: 2, endVerse: 4 });
+    expect(reader.justMarked()).toEqual({ start: 2, end: 4, color: 'green' });
+    expect(reader.verseColor(2)).toBe('var(--hl-green)');
+
+    req.flush({ id: 7, color: 'green', book: 'JHN', chapter: 3, startVerse: 2, endVerse: 4 });
+    expect(reader.highlights().map((h) => h.id)).toEqual([7]);
+    expect(localStorage.getItem('readerPen')).toBe('green');
+  });
+
+  it('erases highlights the pen passes over', () => {
+    const { reader } = createAt(3, 21);
+    const http = TestBed.inject(HttpTestingController);
+    reader.highlights.set([
+      { id: 1, color: 'yellow', book: 'JHN', chapter: 3, startVerse: 1, endVerse: 2 },
+      { id: 2, color: 'blue', book: 'JHN', chapter: 3, startVerse: 8, endVerse: 9 },
+    ] as never);
+    reader.choosePen('erase');
+
+    reader.onPenDown(new MouseEvent('mousedown', { button: 0 }), 2);
+    reader.onPenUp();
+
+    http.expectOne((r) => r.url.endsWith('/api/highlights/1') && r.method === 'DELETE');
+    expect(reader.highlights().map((h) => h.id)).toEqual([2]);
+  });
+
+  it('puts the pen away with Escape', () => {
+    const { reader } = createAt(3, 21);
+    reader.togglePen();
+    press('Escape');
+    expect(reader.penOn()).toBe(false);
+  });
+
+  it('shows older fixed-colour highlights as yellow', () => {
+    expect(highlightColor('pink')).toBe('var(--hl-pink)');
+    expect(highlightColor('#d9a441')).toBe('var(--hl-yellow)');
   });
 });

@@ -93,4 +93,27 @@ public class HighlightServiceTests
         await Assert.ThrowsAsync<NotFoundException>(
             () => _service.GetByIdAsync(7));
     }
+
+    [Theory]
+    [InlineData("yellow")]
+    [InlineData("purple")]
+    [InlineData("#d9a441")]
+    public async Task CreateAsync_AcceptsNamedAndHexColours(string color)
+    {
+        _repository.AddAsync(Arg.Any<Highlight>()).Returns(call => call.Arg<Highlight>());
+
+        var created = await _service.CreateAsync(new CreateHighlightDto(color, "JHN", 3, 16, 16));
+
+        Assert.Equal(color, created.Color);
+    }
+
+    [Theory]
+    [InlineData("red; background: url(x)")]
+    [InlineData("chartreuse")]
+    [InlineData("#12345")]
+    public async Task CreateAsync_RejectsOtherColours(string color)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.CreateAsync(new CreateHighlightDto(color, "JHN", 3, 16, 16)));
+    }
 }
