@@ -30,7 +30,8 @@ declare global {
   }
 }
 
-const SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+// hl=en: the button's text in English, like the rest of the app.
+const SCRIPT_URL = 'https://accounts.google.com/gsi/client?hl=en';
 let scriptLoading: Promise<void> | null = null;
 
 // Loads Google's sign-in script once, the first time a button is shown.
@@ -59,7 +60,7 @@ function loadGoogleScript(): Promise<void> {
   template: `
     @if (enabled) {
       <div class="space-y-2">
-        <div #button class="flex justify-center min-h-[44px]"></div>
+        <div #button class="google-button flex justify-center min-h-[44px]"></div>
         @if (busy()) {
           <p class="text-sm text-center" style="color: var(--color-muted)">Signing in…</p>
         }
@@ -81,6 +82,7 @@ export class GoogleSignIn implements OnDestroy {
 
   private button = viewChild<ElementRef<HTMLElement>>('button');
   private destroyed = false;
+  private themeWatcher: MutationObserver | undefined;
 
   constructor() {
     afterNextRender(() => {
@@ -90,6 +92,7 @@ export class GoogleSignIn implements OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.themeWatcher?.disconnect();
   }
 
   private async render() {
@@ -110,14 +113,30 @@ export class GoogleSignIn implements OnDestroy {
       auto_select: false,
       cancel_on_tap_outside: true,
     });
+    this.drawButton(host, id);
+
+    // Redraw in the matching colours when the theme changes.
+    this.themeWatcher = new MutationObserver(() => this.drawButton(host, id));
+    this.themeWatcher.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+  }
+
+  // Google allows only its own button styles: the white outlined one on
+  // light pages, the black one on dark pages. Square-ish corners and full
+  // width to match the form fields; English like the rest of the app.
+  private drawButton(host: HTMLElement, id: GoogleId) {
     const dark = document.documentElement.classList.contains('dark');
+    host.replaceChildren();
     id.renderButton(host, {
       type: 'standard',
       theme: dark ? 'filled_black' : 'outline',
       size: 'large',
       text: 'continue_with',
-      shape: 'pill',
-      logo_alignment: 'left',
+      shape: 'rectangular',
+      logo_alignment: 'center',
+      locale: 'en',
       width: Math.min(Math.max(host.clientWidth, 200), 400),
     });
   }

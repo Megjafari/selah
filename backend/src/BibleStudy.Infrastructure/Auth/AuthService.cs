@@ -67,7 +67,11 @@ public partial class AuthService : IAuthService
 
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
     {
-        var user = await _userRepository.GetByUsernameAsync(dto.Username);
+        // Either the username or the account's email address.
+        var login = dto.Username?.Trim() ?? "";
+        var user = await _userRepository.GetByUsernameAsync(login);
+        if (user is null && login.Contains('@'))
+            user = await _userRepository.GetByEmailAsync(login);
         // Accounts made with Google have no password to check against.
         if (user is null || string.IsNullOrEmpty(user.PasswordHash) || string.IsNullOrEmpty(dto.Password)
             || !_passwordHasher.Verify(dto.Password, user.PasswordHash))

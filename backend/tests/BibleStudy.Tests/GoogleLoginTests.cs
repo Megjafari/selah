@@ -146,4 +146,17 @@ public class GoogleLoginTests
         Assert.True(validator.IsConfigured);
         Assert.Null(await validator.ValidateAsync("not-a-jwt"));
     }
+
+    [Fact]
+    public async Task PasswordLogin_AcceptsTheEmailAddressToo()
+    {
+        var user = new User { Id = 7, Username = "anna", Email = "anna@example.com", PasswordHash = new PasswordHasher().Hash("correct-horse") };
+        _users.GetByEmailAsync("anna@example.com").Returns(user);
+
+        var tokens = await _service.LoginAsync(new LoginDto(" anna@example.com ", "correct-horse"));
+
+        Assert.False(string.IsNullOrEmpty(tokens.AccessToken));
+        await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _service.LoginAsync(new LoginDto("anna@example.com", "wrong-password")));
+    }
 }
