@@ -201,5 +201,14 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Username)
             .IsUnique();
+
+        // One Selah account per Google account.
+        modelBuilder.Entity<User>(user =>
+        {
+            user.Property(u => u.GoogleSubject).HasMaxLength(255);
+            user.HasIndex(u => u.GoogleSubject)
+                .IsUnique()
+                .HasFilter("\"GoogleSubject\" IS NOT NULL");
+        });
     }
 }

@@ -1,11 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../auth';
+import { environment } from '../../../environments/environment';
 import { Logo } from '../../brand/logo';
+import { GoogleSignIn } from '../google-sign-in';
 
 @Component({
   selector: 'app-login',
-  imports: [RouterLink, Logo],
+  imports: [RouterLink, Logo, GoogleSignIn],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
@@ -16,6 +18,11 @@ export class Login {
   username = signal('');
   password = signal('');
   error = signal('');
+  readonly googleEnabled = !!environment.googleClientId;
+
+  onGoogleSignedIn() {
+    this.router.navigate(['/']);
+  }
 
   submit() {
     this.auth.login(this.username(), this.password()).subscribe({

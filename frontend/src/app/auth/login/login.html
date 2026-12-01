@@ -5,6 +5,15 @@
   </div>
 
   <div class="rounded-xl p-6 space-y-4" style="background: var(--color-surface)">
+    <app-google-sign-in (signedIn)="onGoogleSignedIn()" />
+    @if (googleEnabled) {
+      <div class="flex items-center gap-3 text-xs" style="color: var(--color-muted)" aria-hidden="true">
+        <span class="flex-1 h-px" style="background: var(--color-border)"></span>
+        or
+        <span class="flex-1 h-px" style="background: var(--color-border)"></span>
+      </div>
+    }
+
     <input [value]="username()" (input)="username.set($any($event.target).value)" placeholder="Username"
       class="w-full rounded-lg px-4 py-2.5" style="background: var(--color-bg); color: var(--color-text)" />
     <input type="password" [value]="password()" (input)="password.set($any($event.target).value)" placeholder="Password"

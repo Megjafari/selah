@@ -30,6 +30,8 @@ services:
       Jwt__Secret: ${JWT_SECRET:?set JWT_SECRET (32+ random chars)}
       BibleApi__ApiKey: ${BIBLE_API_KEY:-}
       Cors__AllowedOrigins__0: ${FRONTEND_URL:?set FRONTEND_URL}
+      # Google sign-in (optional): the OAuth client id; the same value goes to the frontend build.
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
     expose:
       - "8080"
     healthcheck:
@@ -44,6 +46,7 @@ services:
       context: ./frontend
       args:
         API_URL: ${BACKEND_URL:?set BACKEND_URL}
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     expose:
       - "8080"

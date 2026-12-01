@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using BibleStudy.Application.Auth;
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
@@ -12,21 +13,24 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace BibleStudy.Infrastructure.Auth;
 
-public class AuthService : IAuthService
+public partial class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly JwtSettings _jwtSettings;
     private readonly ICurrentUser _currentUser;
+    private readonly IGoogleTokenValidator _google;
 
     public AuthService(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IPasswordHasher passwordHasher,
         IOptions<JwtSettings> jwtSettings,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IGoogleTokenValidator google)
     {
+        _google = google;
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _passwordHasher = passwordHasher;
@@ -64,11 +68,83 @@ public class AuthService : IAuthService
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
     {
         var user = await _userRepository.GetByUsernameAsync(dto.Username);
-        if (user is null || !_passwordHasher.Verify(dto.Password, user.PasswordHash))
+        // Accounts made with Google have no password to check against.
+        if (user is null || string.IsNullOrEmpty(user.PasswordHash) || string.IsNullOrEmpty(dto.Password)
+            || !_passwordHasher.Verify(dto.Password, user.PasswordHash))
             throw new UnauthorizedException("Invalid username or password.");
 
         return await IssueTokensAsync(user);
     }
+
+    // Signs in with a Google ID token. The account is found by its Google
+    // id; failing that, an account with the same verified email address is
+    // linked to Google; otherwise a new account is made.
+    public async Task<AuthResponseDto> GoogleLoginAsync(GoogleLoginDto dto)
+    {
+        if (!_google.IsConfigured)
+            throw new InvalidOperationException("Google sign-in is not set up.");
+
+        var identity = await _google.ValidateAsync(dto.IdToken ?? "");
+        if (identity is null)
+            throw new UnauthorizedException("Google sign-in failed. Try again.");
+
+        var user = await _userRepository.GetByGoogleSubjectAsync(identity.Subject);
+        if (user is not null)
+            return await IssueTokensAsync(user);
+
+        // Only an address Google has verified may take over an account.
+        if (!identity.EmailVerified)
+            throw new UnauthorizedException("Your Google email address is not verified.");
+
+        user = await _userRepository.GetByEmailAsync(identity.Email);
+        if (user is not null)
+        {
+            if (user.GoogleSubject is not null)
+                throw new UnauthorizedException("This email is linked to another Google account.");
+
+            user.GoogleSubject = identity.Subject;
+            await _userRepository.UpdateAsync(user);
+            return await IssueTokensAsync(user);
+        }
+
+        user = new User
+        {
+            Email = identity.Email.Trim(),
+            Username = await UniqueUsernameAsync(identity.Email),
+            Name = identity.Name?.Trim() ?? string.Empty,
+            GoogleSubject = identity.Subject,
+            CreatedAt = DateTime.UtcNow
+        };
+        await _userRepository.AddAsync(user);
+        return await IssueTokensAsync(user);
+    }
+
+    // A username from the email's local part ("anna.k" from anna.k@gmail.com),
+    // with a number added when it is taken.
+    private async Task<string> UniqueUsernameAsync(string email)
+    {
+        var local = email.Split('@')[0].ToLowerInvariant();
+        var name = UsernameUnsafe().Replace(local, "");
+        if (name.Length > 20)
+            name = name[..20];
+        if (name.Length < 3)
+            name = "reader";
+
+        if (!await _userRepository.ExistsByUsernameAsync(name))
+            return name;
+
+        for (var i = 0; i < 20; i++)
+        {
+            var candidate = $"{name}{RandomNumberGenerator.GetInt32(1000, 10000)}";
+            if (!await _userRepository.ExistsByUsernameAsync(candidate))
+                return candidate;
+        }
+
+        return $"{name}{Guid.NewGuid():N}"[..32];
+    }
+
+    [GeneratedRegex("[^a-z0-9._-]")]
+    private static partial Regex UsernameUnsafe();
 
     public async Task<AuthResponseDto> RefreshAsync(string refreshToken)
     {

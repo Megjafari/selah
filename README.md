@@ -22,6 +22,7 @@ cd backend/src/BibleStudy.Api
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=selah;Username=postgres;Password=..."
 dotnet user-secrets set "Jwt:Secret" "<minst 32 slumpade tecken>"
 dotnet user-secrets set "BibleApi:ApiKey" "<nyckel från scripture.api.bible>"
+dotnet user-secrets set "Google:ClientId" "<valfritt: OAuth-klient-id för Google-inloggning>"
 dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:4200"
 dotnet run
 
@@ -48,3 +49,15 @@ Migreringar körs automatiskt vid uppstart.
 
 > `BACKEND_URL` bakas in i frontend vid **build** – ändras den måste frontend byggas om (Redeploy).
 > Refresh-tokens lagras som hash sedan den här versionen, så alla blir utloggade en gång vid första deployen.
+
+## Google-inloggning
+
+Valfri. Utan klient-id döljs knappen "Continue with Google" och `POST /api/auth/google` svarar 503.
+
+1. Google Cloud Console → APIs & Services → Credentials → *OAuth client ID*, typ *Web application*.
+2. *Authorized JavaScript origins*: frontendens adress(er), t.ex. `https://selah.meghdadjafari.dev` och `http://localhost:4200`. Inga redirect-URI:er behövs.
+3. Sätt samma klient-id på båda ställena:
+   - Backend: `Google__ClientId` (lokalt `Google:ClientId` i user-secrets).
+   - Frontend: byggvariabeln `GOOGLE_CLIENT_ID` (lokalt `googleClientId` i `environment.development.ts`).
+
+Klient-id:t är inte hemligt. Backenden verifierar varje ID-token mot Google (signatur, utfärdare, giltighetstid och att den är utfärdad för klient-id:t). Ett befintligt konto kopplas till Google bara om Google har verifierat samma e-postadress.

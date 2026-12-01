@@ -7,7 +7,11 @@ public class User
     public string Username { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public bool HasOnboarded { get; set; }
+    // Empty for accounts that only sign in with Google.
     public string PasswordHash { get; set; } = string.Empty;
+
+    // Google's stable account id ("sub"), set once the account signs in with Google.
+    public string? GoogleSubject { get; set; }
     public DateTime CreatedAt { get; set; }
 
     public ICollection<Plan> Plans { get; set; } = new List<Plan>();
