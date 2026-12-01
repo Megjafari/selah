@@ -1,248 +1,344 @@
-<div class="space-y-8 max-w-2xl">
+<div class="settings-page">
   <h1 class="text-4xl font-bold">Settings</h1>
 
-  <section class="space-y-3">
-    <h2 class="settings-heading">Appearance</h2>
-    <div class="settings-row">
-      <span>Theme: {{ isDark() ? 'Dark' : 'Light' }}</span>
-      <button
-        type="button"
-        (click)="toggleTheme()"
-        class="settings-button"
-        [attr.aria-pressed]="isDark()"
-      >
-        Switch to {{ isDark() ? 'light' : 'dark' }}
-      </button>
-    </div>
-  </section>
-
-  <section class="space-y-3">
-    <h2 class="settings-heading">Bible</h2>
-    <a routerLink="/read-books" class="settings-row settings-link">
-      <span>
-        <span class="font-semibold">Mark what you've read</span>
-        <span class="block text-sm mt-1" style="color: var(--color-muted)"
-          >Check chapters you've already read</span
+  <div class="settings-layout">
+    <!-- Categories; on wide screens they stay beside the page. -->
+    <nav class="settings-nav" aria-label="Settings categories">
+      @for (c of categories; track c.id) {
+        <button
+          type="button"
+          class="settings-nav-link"
+          [class.settings-nav-on]="section() === c.id"
+          [attr.aria-current]="section() === c.id ? 'page' : null"
+          (click)="open(c.id)"
         >
-      </span>
-    </a>
-  </section>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path [attr.d]="c.icon" />
+          </svg>
+          {{ c.label }}
+        </button>
+      }
+    </nav>
 
-  <section class="space-y-3" aria-labelledby="account-heading">
-    <h2 id="account-heading" class="settings-heading">Account</h2>
-
-    @if (loadError()) {
-      <p class="auth-error text-left" role="alert">{{ loadError() }}</p>
-    }
-
-    @if (account(); as a) {
-      <div class="settings-card space-y-1">
-        <p class="font-semibold">{{ a.username }}</p>
-        <p class="text-sm" style="color: var(--color-muted)">{{ a.email }}</p>
-      </div>
-
-      <!-- Password -->
-      <div class="settings-card space-y-3">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <p class="font-semibold">Password</p>
-            <p class="text-sm" style="color: var(--color-muted)">
-              {{
-                a.hasPassword
-                  ? 'Log in with your username or email and password.'
-                  : 'You log in with Google. Set a password to log in without it too.'
-              }}
-            </p>
-          </div>
-          @if (!editingPassword()) {
-            <button type="button" class="settings-button shrink-0" (click)="startPassword()">
-              {{ a.hasPassword ? 'Change' : 'Set password' }}
-            </button>
-          }
-        </div>
-
-        @if (passwordDone()) {
-          <p class="text-sm" role="status" style="color: var(--color-accent)">
-            {{ passwordDone() }}
-          </p>
-        }
-
-        @if (editingPassword()) {
-          <form class="flex flex-col gap-3 pt-1" novalidate (submit)="savePassword($event)">
-            <!-- For password managers: which account this is. -->
-            <input
-              type="text"
-              name="username"
-              autocomplete="username"
-              [value]="a.username"
-              hidden
-            />
-            @if (a.hasPassword) {
-              <label class="auth-field">
-                <span class="auth-label">Current password</span>
-                <input
-                  class="auth-input"
-                  type="password"
-                  autocomplete="current-password"
-                  [value]="currentPassword()"
-                  (input)="currentPassword.set($any($event.target).value)"
-                />
-              </label>
-            }
-            <label class="auth-field">
-              <span class="auth-label">New password</span>
-              <input
-                class="auth-input"
-                type="password"
-                autocomplete="new-password"
-                minlength="8"
-                [value]="newPassword()"
-                (input)="newPassword.set($any($event.target).value)"
-              />
-              <span class="auth-hint">At least 8 characters.</span>
-            </label>
-            <label class="auth-field">
-              <span class="auth-label">Repeat new password</span>
-              <input
-                class="auth-input"
-                type="password"
-                autocomplete="new-password"
-                [value]="repeatPassword()"
-                (input)="repeatPassword.set($any($event.target).value)"
-              />
-            </label>
-            @if (passwordError()) {
-              <p class="auth-error text-left" role="alert">{{ passwordError() }}</p>
-            }
-            <div class="flex gap-2">
-              <button
-                type="submit"
-                class="auth-submit sm:w-auto sm:px-5"
-                [disabled]="passwordBusy()"
-              >
-                {{
-                  passwordBusy() ? 'Saving…' : a.hasPassword ? 'Change password' : 'Set password'
-                }}
-              </button>
-              <button type="button" class="settings-button" (click)="cancelPassword()">
-                Cancel
-              </button>
-            </div>
-          </form>
-        }
-      </div>
-
-      <!-- Google -->
-      @if (googleEnabled || a.googleLinked) {
-        <div class="settings-card space-y-3">
-          <div class="flex items-center justify-between gap-4">
+    <div class="settings-content">
+      @if (section() === 'appearance') {
+        <section
+          id="settings-appearance"
+          class="settings-section"
+          aria-labelledby="appearance-heading"
+        >
+          <h2 id="appearance-heading" class="settings-heading">Appearance</h2>
+          <div class="settings-card settings-card-row">
             <div>
-              <p class="font-semibold">Google</p>
+              <p class="font-semibold">Theme</p>
               <p class="text-sm" style="color: var(--color-muted)">
-                {{ a.googleLinked ? 'Connected. You can log in with Google.' : 'Not connected.' }}
+                System follows your computer's setting.
               </p>
             </div>
-            @if (a.googleLinked) {
-              <button
-                type="button"
-                class="settings-button shrink-0"
-                [disabled]="googleBusy() || !a.hasPassword"
-                [title]="a.hasPassword ? '' : 'Set a password first, so you can still log in'"
-                (click)="disconnectGoogle()"
-              >
-                Disconnect
-              </button>
-            }
-          </div>
-          @if (a.googleLinked && !a.hasPassword) {
-            <p class="text-sm" style="color: var(--color-muted)">
-              Set a password before you disconnect Google.
-            </p>
-          }
-          @if (!a.googleLinked) {
-            <div class="max-w-sm">
-              <app-google-sign-in
-                mode="link"
-                label="Connect Google"
-                busyLabel="Connecting…"
-                (credential)="connectGoogle($event)"
-              />
+            <div class="settings-segmented" role="radiogroup" aria-label="Theme">
+              @for (option of themeOptions; track option.value) {
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="theme.preference() === option.value"
+                  [class.settings-segmented-on]="theme.preference() === option.value"
+                  (click)="theme.set(option.value)"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    @switch (option.value) {
+                      @case ('light') {
+                        <circle cx="12" cy="12" r="4" />
+                        <path
+                          d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                        />
+                      }
+                      @case ('dark') {
+                        <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+                      }
+                      @case ('system') {
+                        <rect x="3" y="4" width="18" height="12" rx="2" />
+                        <path d="M8 20h8M12 16v4" />
+                      }
+                    }
+                  </svg>
+                  {{ option.label }}
+                </button>
+              }
             </div>
-          }
-          @if (googleError()) {
-            <p class="auth-error text-left" role="alert">{{ googleError() }}</p>
-          }
-        </div>
+          </div>
+        </section>
       }
 
-      <div>
-        <button type="button" (click)="logout()" class="settings-button settings-button-raised">
-          Log out
-        </button>
-      </div>
-
-      <!-- Danger zone -->
-      <div class="settings-card settings-danger space-y-3">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <p class="font-semibold">Delete account</p>
-            <p class="text-sm" style="color: var(--color-muted)">
-              Removes your account and everything in it: notes, boards, books, highlights and
-              reading history. This can't be undone.
-            </p>
-          </div>
-          @if (!deleting()) {
-            <button
-              type="button"
-              class="settings-button settings-button-danger shrink-0"
-              (click)="deleting.set(true)"
-            >
-              Delete…
-            </button>
-          }
-        </div>
-
-        @if (deleting()) {
-          <form class="flex flex-col gap-3" novalidate (submit)="deleteAccount($event)">
-            <label class="auth-field">
-              <span class="auth-label">
-                {{
-                  a.hasPassword
-                    ? 'Enter your password to confirm'
-                    : 'Type your username, ' + a.username + ', to confirm'
-                }}
-              </span>
-              <input
-                class="auth-input"
-                [type]="a.hasPassword ? 'password' : 'text'"
-                [attr.autocomplete]="a.hasPassword ? 'current-password' : 'off'"
-                autocapitalize="none"
-                [value]="deleteConfirm()"
-                (input)="deleteConfirm.set($any($event.target).value)"
-              />
-            </label>
-            @if (deleteError()) {
-              <p class="auth-error text-left" role="alert">{{ deleteError() }}</p>
-            }
-            <div class="flex gap-2">
-              <button
-                type="submit"
-                class="settings-button settings-button-danger-solid"
-                [disabled]="!canDelete()"
+      @if (section() === 'reading') {
+        <section id="settings-reading" class="settings-section" aria-labelledby="reading-heading">
+          <h2 id="reading-heading" class="settings-heading">Reading</h2>
+          <a routerLink="/read-books" class="settings-card settings-card-row settings-link">
+            <span>
+              <span class="font-semibold">Mark what you've read</span>
+              <span class="block text-sm mt-1" style="color: var(--color-muted)"
+                >Check chapters you've already read</span
               >
-                {{ deleteBusy() ? 'Deleting…' : 'Delete my account' }}
-              </button>
+            </span>
+            <span aria-hidden="true" style="color: var(--color-muted)">→</span>
+          </a>
+        </section>
+      }
+
+      @if (section() === 'account') {
+        <section id="settings-account" class="settings-section" aria-labelledby="account-heading">
+          <h2 id="account-heading" class="settings-heading">Account</h2>
+
+          @if (loadError()) {
+            <p class="auth-error text-left" role="alert">{{ loadError() }}</p>
+          }
+
+          @if (account(); as a) {
+            <div class="settings-card space-y-1">
+              <p class="font-semibold">{{ a.username }}</p>
+              <p class="text-sm" style="color: var(--color-muted)">{{ a.email }}</p>
+            </div>
+
+            <!-- Password -->
+            <div class="settings-card space-y-3">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <p class="font-semibold">Password</p>
+                  <p class="text-sm" style="color: var(--color-muted)">
+                    {{
+                      a.hasPassword
+                        ? 'Log in with your username or email and password.'
+                        : 'You log in with Google. Set a password to log in without it too.'
+                    }}
+                  </p>
+                </div>
+                @if (!editingPassword()) {
+                  <button type="button" class="settings-button shrink-0" (click)="startPassword()">
+                    {{ a.hasPassword ? 'Change' : 'Set password' }}
+                  </button>
+                }
+              </div>
+
+              @if (passwordDone()) {
+                <p class="text-sm" role="status" style="color: var(--color-accent)">
+                  {{ passwordDone() }}
+                </p>
+              }
+
+              @if (editingPassword()) {
+                <form class="flex flex-col gap-3 pt-1" novalidate (submit)="savePassword($event)">
+                  <!-- For password managers: which account this is. -->
+                  <input
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    [value]="a.username"
+                    hidden
+                  />
+                  @if (a.hasPassword) {
+                    <label class="auth-field">
+                      <span class="auth-label">Current password</span>
+                      <input
+                        class="auth-input"
+                        type="password"
+                        autocomplete="current-password"
+                        [value]="currentPassword()"
+                        (input)="currentPassword.set($any($event.target).value)"
+                      />
+                    </label>
+                  }
+                  <label class="auth-field">
+                    <span class="auth-label">New password</span>
+                    <input
+                      class="auth-input"
+                      type="password"
+                      autocomplete="new-password"
+                      minlength="8"
+                      [value]="newPassword()"
+                      (input)="newPassword.set($any($event.target).value)"
+                    />
+                    <span class="auth-hint">At least 8 characters.</span>
+                  </label>
+                  <label class="auth-field">
+                    <span class="auth-label">Repeat new password</span>
+                    <input
+                      class="auth-input"
+                      type="password"
+                      autocomplete="new-password"
+                      [value]="repeatPassword()"
+                      (input)="repeatPassword.set($any($event.target).value)"
+                    />
+                  </label>
+                  @if (passwordError()) {
+                    <p class="auth-error text-left" role="alert">{{ passwordError() }}</p>
+                  }
+                  <div class="flex gap-2">
+                    <button
+                      type="submit"
+                      class="auth-submit sm:w-auto sm:px-5"
+                      [disabled]="passwordBusy()"
+                    >
+                      {{
+                        passwordBusy()
+                          ? 'Saving…'
+                          : a.hasPassword
+                            ? 'Change password'
+                            : 'Set password'
+                      }}
+                    </button>
+                    <button type="button" class="settings-button" (click)="cancelPassword()">
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              }
+            </div>
+
+            <!-- Google -->
+            @if (googleEnabled || a.googleLinked) {
+              <div class="settings-card space-y-3">
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <p class="font-semibold">Google</p>
+                    <p class="text-sm" style="color: var(--color-muted)">
+                      {{
+                        a.googleLinked ? 'Connected. You can log in with Google.' : 'Not connected.'
+                      }}
+                    </p>
+                  </div>
+                  @if (a.googleLinked) {
+                    <button
+                      type="button"
+                      class="settings-button shrink-0"
+                      [disabled]="googleBusy() || !a.hasPassword"
+                      [title]="a.hasPassword ? '' : 'Set a password first, so you can still log in'"
+                      (click)="disconnectGoogle()"
+                    >
+                      Disconnect
+                    </button>
+                  }
+                </div>
+                @if (a.googleLinked && !a.hasPassword) {
+                  <p class="text-sm" style="color: var(--color-muted)">
+                    Set a password before you disconnect Google.
+                  </p>
+                }
+                @if (!a.googleLinked) {
+                  <div class="max-w-sm">
+                    <app-google-sign-in
+                      mode="link"
+                      label="Connect Google"
+                      busyLabel="Connecting…"
+                      (credential)="connectGoogle($event)"
+                    />
+                  </div>
+                }
+                @if (googleError()) {
+                  <p class="auth-error text-left" role="alert">{{ googleError() }}</p>
+                }
+              </div>
+            }
+
+            <div>
               <button
                 type="button"
-                class="settings-button"
-                (click)="deleting.set(false); deleteConfirm.set(''); deleteError.set('')"
+                (click)="logout()"
+                class="settings-button settings-button-raised"
               >
-                Cancel
+                Log out
               </button>
             </div>
-          </form>
-        }
-      </div>
-    }
-  </section>
+          }
+        </section>
+      }
+
+      @if (section() === 'danger') {
+        <section id="settings-danger" class="settings-section" aria-labelledby="danger-heading">
+          <h2 id="danger-heading" class="settings-heading">Delete account</h2>
+          @if (account(); as a) {
+            <div class="settings-card settings-danger space-y-3">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <p class="font-semibold">Delete account</p>
+                  <p class="text-sm" style="color: var(--color-muted)">
+                    Removes your account and everything in it: notes, boards, books, highlights and
+                    reading history. This can't be undone.
+                  </p>
+                </div>
+                @if (!deleting()) {
+                  <button
+                    type="button"
+                    class="settings-button settings-button-danger shrink-0"
+                    (click)="deleting.set(true)"
+                  >
+                    Delete…
+                  </button>
+                }
+              </div>
+
+              @if (deleting()) {
+                <form class="flex flex-col gap-3" novalidate (submit)="deleteAccount($event)">
+                  <label class="auth-field">
+                    <span class="auth-label">
+                      {{
+                        a.hasPassword
+                          ? 'Enter your password to confirm'
+                          : 'Type your username, ' + a.username + ', to confirm'
+                      }}
+                    </span>
+                    <input
+                      class="auth-input"
+                      [type]="a.hasPassword ? 'password' : 'text'"
+                      [attr.autocomplete]="a.hasPassword ? 'current-password' : 'off'"
+                      autocapitalize="none"
+                      [value]="deleteConfirm()"
+                      (input)="deleteConfirm.set($any($event.target).value)"
+                    />
+                  </label>
+                  @if (deleteError()) {
+                    <p class="auth-error text-left" role="alert">{{ deleteError() }}</p>
+                  }
+                  <div class="flex gap-2">
+                    <button
+                      type="submit"
+                      class="settings-button settings-button-danger-solid"
+                      [disabled]="!canDelete()"
+                    >
+                      {{ deleteBusy() ? 'Deleting…' : 'Delete my account' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="settings-button"
+                      (click)="deleting.set(false); deleteConfirm.set(''); deleteError.set('')"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+  </div>
 </div>

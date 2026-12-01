@@ -14,7 +14,7 @@
         (click)="kind.set($any(option.value))"
         class="rounded-lg px-3 py-1.5"
         [style.background]="kind() === option.value ? 'var(--color-accent)' : 'var(--color-bg)'"
-        [style.color]="kind() === option.value ? '#fff' : 'var(--color-text)'"
+        [style.color]="kind() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'"
       >
         {{ option.label }}
       </button>
@@ -83,7 +83,7 @@
           [attr.aria-pressed]="isSelected(board.id)"
           class="rounded-full px-3 py-1 text-sm border"
           [style.background]="isSelected(board.id) ? 'var(--color-accent)' : 'transparent'"
-          [style.color]="isSelected(board.id) ? '#fff' : 'var(--color-text)'"
+          [style.color]="isSelected(board.id) ? 'var(--color-on-accent)' : 'var(--color-text)'"
           style="border-color: var(--color-border)"
         >
           {{ board.name }}
@@ -109,7 +109,7 @@
             type="button"
             (click)="createBoard()"
             class="rounded-full px-3 py-1 text-sm"
-            style="background: var(--color-accent); color: #fff"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
           >
             Add
           </button>
@@ -137,7 +137,7 @@
       (click)="save()"
       [disabled]="!canSave()"
       class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-      style="background: var(--color-accent); color: #fff"
+      style="background: var(--color-accent); color: var(--color-on-accent)"
     >
       {{ isEdit() ? 'Save changes' : 'Save' }}
     </button>

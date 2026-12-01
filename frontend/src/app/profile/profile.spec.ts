@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { Profile } from './profile';
 import { Account } from './account-api';
 import { environment } from '../../environments/environment';
@@ -9,19 +10,26 @@ import { environment } from '../../environments/environment';
 describe('Profile settings', () => {
   let http: HttpTestingController;
   const base = `${environment.apiUrl}/api/account`;
+  const query = new BehaviorSubject(convertToParamMap({ section: 'account' }));
 
   beforeEach(async () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Profile],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
 
-  function create(account: Partial<Account> = {}) {
+  function create(account: Partial<Account> = {}, section = 'account') {
+    query.next(convertToParamMap({ section }));
     const fixture = TestBed.createComponent(Profile);
     fixture.detectChanges();
     http.expectOne(base).flush({
@@ -102,7 +110,7 @@ describe('Profile settings', () => {
   });
 
   it('deletes the account after the password, then signs out', () => {
-    const { fixture, page, submit } = create();
+    const { fixture, page, submit } = create({}, 'danger');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page.deleting.set(true);
     fixture.detectChanges();
@@ -121,7 +129,7 @@ describe('Profile settings', () => {
   });
 
   it('shows why a wrong password stops the deletion, without signing out', () => {
-    const { fixture, page, submit } = create();
+    const { fixture, page, submit } = create({}, 'danger');
     page.deleting.set(true);
     fixture.detectChanges();
     page.deleteConfirm.set('wrong');
@@ -134,5 +142,19 @@ describe('Profile settings', () => {
       .flush('Your password is wrong.', { status: 403, statusText: 'Forbidden' });
 
     expect(page.deleteError()).toBe('Your password is wrong.');
+  });
+
+  it('shows one category at a time', () => {
+    const { fixture, page } = create({}, 'reading');
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(page.section()).toBe('reading');
+    expect(text()).toContain("Mark what you've read");
+    expect(text()).not.toContain('Password');
+
+    query.next(convertToParamMap({}));
+    fixture.detectChanges();
+    expect(page.section()).toBe('appearance');
+    expect(text()).toContain('Theme');
+    expect(text()).not.toContain("Mark what you've read");
   });
 });

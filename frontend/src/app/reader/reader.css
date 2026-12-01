@@ -25,9 +25,168 @@
   align-items: center;
 }
 
-p {
-  user-select: none;
+/* Back button, centred title, read status. */
+.reader-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ---- Toolbar: text size and the pen ---- */
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+}
+
+.tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.375rem;
+  color: var(--color-text);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.tool-btn:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+
+.tool-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tool-btn[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.tool-value {
+  min-width: 1.75rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+/* The pen is for mouse and trackpad. */
+.pen-tools {
+  display: none;
+}
+
+@media (min-width: 768px) and (hover: hover) {
+  .pen-tools {
+    display: flex;
+  }
+}
+
+/* Colours slide out from the pen when it is picked up. */
+.pen-palette {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  padding: 0;
+  transition:
+    max-width 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 180ms ease,
+    padding 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pen-tools.open .pen-palette {
+  max-width: 16rem;
+  opacity: 1;
+  padding: 0 0.5rem 0 0.375rem;
+}
+
+.swatch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.swatch:hover {
+  transform: scale(1.12);
+}
+
+.swatch.chosen {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-text);
+}
+
+.swatch.eraser {
+  background: var(--color-bg);
+  color: var(--color-muted);
+}
+
+.swatch-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+}
+
+/* ---- Verses ---- */
+.verses {
+  line-height: 1.75;
+}
+
+.verse {
   cursor: pointer;
+  user-select: none;
+  scroll-margin-top: 5rem;
+  /* The highlight sweeps in from the left, like a marker. */
+  background-image: linear-gradient(var(--hl-c), var(--hl-c));
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  transition:
+    background-size 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    --hl-c 200ms ease;
+}
+
+.verse.marked {
+  background-size: 100% 100%;
+}
+
+.verses.pen-on .verse {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='white' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M15.2 4.8l4 4L9 19H5v-4z'/%3E%3C/svg%3E")
+      4 20,
+    crosshair;
+}
+
+@property --hl-c {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verse,
+  .pen-palette {
+    transition: none;
+  }
 }
 
 /* Subtle chapter buttons fixed to the sides; clearer on hover or focus. */

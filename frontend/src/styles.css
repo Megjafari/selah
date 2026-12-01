@@ -3,31 +3,48 @@
 @theme {
   --font-serif: "Georgia", "Cambria", serif;
 
-  /* Light mode — light warm sand */
-  --color-bg: #ddd0b4;
-  --color-surface: #e8dcc4;
-  --color-text: #35291a;
-  --color-muted: #6b5a44;
-  --color-accent: #6f4e37;
-  --color-accent-hover: #5a3e2b;
-  --color-border: #c4b596;
+  /* Light mode: light warm beige with Selah green */
+  --color-bg: #ede6d6;
+  --color-surface: #f6f1e6;
+  --color-text: #2d2a20;
+  --color-muted: #686150;
+  --color-accent: #1f4d2c;
+  --color-accent-hover: #163a21;
+  --color-border: #d8cfba;
+}
+
+:root {
+  /* Text on the accent colour (buttons, selected tabs). */
+  --color-on-accent: #ffffff;
+
+  /* The sidebar is green in both modes. */
+  --sidebar-bg: #24432c;
+  --sidebar-text: #ecefe2;
+  --sidebar-muted: rgb(236 239 226 / 0.62);
+  --sidebar-line: rgb(236 239 226 / 0.14);
+  --sidebar-hover: rgb(255 255 255 / 0.07);
+  --sidebar-raised: rgb(255 255 255 / 0.08);
 }
 
 .dark {
-  /* Dark mode — deep warm black with lighter brown */
+  /* Dark mode: deep warm black, with green instead of brown */
   --color-bg: #1a1613;
   --color-surface: #262019;
   --color-text: #e8ddc9;
   --color-muted: #a1917a;
-  --color-accent: #b08d5b;
-  --color-accent-hover: #c4a06a;
+  --color-accent: #86b98f;
+  --color-accent-hover: #9ccaa4;
   --color-border: #3a3229;
+  --color-on-accent: #10201a;
+
+  --sidebar-bg: #172a1d;
+  --sidebar-line: rgb(236 239 226 / 0.1);
 }
 
 /* The Selah mark and the meaning card: deep green on cream, softened on dark pages. */
 :root {
   --color-logo: #1f4d2c;
-  --meaning-bg: #f5f1d3;
+  --meaning-bg: #f7f3dc;
   --meaning-ink: #1f4d2c;
   --meaning-line: #e4dfb8;
 }
@@ -97,7 +114,7 @@
 .canvas-icon-button-on,
 .canvas-icon-button-on:hover:not(:disabled) {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .canvas-divider {
@@ -159,7 +176,7 @@
 
 .canvas-segmented button.canvas-seg-on {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .canvas-text-button {
@@ -284,4 +301,41 @@ button.glass:hover,
   .skeleton {
     animation: none;
   }
+}
+
+/* ---- Verse highlights ----
+   Soft enough to read through, and tuned for each theme. The solid
+   versions are for the colour buttons. */
+:root {
+  --hl-yellow: rgb(236 190 60 / 0.42);
+  --hl-green: rgb(110 175 100 / 0.36);
+  --hl-blue: rgb(100 155 220 / 0.34);
+  --hl-pink: rgb(230 120 155 / 0.34);
+  --hl-purple: rgb(160 125 210 / 0.34);
+  --hl-select: rgb(31 77 44 / 0.14);
+  --hl-note: rgb(201 139 94 / 0.34);
+  --hl-erase: rgb(110 100 90 / 0.16);
+
+  --hl-yellow-solid: #e3b341;
+  --hl-green-solid: #6aa865;
+  --hl-blue-solid: #5b92d4;
+  --hl-pink-solid: #de7898;
+  --hl-purple-solid: #9479cc;
+}
+
+.dark {
+  --hl-yellow: rgb(230 190 80 / 0.27);
+  --hl-green: rgb(120 190 120 / 0.25);
+  --hl-blue: rgb(100 160 230 / 0.27);
+  --hl-pink: rgb(230 120 160 / 0.27);
+  --hl-purple: rgb(170 140 230 / 0.29);
+  --hl-select: rgb(134 185 143 / 0.2);
+  --hl-note: rgb(201 139 94 / 0.3);
+  --hl-erase: rgb(255 255 255 / 0.08);
+
+  --hl-yellow-solid: #d9b25a;
+  --hl-green-solid: #78b878;
+  --hl-blue-solid: #6f9fdc;
+  --hl-pink-solid: #d98aa6;
+  --hl-purple-solid: #a58ad8;
 }
