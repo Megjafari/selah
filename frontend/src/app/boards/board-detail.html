@@ -45,7 +45,7 @@
             (click)="saveBoard()"
             [disabled]="!name().trim()"
             class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-            style="background: var(--color-accent); color: #fff"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
           >
             Save
           </button>
@@ -170,7 +170,7 @@
             [style.background]="
               viewMode() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'
             "
-            [style.color]="viewMode() === option.value ? '#fff' : 'var(--color-text)'"
+            [style.color]="viewMode() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'"
           >
             {{ option.label }}
           </button>
@@ -183,7 +183,7 @@
         <a
           [routerLink]="['/library/books', b.libraryBookId]"
           class="rounded-lg px-3 py-1.5 text-sm"
-          style="background: var(--color-accent); color: #fff"
+          style="background: var(--color-accent); color: var(--color-on-accent)"
           >Open book</a
         >
         @if (!creating()) {
@@ -200,7 +200,7 @@
         <a
           [routerLink]="['/reader', b.book]"
           class="rounded-lg px-3 py-1.5 text-sm"
-          style="background: var(--color-accent); color: #fff"
+          style="background: var(--color-accent); color: var(--color-on-accent)"
           >Read {{ displayName() }}</a
         >
       } @else {
@@ -209,7 +209,7 @@
             type="button"
             (click)="creating.set(true); editingNoteId.set(null)"
             class="rounded-lg px-3 py-1.5 text-sm"
-            style="background: var(--color-accent); color: #fff"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
           >
             New note
           </button>

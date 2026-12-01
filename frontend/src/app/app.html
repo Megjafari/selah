@@ -7,12 +7,11 @@
       <div class="sidebar-placeholder hidden sm:block shrink-0" aria-hidden="true"></div>
     }
     <aside
-      class="sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-dvh border-r"
+      class="sidebar hidden sm:flex flex-col shrink-0 sticky top-0 h-dvh"
       [class.sidebar-collapsed]="compact()"
       [class.sidebar-peek]="peeking()"
       [class.sidebar-peek-closing]="peekClosing()"
       [class.sidebar-animate]="animating()"
-      style="border-color: var(--color-border)"
       (mouseenter)="peekSoon()"
       (mouseleave)="unpeekSoon()"
     >

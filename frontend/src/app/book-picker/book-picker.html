@@ -10,7 +10,7 @@
           @if (expandedBook() === book.id) {
             <div class="p-3 space-y-3" style="background: var(--color-bg)">
               <button (click)="selectAll(book.id)"
-                class="rounded-lg px-3 py-1.5 text-xs" style="background: var(--color-accent); color: #fff">
+                class="rounded-lg px-3 py-1.5 text-xs" style="background: var(--color-accent); color: var(--color-on-accent)">
                 Select all
               </button>
               <div class="grid grid-cols-6 sm:grid-cols-8 gap-2">
@@ -18,7 +18,7 @@
                   <button (click)="toggleChapter(book.id, c)"
                     class="aspect-square rounded-lg flex items-center justify-center text-sm transition"
                     [style.background]="isRead(book.id, c) ? 'var(--color-accent)' : 'var(--color-surface)'"
-                    [style.color]="isRead(book.id, c) ? '#fff' : 'var(--color-text)'">
+                    [style.color]="isRead(book.id, c) ? 'var(--color-on-accent)' : 'var(--color-text)'">
                     {{ c }}
                   </button>
                 }
@@ -41,7 +41,7 @@
           @if (expandedBook() === book.id) {
             <div class="p-3 space-y-3" style="background: var(--color-bg)">
               <button (click)="selectAll(book.id)"
-                class="rounded-lg px-3 py-1.5 text-xs" style="background: var(--color-accent); color: #fff">
+                class="rounded-lg px-3 py-1.5 text-xs" style="background: var(--color-accent); color: var(--color-on-accent)">
                 Select all
               </button>
               <div class="grid grid-cols-6 sm:grid-cols-8 gap-2">
@@ -49,7 +49,7 @@
                   <button (click)="toggleChapter(book.id, c)"
                     class="aspect-square rounded-lg flex items-center justify-center text-sm transition"
                     [style.background]="isRead(book.id, c) ? 'var(--color-accent)' : 'var(--color-surface)'"
-                    [style.color]="isRead(book.id, c) ? '#fff' : 'var(--color-text)'">
+                    [style.color]="isRead(book.id, c) ? 'var(--color-on-accent)' : 'var(--color-text)'">
                     {{ c }}
                   </button>
                 }

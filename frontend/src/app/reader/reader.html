@@ -3,21 +3,22 @@
 }
 
 @if (chapter(); as ch) {
-  <div class="mb-6">
-    <div class="flex items-center gap-3 mb-4">
-      <button (click)="backToBook(ch.book)"
-        class="rounded-lg px-3 py-2 text-sm" style="background: var(--color-surface)">← {{ ch.book }}</button>
-      <h1 class="text-3xl font-bold">{{ ch.reference }}</h1>
-
+  <div class="max-w-4xl mx-auto mb-8">
+    <!-- Back, title in the middle, read status. -->
+    <div class="reader-head mb-5">
+      <button (click)="backToBook(ch.book)" class="justify-self-start rounded-lg px-3 py-2 text-sm"
+        style="background: var(--color-surface)">← <span class="hidden sm:inline">{{ ch.book }}</span></button>
+      <h1 class="text-2xl sm:text-4xl font-bold text-center">{{ ch.reference }}</h1>
       <button (click)="toggleRead()"
-        class="ml-auto rounded-lg px-4 py-2 text-sm transition"
+        class="justify-self-end rounded-lg px-3 sm:px-4 py-2 text-sm transition"
         [style.background]="chapterRead() ? 'var(--color-accent)' : 'var(--color-surface)'"
-        [style.color]="chapterRead() ? '#fff' : 'var(--color-text)'">
+        [style.color]="chapterRead() ? 'var(--color-on-accent)' : 'var(--color-text)'">
         {{ chapterRead() ? '✓ Read' : 'Mark as read' }}
       </button>
     </div>
 
-    <div class="flex items-center gap-3 mb-4">
+    <!-- Translation, text size and the highlight pen. -->
+    <div class="flex flex-wrap items-center justify-center gap-2">
       <div class="translation-dropdown relative">
         <button (click)="translationOpen.set(!translationOpen())"
           class="rounded-lg px-3 py-2 text-sm flex items-center gap-2"
@@ -32,30 +33,66 @@
             <button (click)="selectTranslation('kjv')"
               class="block w-full text-left px-4 py-2 text-sm whitespace-nowrap hover:opacity-80"
               [style.background]="translation() === 'kjv' ? 'var(--color-accent)' : 'transparent'"
-              [style.color]="translation() === 'kjv' ? '#fff' : 'var(--color-text)'">
+              [style.color]="translation() === 'kjv' ? 'var(--color-on-accent)' : 'var(--color-text)'">
               King James (KJV)
             </button>
             <button (click)="selectTranslation('skb')"
               class="block w-full text-left px-4 py-2 text-sm whitespace-nowrap hover:opacity-80"
               [style.background]="translation() === 'skb' ? 'var(--color-accent)' : 'transparent'"
-              [style.color]="translation() === 'skb' ? '#fff' : 'var(--color-text)'">
+              [style.color]="translation() === 'skb' ? 'var(--color-on-accent)' : 'var(--color-text)'">
               Swedish (SKB)
             </button>
           </div>
         }
       </div>
+
+      <div class="tool-group" role="group" aria-label="Text size">
+        <button type="button" class="tool-btn" (click)="smallerText()"
+          [disabled]="fontSize() <= fontSizes[0]" aria-label="Smaller text" title="Smaller text">
+          <span class="text-xs font-semibold">A</span>
+        </button>
+        <span class="tool-value" aria-live="polite">{{ fontSize() }}</span>
+        <button type="button" class="tool-btn" (click)="largerText()"
+          [disabled]="fontSize() >= fontSizes[fontSizes.length - 1]" aria-label="Larger text" title="Larger text">
+          <span class="text-lg font-semibold">A</span>
+        </button>
+      </div>
+
+      <div class="tool-group pen-tools" [class.open]="penOn()">
+        <button type="button" class="tool-btn" (click)="togglePen()" [attr.aria-pressed]="penOn()"
+          [title]="penOn() ? 'Put the pen away (Esc)' : 'Highlight pen'" aria-label="Highlight pen">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15.2 4.8l4 4L9 19H5v-4z" /><path d="M13 7l4 4" />
+          </svg>
+        </button>
+        <div class="pen-palette" [attr.aria-hidden]="!penOn()">
+          @for (c of penColors; track c) {
+            <button type="button" class="swatch" [style.--swatch]="'var(--hl-' + c + '-solid)'"
+              [class.chosen]="pen() === c" (click)="choosePen(c)" [attr.aria-label]="c" [title]="c"
+              [attr.tabindex]="penOn() ? 0 : -1"></button>
+          }
+          <button type="button" class="swatch eraser" [class.chosen]="pen() === 'erase'" (click)="choosePen('erase')"
+            aria-label="Eraser" title="Eraser" [attr.tabindex]="penOn() ? 0 : -1">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
   <!-- Side margin on phones keeps the chapter buttons off the text. -->
-  <div class="max-w-2xl mx-auto leading-relaxed text-lg space-y-1 px-4 sm:px-0">
+  <div class="verses max-w-4xl mx-auto space-y-1 px-4 sm:px-0" [class.pen-on]="penOn()"
+    [style.font-size.px]="fontSize()">
     @for (v of ch.verses; track v.verse) {
       <p [id]="'v' + v.verse"
-         class="rounded px-2 py-1 cursor-pointer select-none transition"
-         [style.background]="colorForVerse(v.verse)"
+         class="verse rounded px-2 py-1"
+         [class.marked]="!!verseColor(v.verse)"
+         [style.--hl-c]="verseColor(v.verse)"
          [style.outline]="tapStart() === v.verse ? '2px solid var(--color-accent)' : 'none'"
-         (mousedown)="startDrag(v.verse)"
-         (mouseenter)="extendDrag(v.verse)"
+         (mousedown)="penOn() ? onPenDown($event, v.verse) : startDrag(v.verse)"
+         (mouseenter)="penOn() ? onPenOver(v.verse) : extendDrag(v.verse)"
          (mouseup)="endDrag()"
          (click)="onVerseTap(v.verse)">
         <sup class="mr-1 font-semibold" style="color: var(--color-muted)">{{ v.verse }}</sup>{{ v.text }}
@@ -63,7 +100,7 @@
     }
   </div>
 
-  <p class="max-w-2xl mx-auto mt-6 text-xs" style="color: var(--color-muted)">{{ ch.copyright }}</p>
+  <p class="max-w-4xl mx-auto mt-6 text-xs" style="color: var(--color-muted)">{{ ch.copyright }}</p>
 
   <!-- Always-there chapter buttons at the left and right edges. -->
   @if (hasPrev()) {
@@ -83,7 +120,7 @@
     </button>
   }
 
-  <div class="max-w-2xl mx-auto mt-6 flex justify-between">
+  <div class="max-w-4xl mx-auto mt-6 flex justify-between">
     @if (hasPrev()) {
       <button (click)="goToChapter(ch.chapter - 1)"
         class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-surface)">← Previous</button>
@@ -97,13 +134,26 @@
   </div>
 }
 
+@if (justMarked(); as m) {
+  <div class="marked-menu selection-menu fixed bottom-4 left-0 right-0 mx-auto flex flex-wrap items-center justify-center gap-2 rounded-xl px-4 py-3 shadow-lg w-[90vw] max-w-md z-50"
+       style="background: var(--color-surface); border: 1px solid var(--color-border)" role="status">
+    <span class="flex items-center gap-2 text-sm w-full justify-center" style="color: var(--color-muted)">
+      <span class="swatch-dot" [style.background]="'var(--hl-' + m.color + '-solid)'"></span>
+      Highlighted {{ m.start === m.end ? 'verse ' + m.start : 'verses ' + m.start + '–' + m.end }}
+    </span>
+    <button (click)="justMarked.set(null)" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Done</button>
+    <button (click)="noteOnMarked()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Add note</button>
+    <button (click)="undoMarked()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Undo</button>
+  </div>
+}
+
 @if (menuVerses(); as sel) {
   <div class="selection-menu fixed bottom-4 left-0 right-0 mx-auto flex flex-wrap items-center justify-center gap-2 rounded-xl px-4 py-3 shadow-lg w-[90vw] max-w-md z-50"
        style="background: var(--color-surface); border: 1px solid var(--color-border)">
     <span class="text-sm mr-1 w-full text-center" style="color: var(--color-muted)">Verses {{ sel.start }}–{{ sel.end }}</span>
 
     @if (!writingNote()) {
-      <button (click)="createHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Highlight</button>
+      <button (click)="createHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Highlight</button>
       <button (click)="startNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Note</button>
       <button (click)="clearSelection()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Cancel</button>
     } @else {
@@ -138,7 +188,7 @@
       }
       <div class="flex gap-2">
         <button (click)="editingSelectedNote.set(true)" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Edit</button>
-        <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+        <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Delete</button>
         <button (click)="closeNote()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
       </div>
     }
@@ -150,7 +200,7 @@
        style="background: var(--color-surface); border: 1px solid var(--color-border)">
     <p class="mb-3">Highlight on verses {{ hl.startVerse }}–{{ hl.endVerse }}</p>
     <div class="flex gap-2">
-      <button (click)="deleteHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+      <button (click)="deleteHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Delete</button>
       <button (click)="selectedHighlight.set(null)" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
     </div>
   </div>

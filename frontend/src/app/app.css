@@ -267,3 +267,73 @@
 .switcher-option:focus-visible {
   background: var(--color-surface);
 }
+
+/* ---- The sidebar is green in light and dark mode ---- */
+.sidebar {
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+}
+
+.sidebar-peek {
+  background: var(--sidebar-bg);
+}
+
+.sidebar .sidebar-link {
+  color: var(--sidebar-muted);
+}
+
+.sidebar .sidebar-link:hover {
+  color: var(--sidebar-text);
+}
+
+.sidebar .sidebar-link:focus-visible {
+  outline-color: var(--sidebar-text);
+}
+
+.sidebar .sidebar-active,
+.sidebar .sidebar-active:hover {
+  color: var(--sidebar-text);
+  font-weight: 600;
+}
+
+.sidebar .sidebar-section {
+  color: var(--sidebar-muted);
+}
+
+.sidebar.sidebar-collapsed .sidebar-section {
+  color: transparent;
+}
+
+.sidebar.sidebar-collapsed .sidebar-section::after {
+  background: var(--sidebar-line);
+}
+
+.sidebar .sidebar-toggle-logo,
+.sidebar .sidebar-logo {
+  color: var(--sidebar-text);
+}
+
+.sidebar .sidebar-icon-button {
+  color: var(--sidebar-muted);
+}
+
+.sidebar .sidebar-icon-button:hover,
+.sidebar .sidebar-icon-button:focus-visible {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text);
+}
+
+.sidebar .switcher-button {
+  border-color: var(--sidebar-line);
+  background: var(--sidebar-raised);
+  color: var(--sidebar-text);
+}
+
+.sidebar .switcher-button:hover {
+  background: var(--sidebar-hover);
+}
+
+/* The workspace menu opens as a normal light/dark popover. */
+.sidebar .switcher-menu {
+  color: var(--color-text);
+}

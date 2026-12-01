@@ -88,7 +88,7 @@
                 (click)="add(result)"
                 [disabled]="addingKey() !== null"
                 class="shrink-0 rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-                style="background: var(--color-accent); color: #fff"
+                style="background: var(--color-accent); color: var(--color-on-accent)"
               >
                 {{ addingKey() === result.key ? 'Adding…' : 'Add' }}
               </button>
@@ -139,7 +139,7 @@
             (click)="addManual()"
             [disabled]="!manualTitle().trim()"
             class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-            style="background: var(--color-accent); color: #fff"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
           >
             Add book
           </button>
@@ -166,7 +166,7 @@
           (click)="filter.set(f)"
           class="rounded-lg px-3 py-1.5"
           [style.background]="filter() === f ? 'var(--color-accent)' : 'var(--color-surface)'"
-          [style.color]="filter() === f ? '#fff' : 'var(--color-text)'"
+          [style.color]="filter() === f ? 'var(--color-on-accent)' : 'var(--color-text)'"
         >
           {{ filterLabel(f) }}
           <span class="opacity-70">{{ count(f) }}</span>

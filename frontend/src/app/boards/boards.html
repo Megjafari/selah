@@ -12,7 +12,7 @@
         type="button"
         (click)="creating.set(true)"
         class="rounded-lg px-3 py-1.5 text-sm shrink-0"
-        style="background: var(--color-accent); color: #fff"
+        style="background: var(--color-accent); color: var(--color-on-accent)"
       >
         New board
       </button>
@@ -61,7 +61,7 @@
           (click)="create()"
           [disabled]="!name().trim()"
           class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-          style="background: var(--color-accent); color: #fff"
+          style="background: var(--color-accent); color: var(--color-on-accent)"
         >
           Create
         </button>
