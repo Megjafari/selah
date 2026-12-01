@@ -19,4 +19,13 @@ public class UserRepository : GenericRepository<User>, IUserRepository
 
     public async Task<bool> ExistsByUsernameAsync(string username)
         => await Context.Users.AnyAsync(u => u.Username == username);
+
+    public Task<User?> GetByEmailAsync(string email)
+    {
+        var normalized = email.Trim().ToLower();
+        return Context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
+    }
+
+    public Task<User?> GetByGoogleSubjectAsync(string subject)
+        => Context.Users.FirstOrDefaultAsync(u => u.GoogleSubject == subject);
 }

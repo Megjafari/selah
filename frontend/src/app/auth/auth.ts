@@ -26,6 +26,19 @@ export class Auth {
       .pipe(tap((res) => this.startSession(res)));
   }
 
+  // Signs in (or up) with the ID token from Google's sign-in button.
+  loginWithGoogle(idToken: string): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${environment.apiUrl}/api/auth/google`, { idToken })
+      .pipe(tap((res) => this.startSession(res)));
+  }
+
+  // Keeps this session going with new tokens (e.g. after a password change),
+  // without clearing what is cached for the user.
+  replaceTokens(res: AuthResponse): void {
+    this.storeTokens(res);
+  }
+
   logout(): void {
     const refreshToken = this.getRefreshToken();
     if (refreshToken) {

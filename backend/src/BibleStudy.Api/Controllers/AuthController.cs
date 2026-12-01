@@ -46,6 +46,25 @@ public class AuthController : ControllerBase
         }
     }
 
+    // Signs in (or signs up) with the ID token from Google's sign-in button.
+    [HttpPost("google")]
+    public async Task<ActionResult<AuthResponseDto>> Google(GoogleLoginDto dto)
+    {
+        try
+        {
+            var tokens = await _authService.GoogleLoginAsync(dto);
+            return Ok(tokens);
+        }
+        catch (UnauthorizedException ex)
+        {
+            return Unauthorized(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
+    }
+
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthResponseDto>> Refresh(RefreshRequestDto dto)
     {

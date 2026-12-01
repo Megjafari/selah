@@ -5,10 +5,13 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 
-# The API URL is compiled into the bundle, so it is a build arg (public value).
+# The API URL and the Google client id are compiled into the bundle, so they
+# are build args. Both are public values; the Google client id is not a secret.
 ARG API_URL
+ARG GOOGLE_CLIENT_ID=""
 RUN if [ -n "$API_URL" ]; then \
-      printf "export const environment = {\n  apiUrl: '%s',\n};\n" "$API_URL" > src/environments/environment.ts; \
+      printf "export const environment = {\n  apiUrl: '%s',\n  googleClientId: '%s',\n};\n" \
+        "$API_URL" "$GOOGLE_CLIENT_ID" > src/environments/environment.ts; \
     fi
 RUN npm run build
 

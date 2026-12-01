@@ -1,0 +1,74 @@
+.settings-heading {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.settings-link:hover {
+  opacity: 0.9;
+}
+
+.settings-card {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.settings-button {
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.settings-button:hover:not(:disabled) {
+  background: var(--color-border);
+}
+
+.settings-button-raised {
+  background: var(--color-surface);
+}
+
+.settings-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.settings-danger {
+  border: 1px solid color-mix(in srgb, #b3412e 35%, transparent);
+}
+
+.settings-button-danger {
+  color: #b3412e;
+}
+
+.dark .settings-button-danger {
+  color: #e07a62;
+}
+
+.settings-button-danger-solid,
+.settings-button-danger-solid:hover:not(:disabled) {
+  background: #b3412e;
+  color: #fff;
+}
+
+/* Forms in Settings: field width like the sign-in card, buttons sized to fit. */
+.settings-card form {
+  max-width: 24rem;
+}
+
+.settings-card .auth-submit {
+  width: auto;
+  padding-inline: 1.25rem;
+}
