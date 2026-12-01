@@ -4,6 +4,7 @@ import {
   OnDestroy,
   afterNextRender,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -52,29 +53,108 @@ function loadGoogleScript(): Promise<void> {
   return scriptLoading;
 }
 
-// "Continue with Google": Google's own button. It hands us an ID token,
-// which the API checks with Google before signing the user in.
-// Shows nothing while no Google client id is configured.
+// "Continue with Google". What you see is Selah's own button (fonts,
+// colours and corners like the form fields, light and dark); Google's real
+// button lies invisibly on top of it and takes the click, so signing in
+// still goes entirely through Google. Shows nothing while no Google client
+// id is configured.
+//
+// mode "signin": signs in with the ID token and emits signedIn.
+// mode "link": emits the ID token as credential (for connecting Google to
+// the signed-in account in Settings).
 @Component({
   selector: 'app-google-sign-in',
   template: `
     @if (enabled) {
       <div class="space-y-2">
-        <div #button class="google-button flex justify-center min-h-[44px]"></div>
-        @if (busy()) {
-          <p class="text-sm text-center" style="color: var(--color-muted)">Signing in…</p>
-        }
+        <div class="google-wrap" [class.google-wrap-busy]="busy()">
+          <span class="google-face" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="18" height="18">
+              <path
+                fill="#EA4335"
+                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+              />
+              <path
+                fill="#4285F4"
+                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+              />
+              <path
+                fill="#34A853"
+                d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+              />
+            </svg>
+            <span>{{ busy() ? busyLabel() : label() }}</span>
+          </span>
+          <div #button class="google-hit"></div>
+        </div>
         @if (error()) {
           <p class="text-sm text-center" role="alert" style="color: #c0392b">{{ error() }}</p>
         }
       </div>
     }
   `,
+  styles: `
+    .google-wrap {
+      position: relative;
+      height: 2.75rem;
+      border-radius: 0.6rem;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg);
+      transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+    }
+    .google-wrap:hover {
+      border-color: color-mix(in srgb, var(--color-text) 35%, var(--color-border));
+    }
+    .google-wrap:focus-within {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .google-wrap-busy {
+      opacity: 0.7;
+    }
+    .google-face {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      font-weight: 600;
+      color: var(--color-text);
+      pointer-events: none;
+    }
+    /* Google's button: invisible, covering ours, so it gets the click. */
+    .google-hit {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      opacity: 0.001;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .google-wrap {
+        transition: none;
+      }
+    }
+  `,
 })
 export class GoogleSignIn implements OnDestroy {
   private auth = inject(Auth);
 
+  mode = input<'signin' | 'link'>('signin');
+  label = input('Continue with Google');
+  busyLabel = input('Signing in…');
+
   signedIn = output<void>();
+  credential = output<string>();
 
   readonly enabled = !!environment.googleClientId;
   busy = signal(false);
@@ -82,7 +162,8 @@ export class GoogleSignIn implements OnDestroy {
 
   private button = viewChild<ElementRef<HTMLElement>>('button');
   private destroyed = false;
-  private themeWatcher: MutationObserver | undefined;
+  private resizeWatcher: ResizeObserver | undefined;
+  private lastWidth = 0;
 
   constructor() {
     afterNextRender(() => {
@@ -92,7 +173,7 @@ export class GoogleSignIn implements OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
-    this.themeWatcher?.disconnect();
+    this.resizeWatcher?.disconnect();
   }
 
   private async render() {
@@ -115,27 +196,22 @@ export class GoogleSignIn implements OnDestroy {
     });
     this.drawButton(host, id);
 
-    // Redraw in the matching colours when the theme changes.
-    this.themeWatcher = new MutationObserver(() => this.drawButton(host, id));
-    this.themeWatcher.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
+    // Keep Google's button as wide as ours when the page resizes.
+    this.resizeWatcher = new ResizeObserver(() => {
+      if (Math.abs(host.clientWidth - this.lastWidth) > 4) this.drawButton(host, id);
     });
+    this.resizeWatcher.observe(host);
   }
 
-  // Google allows only its own button styles: the white outlined one on
-  // light pages, the black one on dark pages. Square-ish corners and full
-  // width to match the form fields; English like the rest of the app.
   private drawButton(host: HTMLElement, id: GoogleId) {
-    const dark = document.documentElement.classList.contains('dark');
+    this.lastWidth = host.clientWidth;
     host.replaceChildren();
     id.renderButton(host, {
       type: 'standard',
-      theme: dark ? 'filled_black' : 'outline',
+      theme: 'outline',
       size: 'large',
       text: 'continue_with',
       shape: 'rectangular',
-      logo_alignment: 'center',
       locale: 'en',
       width: Math.min(Math.max(host.clientWidth, 200), 400),
     });
@@ -146,8 +222,12 @@ export class GoogleSignIn implements OnDestroy {
       this.error.set('Google sign-in was cancelled.');
       return;
     }
-    this.busy.set(true);
     this.error.set('');
+    if (this.mode() === 'link') {
+      this.credential.emit(credential);
+      return;
+    }
+    this.busy.set(true);
     this.auth.loginWithGoogle(credential).subscribe({
       next: () => {
         this.busy.set(false);
