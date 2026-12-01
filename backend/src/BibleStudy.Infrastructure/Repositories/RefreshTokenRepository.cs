@@ -13,4 +13,9 @@ public class RefreshTokenRepository : GenericRepository<RefreshToken>, IRefreshT
 
     public async Task<RefreshToken?> GetByTokenAsync(string token)
         => await Context.RefreshTokens.FirstOrDefaultAsync(rt => rt.Token == token);
+
+    public Task RevokeAllForUserAsync(int userId)
+        => Context.RefreshTokens
+            .Where(rt => rt.UserId == userId && !rt.IsRevoked)
+            .ExecuteUpdateAsync(rt => rt.SetProperty(x => x.IsRevoked, true));
 }

@@ -24,7 +24,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Auth
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IAuthService>(sp => sp.GetRequiredService<AuthService>());
+builder.Services.AddScoped<IAccountService>(sp => sp.GetRequiredService<AuthService>());
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 // Google sign-in; off until Google__ClientId is set.
 builder.Services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();

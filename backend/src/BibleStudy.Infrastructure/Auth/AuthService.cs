@@ -13,8 +13,10 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace BibleStudy.Infrastructure.Auth;
 
-public partial class AuthService : IAuthService
+public partial class AuthService : IAuthService, IAccountService
 {
+    public const int MinPasswordLength = 8;
+
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IPasswordHasher _passwordHasher;
@@ -188,6 +190,89 @@ public partial class AuthService : IAuthService
         user.HasOnboarded = true;
         await _userRepository.UpdateAsync(user);
     }
+
+    // ---- The signed-in user's account ----
+
+    public async Task<AccountDto> GetAsync()
+    {
+        var user = await CurrentUserAsync();
+        return new AccountDto(user.Username, user.Email, user.Name,
+            HasPassword: !string.IsNullOrEmpty(user.PasswordHash),
+            GoogleLinked: user.GoogleSubject is not null);
+    }
+
+    public async Task<AuthResponseDto> ChangePasswordAsync(ChangePasswordDto dto)
+    {
+        var user = await CurrentUserAsync();
+        if (!string.IsNullOrEmpty(user.PasswordHash)
+            && (string.IsNullOrEmpty(dto.CurrentPassword) || !_passwordHasher.Verify(dto.CurrentPassword, user.PasswordHash)))
+            throw new UnauthorizedException("Your current password is wrong.");
+        if (string.IsNullOrEmpty(dto.NewPassword) || dto.NewPassword.Length < MinPasswordLength)
+            throw new ArgumentException($"Use at least {MinPasswordLength} characters for your new password.");
+
+        user.PasswordHash = _passwordHasher.Hash(dto.NewPassword);
+        await _userRepository.UpdateAsync(user);
+
+        // A changed password signs out every other device.
+        await _refreshTokenRepository.RevokeAllForUserAsync(user.Id);
+        return await IssueTokensAsync(user);
+    }
+
+    public async Task LinkGoogleAsync(GoogleLoginDto dto)
+    {
+        if (!_google.IsConfigured)
+            throw new InvalidOperationException("Google sign-in is not set up.");
+
+        var user = await CurrentUserAsync();
+        if (user.GoogleSubject is not null)
+            throw new ConflictException("Google is already connected to your account.");
+
+        var identity = await _google.ValidateAsync(dto.IdToken ?? "");
+        if (identity is null)
+            throw new UnauthorizedException("Google sign-in failed. Try again.");
+
+        var owner = await _userRepository.GetByGoogleSubjectAsync(identity.Subject);
+        if (owner is not null)
+            throw new ConflictException("That Google account is already connected to another Selah account.");
+
+        user.GoogleSubject = identity.Subject;
+        await _userRepository.UpdateAsync(user);
+    }
+
+    public async Task UnlinkGoogleAsync()
+    {
+        var user = await CurrentUserAsync();
+        if (user.GoogleSubject is null)
+            return;
+        // Without a password, removing Google would leave no way to sign in.
+        if (string.IsNullOrEmpty(user.PasswordHash))
+            throw new ArgumentException("Set a password before you disconnect Google, so you can still log in.");
+
+        user.GoogleSubject = null;
+        await _userRepository.UpdateAsync(user);
+    }
+
+    // Deletes the account and everything in it (notes, boards, books,
+    // highlights, reading history, sessions) through the database's cascades.
+    public async Task DeleteAsync(DeleteAccountDto dto)
+    {
+        var user = await CurrentUserAsync();
+        if (!string.IsNullOrEmpty(user.PasswordHash))
+        {
+            if (string.IsNullOrEmpty(dto.Password) || !_passwordHasher.Verify(dto.Password, user.PasswordHash))
+                throw new UnauthorizedException("Your password is wrong.");
+        }
+        else if (!string.Equals(dto.ConfirmUsername?.Trim(), user.Username, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Type your username to confirm.");
+        }
+
+        await _userRepository.DeleteAsync(user);
+    }
+
+    private async Task<User> CurrentUserAsync()
+        => await _userRepository.GetByIdAsync(_currentUser.UserId)
+           ?? throw new NotFoundException("Account not found.");
 
     private async Task<AuthResponseDto> IssueTokensAsync(User user)
     {
