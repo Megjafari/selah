@@ -25,8 +25,11 @@ public class AccountTests
         _google.IsConfigured.Returns(true);
         var jwt = Options.Create(new JwtSettings
         {
-            Secret = new string('k', 48), Issuer = "t", Audience = "t",
-            AccessTokenExpiryMinutes = 15, RefreshTokenExpiryDays = 7
+            Secret = new string('k', 48),
+            Issuer = "t",
+            Audience = "t",
+            AccessTokenExpiryMinutes = 15,
+            RefreshTokenExpiryDays = 7
         });
         _service = new AuthService(_users, _tokens, _hasher, jwt, currentUser, _google);
     }
@@ -35,7 +38,9 @@ public class AccountTests
     {
         var user = new User
         {
-            Id = Me, Username = "anna", Email = "anna@example.com",
+            Id = Me,
+            Username = "anna",
+            Email = "anna@example.com",
             PasswordHash = password is null ? "" : _hasher.Hash(password),
             GoogleSubject = google
         };
