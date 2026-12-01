@@ -5,6 +5,7 @@ import { GoogleSignIn } from '../auth/google-sign-in';
 import { authErrorMessage } from '../auth/auth-errors';
 import { environment } from '../../environments/environment';
 import { Account, AccountApi } from './account-api';
+import { Theme, ThemePreference } from '../layout/theme';
 
 @Component({
   selector: 'app-profile',
@@ -19,7 +20,20 @@ export class Profile implements OnInit {
 
   readonly googleEnabled = !!environment.googleClientId;
 
-  isDark = signal(document.documentElement.classList.contains('dark'));
+  protected theme = inject(Theme);
+
+  readonly themeOptions: { value: ThemePreference; label: string }[] = [
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+    { value: 'system', label: 'System' },
+  ];
+
+  readonly categories = [
+    { id: 'appearance', label: 'Appearance' },
+    { id: 'reading', label: 'Reading' },
+    { id: 'account', label: 'Account' },
+    { id: 'danger', label: 'Delete account' },
+  ];
   account = signal<Account | null>(null);
   loadError = signal('');
 
@@ -51,11 +65,8 @@ export class Profile implements OnInit {
     });
   }
 
-  toggleTheme() {
-    const next = !this.isDark();
-    this.isDark.set(next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', next);
+  jumpTo(id: string) {
+    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   logout() {

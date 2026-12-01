@@ -16,7 +16,7 @@
         (click)="setTab($any(option.value))"
         class="rounded-lg px-3 py-1.5"
         [style.background]="tab() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'"
-        [style.color]="tab() === option.value ? '#fff' : 'var(--color-text)'"
+        [style.color]="tab() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'"
       >
         {{ option.label }}
       </button>

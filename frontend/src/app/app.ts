@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   ActivatedRouteSnapshot,
@@ -14,6 +14,7 @@ import { Auth } from './auth/auth';
 import { Layout, Workspace } from './layout/layout';
 import { NavIcon } from './layout/nav-icon';
 import { Logo } from './brand/logo';
+import { Theme } from './layout/theme';
 import { SETTINGS_ITEM, SPACE_ITEMS, WORKSPACES } from './layout/workspaces';
 
 @Component({
@@ -22,9 +23,11 @@ import { SETTINGS_ITEM, SPACE_ITEMS, WORKSPACES } from './layout/workspaces';
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
-export class App implements OnInit {
+export class App {
   protected auth = inject(Auth);
   protected layout = inject(Layout);
+  // Applies the saved theme (or the computer's) and keeps following it.
+  private theme = inject(Theme);
   private router = inject(Router);
 
   readonly workspaces = [WORKSPACES.bible, WORKSPACES.library];
@@ -62,11 +65,6 @@ export class App implements OnInit {
         }
         this.switcherOpen.set(false);
       });
-  }
-
-  ngOnInit() {
-    const dark = localStorage.getItem('theme') === 'dark';
-    document.documentElement.classList.toggle('dark', dark);
   }
 
   // A short delay so passing over the rail on the way elsewhere does not open it.

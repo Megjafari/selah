@@ -3,31 +3,48 @@
 @theme {
   --font-serif: "Georgia", "Cambria", serif;
 
-  /* Light mode — light warm sand */
-  --color-bg: #ddd0b4;
-  --color-surface: #e8dcc4;
-  --color-text: #35291a;
-  --color-muted: #6b5a44;
-  --color-accent: #6f4e37;
-  --color-accent-hover: #5a3e2b;
-  --color-border: #c4b596;
+  /* Light mode: light warm beige with Selah green */
+  --color-bg: #ede6d6;
+  --color-surface: #f6f1e6;
+  --color-text: #2d2a20;
+  --color-muted: #686150;
+  --color-accent: #1f4d2c;
+  --color-accent-hover: #163a21;
+  --color-border: #d8cfba;
+}
+
+:root {
+  /* Text on the accent colour (buttons, selected tabs). */
+  --color-on-accent: #ffffff;
+
+  /* The sidebar is green in both modes. */
+  --sidebar-bg: #24432c;
+  --sidebar-text: #ecefe2;
+  --sidebar-muted: rgb(236 239 226 / 0.62);
+  --sidebar-line: rgb(236 239 226 / 0.14);
+  --sidebar-hover: rgb(255 255 255 / 0.07);
+  --sidebar-raised: rgb(255 255 255 / 0.08);
 }
 
 .dark {
-  /* Dark mode — deep warm black with lighter brown */
+  /* Dark mode: deep warm black, with green instead of brown */
   --color-bg: #1a1613;
   --color-surface: #262019;
   --color-text: #e8ddc9;
   --color-muted: #a1917a;
-  --color-accent: #b08d5b;
-  --color-accent-hover: #c4a06a;
+  --color-accent: #86b98f;
+  --color-accent-hover: #9ccaa4;
   --color-border: #3a3229;
+  --color-on-accent: #10201a;
+
+  --sidebar-bg: #172a1d;
+  --sidebar-line: rgb(236 239 226 / 0.1);
 }
 
 /* The Selah mark and the meaning card: deep green on cream, softened on dark pages. */
 :root {
   --color-logo: #1f4d2c;
-  --meaning-bg: #f5f1d3;
+  --meaning-bg: #f7f3dc;
   --meaning-ink: #1f4d2c;
   --meaning-line: #e4dfb8;
 }
@@ -97,7 +114,7 @@
 .canvas-icon-button-on,
 .canvas-icon-button-on:hover:not(:disabled) {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .canvas-divider {
@@ -159,7 +176,7 @@
 
 .canvas-segmented button.canvas-seg-on {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .canvas-text-button {

@@ -12,7 +12,7 @@
       <button (click)="toggleRead()"
         class="ml-auto rounded-lg px-4 py-2 text-sm transition"
         [style.background]="chapterRead() ? 'var(--color-accent)' : 'var(--color-surface)'"
-        [style.color]="chapterRead() ? '#fff' : 'var(--color-text)'">
+        [style.color]="chapterRead() ? 'var(--color-on-accent)' : 'var(--color-text)'">
         {{ chapterRead() ? '✓ Read' : 'Mark as read' }}
       </button>
     </div>
@@ -32,13 +32,13 @@
             <button (click)="selectTranslation('kjv')"
               class="block w-full text-left px-4 py-2 text-sm whitespace-nowrap hover:opacity-80"
               [style.background]="translation() === 'kjv' ? 'var(--color-accent)' : 'transparent'"
-              [style.color]="translation() === 'kjv' ? '#fff' : 'var(--color-text)'">
+              [style.color]="translation() === 'kjv' ? 'var(--color-on-accent)' : 'var(--color-text)'">
               King James (KJV)
             </button>
             <button (click)="selectTranslation('skb')"
               class="block w-full text-left px-4 py-2 text-sm whitespace-nowrap hover:opacity-80"
               [style.background]="translation() === 'skb' ? 'var(--color-accent)' : 'transparent'"
-              [style.color]="translation() === 'skb' ? '#fff' : 'var(--color-text)'">
+              [style.color]="translation() === 'skb' ? 'var(--color-on-accent)' : 'var(--color-text)'">
               Swedish (SKB)
             </button>
           </div>
@@ -103,7 +103,7 @@
     <span class="text-sm mr-1 w-full text-center" style="color: var(--color-muted)">Verses {{ sel.start }}–{{ sel.end }}</span>
 
     @if (!writingNote()) {
-      <button (click)="createHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Highlight</button>
+      <button (click)="createHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Highlight</button>
       <button (click)="startNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Note</button>
       <button (click)="clearSelection()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Cancel</button>
     } @else {
@@ -138,7 +138,7 @@
       }
       <div class="flex gap-2">
         <button (click)="editingSelectedNote.set(true)" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-bg)">Edit</button>
-        <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+        <button (click)="deleteNote()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Delete</button>
         <button (click)="closeNote()" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
       </div>
     }
@@ -150,7 +150,7 @@
        style="background: var(--color-surface); border: 1px solid var(--color-border)">
     <p class="mb-3">Highlight on verses {{ hl.startVerse }}–{{ hl.endVerse }}</p>
     <div class="flex gap-2">
-      <button (click)="deleteHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: #fff">Delete</button>
+      <button (click)="deleteHighlight()" class="rounded-lg px-3 py-1.5 text-sm" style="background: var(--color-accent); color: var(--color-on-accent)">Delete</button>
       <button (click)="selectedHighlight.set(null)" class="rounded-lg px-3 py-1.5 text-sm" style="color: var(--color-muted)">Close</button>
     </div>
   </div>

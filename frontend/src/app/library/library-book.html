@@ -46,7 +46,7 @@
                     (click)="saveEdit()"
                     [disabled]="!title().trim()"
                     class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-                    style="background: var(--color-accent); color: #fff"
+                    style="background: var(--color-accent); color: var(--color-on-accent)"
                   >
                     Save
                   </button>
@@ -86,7 +86,7 @@
                   [style.background]="
                     b.status === status ? 'var(--color-accent)' : 'var(--color-surface)'
                   "
-                  [style.color]="b.status === status ? '#fff' : 'var(--color-text)'"
+                  [style.color]="b.status === status ? 'var(--color-on-accent)' : 'var(--color-text)'"
                 >
                   {{ STATUS_LABEL[status] }}
                 </button>
@@ -110,7 +110,7 @@
             (click)="openCanvas()"
             [disabled]="openingCanvas()"
             class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-            style="background: var(--color-accent); color: #fff"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
           >
             Open canvas
           </button>
