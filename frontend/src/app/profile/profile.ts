@@ -1,11 +1,15 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { Auth } from '../auth/auth';
 import { GoogleSignIn } from '../auth/google-sign-in';
 import { authErrorMessage } from '../auth/auth-errors';
 import { environment } from '../../environments/environment';
 import { Account, AccountApi } from './account-api';
 import { Theme, ThemePreference } from '../layout/theme';
+
+type Section = 'appearance' | 'reading' | 'account' | 'danger';
 
 @Component({
   selector: 'app-profile',
@@ -17,6 +21,7 @@ export class Profile implements OnInit {
   private auth = inject(Auth);
   private api = inject(AccountApi);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   readonly googleEnabled = !!environment.googleClientId;
 
@@ -28,12 +33,38 @@ export class Profile implements OnInit {
     { value: 'system', label: 'System' },
   ];
 
-  readonly categories = [
-    { id: 'appearance', label: 'Appearance' },
-    { id: 'reading', label: 'Reading' },
-    { id: 'account', label: 'Account' },
-    { id: 'danger', label: 'Delete account' },
+  readonly categories: { id: Section; label: string; icon: string }[] = [
+    {
+      id: 'appearance',
+      label: 'Appearance',
+      icon: 'M12 3a9 9 0 1 0 0 18 2 2 0 0 0 2-2 2 2 0 0 1 2-2h1a4 4 0 0 0 4-4 9 9 0 0 0-9-10zM7.5 11h.01M10.5 7h.01M15.5 8h.01',
+    },
+    {
+      id: 'reading',
+      label: 'Reading',
+      icon: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM4 21.5V5.5',
+    },
+    {
+      id: 'account',
+      label: 'Account',
+      icon: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+    },
+    {
+      id: 'danger',
+      label: 'Delete account',
+      icon: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+    },
   ];
+
+  // The open category, kept in the address (?section=account) so the back
+  // button and links work.
+  private sectionParam = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('section'))), {
+    initialValue: null,
+  });
+  section = computed<Section>(() => {
+    const value = this.sectionParam();
+    return this.categories.some((c) => c.id === value) ? (value as Section) : 'appearance';
+  });
   account = signal<Account | null>(null);
   loadError = signal('');
 
@@ -65,8 +96,12 @@ export class Profile implements OnInit {
     });
   }
 
-  jumpTo(id: string) {
-    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  open(section: Section) {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { section: section === 'appearance' ? null : section },
+      replaceUrl: true,
+    });
   }
 
   logout() {
