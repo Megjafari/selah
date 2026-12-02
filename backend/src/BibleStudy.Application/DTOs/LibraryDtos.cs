@@ -81,3 +81,8 @@ public record UpdateLibraryBookDto(
     string? Authors,
     ReadingStatus Status,
     decimal? Rating);
+
+// About an author, from Wikipedia: a one-line description ("British writer
+// and lay theologian"), the opening of the article, and a photo if there is one.
+// SourceUrl is the article, credited under the text (CC BY-SA).
+public record AuthorInfoDto(string Name, string? Description, string Bio, string? PhotoUrl, string SourceUrl);

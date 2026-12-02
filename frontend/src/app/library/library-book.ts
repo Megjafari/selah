@@ -2,7 +2,9 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  AuthorInfo,
   LibraryApi,
+  authorNames,
   LibraryBook as Book,
   LibraryBookUpdate,
   ReadingStatus,
@@ -52,6 +54,11 @@ export class LibraryBookPage implements OnInit {
   editingNoteId = signal<number | null>(null);
   openingCanvas = signal(false);
 
+  // About the author(s), from Wikipedia, under the description.
+  authorInfo = signal<AuthorInfo[]>([]);
+  openBios = signal<Set<string>>(new Set());
+  private authorsFor = '';
+
   // The description is long; shown clamped until opened.
   descriptionOpen = signal(false);
   private detailsAskedFor = 0;
@@ -73,6 +80,7 @@ export class LibraryBookPage implements OnInit {
       next: (book) => {
         this.book.set(book);
         this.notFound.set(false);
+        this.loadAuthors(book.authors);
       },
       error: () => this.notFound.set(true),
       complete: () => this.loadMissingDetails(id),
@@ -93,6 +101,30 @@ export class LibraryBookPage implements OnInit {
       error: () => {
         // Without a description the page works as before.
       },
+    });
+  }
+
+  private loadAuthors(authors: string | null) {
+    const key = authors ?? '';
+    if (key === this.authorsFor) return;
+    this.authorsFor = key;
+    this.authorInfo.set([]);
+    for (const name of authorNames(authors)) {
+      this.api.author(name).subscribe((info) => {
+        if (!info || this.authorsFor !== key) return;
+        // Two names can lead to the same page.
+        this.authorInfo.update((list) =>
+          list.some((a) => a.sourceUrl === info.sourceUrl) ? list : [...list, info],
+        );
+      });
+    }
+  }
+
+  toggleBio(author: AuthorInfo) {
+    this.openBios.update((open) => {
+      const next = new Set(open);
+      if (!next.delete(author.sourceUrl)) next.add(author.sourceUrl);
+      return next;
     });
   }
 

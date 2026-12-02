@@ -47,10 +47,16 @@ describe('LibraryBookPage', () => {
 
   afterEach(() => http.verify());
 
-  function create(served: object = book) {
+  function create(served: object = book, keepAuthors = false) {
     const fixture = TestBed.createComponent(LibraryBookPage);
     fixture.detectChanges();
     http.expectOne(`${base}/api/library/books/5`).flush(served);
+    // About the author: nothing found, unless a test answers it itself.
+    if (!keepAuthors) {
+      for (const r of http.match((r) => r.url === `${base}/api/library/authors`)) {
+        r.flush('', { status: 404, statusText: 'Not Found' });
+      }
+    }
     http
       .expectOne(
         (r) =>
@@ -96,6 +102,31 @@ describe('LibraryBookPage', () => {
     const fixture = create({ ...book, openLibraryKey: null, googleBooksId: null });
     const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
     expect(buttons.some((b) => b.textContent?.trim() === 'Edit')).toBe(true);
+  });
+
+  it('shows the author from Wikipedia under the description', () => {
+    const fixture = create(book, true);
+    const req = http.expectOne((r) => r.url === `${base}/api/library/authors`);
+    expect(req.request.params.get('name')).toBe('C.S. Lewis');
+    req.flush({
+      name: 'C. S. Lewis',
+      description: 'British writer and lay theologian',
+      bio: 'Clive Staples Lewis was a British writer.',
+      photoUrl: 'https://upload.wikimedia.org/lewis.jpg',
+      sourceUrl: 'https://en.wikipedia.org/wiki/C._S._Lewis',
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const author = el.querySelector('.author')!;
+    expect(el.textContent).toContain('About the author');
+    expect(author.textContent).toContain('British writer and lay theologian');
+    expect(author.querySelector('img')?.getAttribute('src')).toBe(
+      'https://upload.wikimedia.org/lewis.jpg',
+    );
+    expect(author.querySelector('a')?.getAttribute('href')).toBe(
+      'https://en.wikipedia.org/wiki/C._S._Lewis',
+    );
   });
 
   it('looks up the description for a book saved without one', () => {

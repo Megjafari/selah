@@ -10,14 +10,15 @@
   @if (notFound()) {
     <p style="color: var(--color-muted)">This book is not in your library.</p>
   } @else if (book(); as b) {
-    <!-- The book: cover on the left, everything about it on the right.
-         On phones the details run under the cover and title. -->
+    <!-- The book: cover on the left, everything about it and its notes on the
+         right. From tablets up the cover and rating stay put while the right
+         side scrolls. On phones the details run under the cover and title. -->
     <section
       class="grid grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] gap-x-4 sm:gap-x-8 gap-y-5 items-start"
       aria-label="About the book"
     >
       <!-- Cover, and under it (from tablets up) the rating -->
-      <div class="sm:row-span-2 space-y-3">
+      <div class="sm:row-span-2 space-y-3 sm:sticky sm:top-6">
         <app-book-cover
           class="block w-full aspect-[2/3] drop-shadow-md"
           [coverId]="b.coverId"
@@ -205,7 +206,125 @@
           </section>
         }
 
+        @if (authorInfo().length > 0) {
+          <section aria-labelledby="about-author" class="space-y-4 max-w-prose">
+            <h2 id="about-author" class="text-sm font-semibold" style="color: var(--color-muted)">
+              {{ authorInfo().length > 1 ? 'About the authors' : 'About the author' }}
+            </h2>
+            @for (author of authorInfo(); track author.sourceUrl) {
+              <article class="author">
+                @if (author.photoUrl) {
+                  <img
+                    class="author-photo"
+                    [src]="author.photoUrl"
+                    alt=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                  />
+                } @else {
+                  <span class="author-photo author-initial" aria-hidden="true">{{
+                    author.name.charAt(0)
+                  }}</span>
+                }
+                <div class="min-w-0 space-y-1">
+                  <h3 class="font-semibold leading-tight">{{ author.name }}</h3>
+                  @if (author.description) {
+                    <p class="text-xs" style="color: var(--color-muted)">
+                      {{ author.description }}
+                    </p>
+                  }
+                  <p
+                    class="text-sm leading-relaxed pt-1"
+                    [class.line-clamp-4]="!openBios().has(author.sourceUrl)"
+                  >
+                    {{ author.bio }}
+                  </p>
+                  <p class="flex flex-wrap gap-x-3 text-xs" style="color: var(--color-muted)">
+                    @if (author.bio.length > 280) {
+                      <button
+                        type="button"
+                        class="underline"
+                        (click)="toggleBio(author)"
+                        [attr.aria-expanded]="openBios().has(author.sourceUrl)"
+                      >
+                        {{ openBios().has(author.sourceUrl) ? 'Show less' : 'Read more' }}
+                      </button>
+                    }
+                    <a
+                      [href]="author.sourceUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="hover:underline"
+                      >From Wikipedia ↗</a
+                    >
+                  </p>
+                </div>
+              </article>
+            }
+          </section>
+        }
+
         <button type="button" (click)="remove()" class="remove-link">Remove from library</button>
+
+        <!-- Notes under the details; the cover stays put beside them -->
+        <section
+          id="notes"
+          class="space-y-4 pt-6"
+          style="border-top: 1px solid var(--color-border)"
+          aria-label="Notes on this book"
+        >
+          <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
+            Notes and quotes
+            @if (b.noteCount > 0) {
+              <span class="font-normal">· {{ b.noteCount }}</span>
+            }
+          </h2>
+
+          @if (creating()) {
+            <section
+              class="rounded-xl p-4"
+              style="background: var(--color-surface)"
+              aria-label="New note"
+            >
+              <app-note-editor
+                workspace="library"
+                [presetLibraryBookId]="b.id"
+                (saved)="onNoteSaved()"
+                (cancelled)="creating.set(false)"
+              />
+            </section>
+          }
+
+          @if (notes().length === 0 && !creating()) {
+            <p style="color: var(--color-muted)">
+              No notes yet. Keep a quote or a thought, and where in the book it was.
+            </p>
+          }
+
+          <div class="grid gap-3 lg:grid-cols-2 items-start">
+            @for (note of notes(); track note.id) {
+              @if (editingNoteId() === note.id) {
+                <section
+                  class="rounded-xl p-4 lg:col-span-2"
+                  style="background: var(--color-surface)"
+                  aria-label="Edit note"
+                >
+                  <app-note-editor
+                    [note]="note"
+                    (saved)="onNoteSaved()"
+                    (cancelled)="editingNoteId.set(null)"
+                  />
+                </section>
+              } @else {
+                <app-note-card
+                  [note]="note"
+                  (edit)="editingNoteId.set($event.id); creating.set(false)"
+                  (delete)="deleteNote($event)"
+                />
+              }
+            }
+          </div>
+        </section>
       </div>
     </section>
 
@@ -219,65 +338,5 @@
         </span>
       }
     </ng-template>
-
-    <!-- Notes under the book, two columns on wide screens -->
-    <section
-      id="notes"
-      class="space-y-4 pt-6"
-      style="border-top: 1px solid var(--color-border)"
-      aria-label="Notes on this book"
-    >
-      <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
-        Notes and quotes
-        @if (b.noteCount > 0) {
-          <span class="font-normal">· {{ b.noteCount }}</span>
-        }
-      </h2>
-
-      @if (creating()) {
-        <section
-          class="rounded-xl p-4"
-          style="background: var(--color-surface)"
-          aria-label="New note"
-        >
-          <app-note-editor
-            workspace="library"
-            [presetLibraryBookId]="b.id"
-            (saved)="onNoteSaved()"
-            (cancelled)="creating.set(false)"
-          />
-        </section>
-      }
-
-      @if (notes().length === 0 && !creating()) {
-        <p style="color: var(--color-muted)">
-          No notes yet. Keep a quote or a thought, and where in the book it was.
-        </p>
-      }
-
-      <div class="grid gap-3 lg:grid-cols-2 items-start">
-        @for (note of notes(); track note.id) {
-          @if (editingNoteId() === note.id) {
-            <section
-              class="rounded-xl p-4 lg:col-span-2"
-              style="background: var(--color-surface)"
-              aria-label="Edit note"
-            >
-              <app-note-editor
-                [note]="note"
-                (saved)="onNoteSaved()"
-                (cancelled)="editingNoteId.set(null)"
-              />
-            </section>
-          } @else {
-            <app-note-card
-              [note]="note"
-              (edit)="editingNoteId.set($event.id); creating.set(false)"
-              (delete)="deleteNote($event)"
-            />
-          }
-        }
-      </div>
-    </section>
   }
 </div>

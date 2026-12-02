@@ -16,11 +16,14 @@ namespace BibleStudy.Api.Controllers;
 public class LibraryController : ControllerBase
 {
     private readonly ILibraryService _library;
+    private readonly IAuthorInfoProvider _authors;
     private readonly ILogger<LibraryController> _logger;
 
-    public LibraryController(ILibraryService library, ILogger<LibraryController> logger)
+    public LibraryController(
+        ILibraryService library, IAuthorInfoProvider authors, ILogger<LibraryController> logger)
     {
         _library = library;
+        _authors = authors;
         _logger = logger;
     }
 
@@ -114,6 +117,25 @@ public class LibraryController : ControllerBase
         [FromQuery] int? from = null, [FromQuery] int? to = null, [FromQuery] string? sort = null)
         => HandleLookup<DiscoverPageDto>(async () => Ok(await _library.DiscoverAllAsync(
             categoryId, page, publisher, from, to, string.Equals(sort, "newest", StringComparison.OrdinalIgnoreCase))));
+
+    // About an author: ?name=C. S. Lewis. 404 when Wikipedia has no writer by that name.
+    [HttpGet("authors")]
+    [EnableRateLimiting("library-search")]
+    public async Task<ActionResult<AuthorInfoDto>> Author([FromQuery] string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
+            return BadRequest("Give an author's name of at most 120 characters.");
+        try
+        {
+            var author = await _authors.FindAsync(name);
+            return author is null ? NotFound() : Ok(author);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            _logger.LogWarning(ex, "Author lookup failed");
+            return StatusCode(StatusCodes.Status502BadGateway, "Author details are unavailable right now.");
+        }
+    }
 
     // Like Handle, and answers 502 when the book service is down.
     private async Task<ActionResult<T>> HandleLookup<T>(Func<Task<ActionResult<T>>> action)
