@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BookSearchResult, LibraryApi, LibraryBook, fromSearchResult } from './library-api';
 import { BookCover } from './book-cover';
@@ -65,7 +65,9 @@ import { BookCover } from './book-cover';
         </div>
       </div>
       @if (book().description) {
-        <p class="mt-5 text-sm leading-relaxed whitespace-pre-line overflow-y-auto min-h-0">
+        <p
+          class="mt-5 text-sm leading-relaxed whitespace-pre-line overflow-y-auto overscroll-contain min-h-0"
+        >
           {{ book().description }}
         </p>
       }
@@ -76,7 +78,10 @@ import { BookCover } from './book-cover';
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: rgb(0 0 0 / 0.35);
+      background: rgb(0 0 0 / 0.3);
+      /* A light blur: the page is still there, but out of focus. */
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       animation: fade-in 160ms ease;
     }
 
@@ -144,6 +149,10 @@ export class BookSheet {
   adding = signal(false);
   error = signal('');
 
+  constructor() {
+    lockPageScroll(inject(DestroyRef));
+  }
+
   authors(): string {
     return this.book().authors.join(', ') || 'Unknown author';
   }
@@ -167,4 +176,18 @@ export class BookSheet {
       },
     });
   }
+}
+
+// While the sheet is open the page behind it stays still. The scrollbar's
+// width is kept as padding so the page doesn't jump sideways.
+function lockPageScroll(destroyRef: DestroyRef) {
+  const root = document.documentElement;
+  const before = { overflow: root.style.overflow, paddingRight: root.style.paddingRight };
+  const scrollbar = window.innerWidth - root.clientWidth;
+  root.style.overflow = 'hidden';
+  if (scrollbar > 0) root.style.paddingRight = `${scrollbar}px`;
+  destroyRef.onDestroy(() => {
+    root.style.overflow = before.overflow;
+    root.style.paddingRight = before.paddingRight;
+  });
 }
