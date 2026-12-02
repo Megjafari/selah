@@ -9,6 +9,10 @@ import {
   containsPoint,
   hitElement,
   scaleText,
+  scaleStroke,
+  simplify,
+  strokeElement,
+  strokePath,
   squareFromPoints,
   withDefaults,
 } from './canvas-elements';
@@ -132,5 +136,84 @@ describe('CanvasHistory', () => {
 
     history.record(s1);
     expect(history.canRedo).toBe(false);
+  });
+});
+
+describe('pen strokes', () => {
+  const pen = { ...DEFAULT_STYLE, stroke: 'red' as const, strokeWidth: 8 as const };
+
+  it('frames the points and stores them relative to the corner', () => {
+    const s = strokeElement(
+      's',
+      [
+        { x: 10, y: 20 },
+        { x: 60, y: 30 },
+        { x: 40, y: 80 },
+      ],
+      pen,
+      3,
+    );
+
+    expect(s).toMatchObject({ type: 'draw', x: 10, y: 20, width: 50, height: 60, z: 3 });
+    expect(s.data.points).toEqual([0, 0, 50, 10, 30, 60]);
+    expect(s.data).toMatchObject({ stroke: 'red', strokeWidth: 8 });
+  });
+
+  it('gives a single dot a frame of at least 1', () => {
+    const s = strokeElement('s', [{ x: 5, y: 5 }], pen, 1);
+
+    expect(s).toMatchObject({ width: 1, height: 1 });
+    expect(strokePath(s.data.points)).toMatch(/^M0 0l/);
+  });
+
+  it('drops points that lie on a straight line', () => {
+    const line = Array.from({ length: 50 }, (_, i) => ({ x: i, y: i * 2 }));
+    expect(simplify(line, 0.5)).toEqual([line[0], line[49]]);
+  });
+
+  it('thins out a very long stroke so it fits what the server keeps', () => {
+    const wiggle = Array.from({ length: 6000 }, (_, i) => ({
+      x: i * 0.7,
+      y: Math.sin(i / 3) * 40,
+    }));
+    const s = strokeElement('s', wiggle, pen, 1);
+
+    expect(JSON.stringify(s.data).length).toBeLessThan(20_000);
+  });
+
+  it('stretches the points with its frame', () => {
+    const s = strokeElement(
+      's',
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 50 },
+      ],
+      pen,
+      1,
+    );
+    const scaled = scaleStroke(s, { x: 0, y: 0, width: 200, height: 25 });
+
+    expect(scaled.data!.points).toEqual([0, 0, 200, 25]);
+  });
+
+  it('is hit near the line, allowing for its thickness, but not inside its frame', () => {
+    const s = strokeElement(
+      's',
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 100 },
+      ],
+      pen,
+      1,
+    );
+
+    expect(hitElement(s, { x: 50, y: 56 }, 2)).toBe(true);
+    expect(hitElement(s, { x: 90, y: 10 }, 2)).toBe(false);
+    expect(containsPoint(s, { x: 90, y: 10 }, 2)).toBe(false);
+  });
+
+  it('draws a smooth path through the points', () => {
+    expect(strokePath([0, 0, 10, 0, 20, 10, 30, 10])).toBe('M0 0Q10 0 15 5Q20 10 25 10L30 10');
+    expect(strokePath([])).toBe('');
   });
 });

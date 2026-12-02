@@ -327,6 +327,51 @@ describe('BoardCanvas', () => {
       expect(canvas.elements().get('b')).toMatchObject({ x: 250, y: 20 });
     });
 
+    it('draws with the pen in the chosen colour and thickness, and keeps the pen', () => {
+      vi.useFakeTimers();
+      const fixture = create([], []);
+      const canvas = fixture.componentInstance;
+      canvas.setTool('draw');
+      fixture.detectChanges();
+      expect(canvas.penPanel()).toBe(true);
+      canvas.applyStyle({ stroke: 'blue', strokeWidth: 16 });
+
+      const viewport = viewportOf(fixture);
+      viewport.dispatchEvent(pointer('pointerdown', 20, 30));
+      viewport.dispatchEvent(pointer('pointermove', 60, 50));
+      viewport.dispatchEvent(pointer('pointermove', 100, 40));
+      viewport.dispatchEvent(pointer('pointerup', 100, 40));
+      fixture.detectChanges();
+
+      const [el] = [...canvas.elements().values()];
+      expect(el).toMatchObject({ type: 'draw', x: 20, y: 30, width: 80, height: 20 });
+      expect(el.data).toMatchObject({ stroke: 'blue', strokeWidth: 16 });
+      expect(el.data.points).toEqual([0, 0, 40, 20, 80, 10]);
+      expect(canvas.tool()).toBe('draw');
+      expect(canvas.selection().size).toBe(0);
+      expect(canvas.style().stroke).toBe('ink');
+      const path = (fixture.nativeElement as HTMLElement).querySelector('.canvas-el path')!;
+      expect(path.getAttribute('stroke-width')).toBe('16');
+
+      vi.advanceTimersByTime(600);
+      expect(savedElements().upserts).toMatchObject([{ id: el.id, type: 'draw' }]);
+
+      canvas.undo();
+      expect(canvas.elements().size).toBe(0);
+    });
+
+    it('does not start editing text on a pen stroke', () => {
+      const stroke: CanvasElement = {
+        ...rect('s'),
+        type: 'draw',
+        data: { ...DEFAULT_STYLE, text: '', points: [0, 0, 100, 50] },
+      };
+      const fixture = create([], [], [stroke]);
+      fixture.componentInstance.startEditing('s');
+
+      expect(fixture.componentInstance.editingId()).toBeNull();
+    });
+
     it('resizes from a corner handle', () => {
       const fixture = create([], [], [rect('a', 0, 0)]);
       const canvas = fixture.componentInstance;

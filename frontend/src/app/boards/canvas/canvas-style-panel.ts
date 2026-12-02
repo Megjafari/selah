@@ -8,10 +8,18 @@ import {
   FillName,
   FontSize,
   StrokeStyle,
+  StrokeWidth,
   TextAlign,
   fillVar,
   strokeVar,
 } from './canvas-elements';
+
+interface Width {
+  value: StrokeWidth;
+  label: string;
+  // Line width in the button's picture.
+  icon: number;
+}
 
 // Colour, fill, line and text size for new elements or the selected ones.
 @Component({
@@ -19,7 +27,7 @@ import {
   template: `
     <div class="canvas-panel p-3 space-y-3 w-52" role="group" aria-label="Style">
       <fieldset>
-        <legend class="canvas-legend">{{ showFill() ? 'Line' : 'Colour' }}</legend>
+        <legend class="canvas-legend">{{ showFill() && !pen() ? 'Line' : 'Colour' }}</legend>
         <div class="flex flex-wrap gap-1.5">
           @for (c of colors; track c) {
             <button
@@ -55,11 +63,13 @@ import {
             }
           </div>
         </fieldset>
+      }
 
+      @if (showFill() || pen()) {
         <fieldset>
           <legend class="canvas-legend">Thickness</legend>
           <div class="canvas-segmented">
-            @for (w of widths; track w.value) {
+            @for (w of pen() ? penWidths : widths; track w.value) {
               <button
                 type="button"
                 [class.canvas-seg-on]="value().strokeWidth === w.value"
@@ -75,7 +85,7 @@ import {
                     x2="21"
                     y2="6"
                     stroke="currentColor"
-                    [attr.stroke-width]="w.value + 0.5"
+                    [attr.stroke-width]="w.icon"
                     stroke-linecap="round"
                   />
                 </svg>
@@ -83,7 +93,9 @@ import {
             }
           </div>
         </fieldset>
+      }
 
+      @if (showFill()) {
         <fieldset>
           <legend class="canvas-legend">Line style</legend>
           <div class="canvas-segmented">
@@ -114,52 +126,54 @@ import {
         </fieldset>
       }
 
-      <fieldset>
-        <legend class="canvas-legend">Text size</legend>
-        <div class="canvas-segmented">
-          @for (f of fontSizes; track f.value) {
-            <button
-              type="button"
-              [class.canvas-seg-on]="value().fontSize === f.value && !value().fontPx"
-              [attr.aria-pressed]="value().fontSize === f.value && !value().fontPx"
-              [attr.aria-label]="f.label"
-              [title]="f.label"
-              (click)="change.emit({ fontSize: f.value })"
-            >
-              {{ f.short }}
-            </button>
-          }
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend class="canvas-legend">Align text</legend>
-        <div class="canvas-segmented">
-          @for (a of aligns; track a.value) {
-            <button
-              type="button"
-              [class.canvas-seg-on]="align() === a.value"
-              [attr.aria-pressed]="align() === a.value"
-              [attr.aria-label]="a.label"
-              [title]="a.label"
-              (click)="change.emit({ textAlign: a.value })"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                aria-hidden="true"
+      @if (!pen()) {
+        <fieldset>
+          <legend class="canvas-legend">Text size</legend>
+          <div class="canvas-segmented">
+            @for (f of fontSizes; track f.value) {
+              <button
+                type="button"
+                [class.canvas-seg-on]="value().fontSize === f.value && !value().fontPx"
+                [attr.aria-pressed]="value().fontSize === f.value && !value().fontPx"
+                [attr.aria-label]="f.label"
+                [title]="f.label"
+                (click)="change.emit({ fontSize: f.value })"
               >
-                <path [attr.d]="a.path" />
-              </svg>
-            </button>
-          }
-        </div>
-      </fieldset>
+                {{ f.short }}
+              </button>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="canvas-legend">Align text</legend>
+          <div class="canvas-segmented">
+            @for (a of aligns; track a.value) {
+              <button
+                type="button"
+                [class.canvas-seg-on]="align() === a.value"
+                [attr.aria-pressed]="align() === a.value"
+                [attr.aria-label]="a.label"
+                [title]="a.label"
+                (click)="change.emit({ textAlign: a.value })"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path [attr.d]="a.path" />
+                </svg>
+              </button>
+            }
+          </div>
+        </fieldset>
+      }
 
       @if (hasSelection()) {
         <fieldset>
@@ -207,6 +221,8 @@ export class CanvasStylePanel {
   // fontPx: a text size made by scaling a text box, which none of S/M/L/XL is.
   value = input.required<ElementStyle & { fontPx?: number }>();
   showFill = input(true);
+  // Only pen strokes: colour and the pen's thicknesses, no text options.
+  pen = input(false);
   // How text lines up now (the default depends on text box or shape).
   align = input<TextAlign>('left');
   hasSelection = input(false);
@@ -222,10 +238,16 @@ export class CanvasStylePanel {
   readonly strokeVar = (c: ColorName) => strokeVar(c);
   readonly fillVar = (f: FillName) => fillVar(f);
 
-  readonly widths: { value: 1 | 2 | 4; label: string }[] = [
-    { value: 1, label: 'Thin' },
-    { value: 2, label: 'Medium' },
-    { value: 4, label: 'Thick' },
+  readonly widths: Width[] = [
+    { value: 1, label: 'Thin', icon: 1.5 },
+    { value: 2, label: 'Medium', icon: 2.5 },
+    { value: 4, label: 'Thick', icon: 4.5 },
+  ];
+  readonly penWidths: Width[] = [
+    { value: 2, label: 'Fine', icon: 1.5 },
+    { value: 4, label: 'Medium', icon: 3 },
+    { value: 8, label: 'Bold', icon: 5.5 },
+    { value: 16, label: 'Marker', icon: 9 },
   ];
   readonly strokeStyles: { value: StrokeStyle; label: string; dash: string | null }[] = [
     { value: 'solid', label: 'Solid', dash: null },

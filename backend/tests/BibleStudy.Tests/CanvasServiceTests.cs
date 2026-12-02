@@ -148,6 +148,19 @@ public class CanvasServiceTests
     }
 
     [Fact]
+    public async Task SaveElementsAsync_AcceptsPenStrokes()
+    {
+        var id = Guid.NewGuid();
+        var stroke = Rect(id, data: "{\"stroke\":\"red\",\"strokeWidth\":8,\"points\":[0,0,12.5,4,30,20]}")
+            with
+        { Type = CanvasElementType.Draw };
+
+        await _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto([stroke]));
+
+        _elements.Received(1).Add(Arg.Is<CanvasElement>(e => e.Id == id && e.Type == CanvasElementType.Draw));
+    }
+
+    [Fact]
     public async Task SaveElementsAsync_RejectsUnknownTypes()
     {
         var bad = Rect() with { Type = (CanvasElementType)42 };

@@ -1,11 +1,13 @@
-// Free-form elements drawn on a board's canvas (shapes and text), next to
+// Free-form elements drawn on a board's canvas (shapes, text and pen
+// strokes), next to
 // the note cards. Elements are immutable: every change makes a new object,
 // so undo, redo and "what changed since the last save" are cheap to work out.
 
-export type ElementType = 'text' | 'rectangle' | 'ellipse' | 'diamond';
+export type ElementType = 'text' | 'rectangle' | 'ellipse' | 'diamond' | 'draw';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type FontSize = 'sm' | 'md' | 'lg' | 'xl';
 export type TextAlign = 'left' | 'center' | 'right';
+export type StrokeWidth = 1 | 2 | 4 | 8 | 16;
 
 // Colours are stored by name so they follow the light or dark theme.
 export type ColorName = 'ink' | 'brown' | 'red' | 'blue' | 'green' | 'gold';
@@ -14,7 +16,8 @@ export type FillName = 'none' | ColorName;
 export interface ElementStyle {
   stroke: ColorName;
   fill: FillName;
-  strokeWidth: 1 | 2 | 4;
+  // Shapes use 1, 2 or 4; the pen also 8 and 16.
+  strokeWidth: StrokeWidth;
   strokeStyle: StrokeStyle;
   fontSize: FontSize;
   // Unset: text boxes are left-aligned, text in a shape is centred.
@@ -26,6 +29,8 @@ export interface ElementData extends ElementStyle {
   // Exact text size after scaling a text box from a corner; otherwise the
   // size comes from fontSize.
   fontPx?: number;
+  // A pen stroke: x,y pairs relative to the element's corner.
+  points?: number[];
 }
 
 export interface CanvasElement {
@@ -72,6 +77,12 @@ export const FONT_PX: Record<FontSize, number> = { sm: 14, md: 18, lg: 26, xl: 3
 export const MIN_FONT_PX = 6;
 export const MAX_FONT_PX = 400;
 export const LINE_HEIGHT = 1.4;
+
+// The pen remembers its own colour and thickness, apart from shapes.
+export const DEFAULT_PEN: Pick<ElementStyle, 'stroke' | 'strokeWidth'> = {
+  stroke: 'ink',
+  strokeWidth: 4,
+};
 
 export function textAlignOf(el: Pick<CanvasElement, 'type' | 'data'>): TextAlign {
   return el.data.textAlign ?? (el.type === 'text' ? 'left' : 'center');
@@ -274,6 +285,7 @@ export function withDefaults(el: CanvasElement): CanvasElement {
 // for text, a filled shape or a shape with text, anywhere inside it. An
 // empty, unfilled shape lets clicks through to whatever is underneath.
 export function hitElement(el: CanvasElement, p: Point, tolerance: number): boolean {
+  if (el.type === 'draw') return onStroke(el, p, tolerance);
   if (el.type === 'text') return insideRect(el, p, tolerance);
   const solid = el.data.fill !== 'none' || el.data.text.trim() !== '';
   return edgeDistance(el, p) <= tolerance || (solid && isInside(el, p));
@@ -281,6 +293,7 @@ export function hitElement(el: CanvasElement, p: Point, tolerance: number): bool
 
 // Whether the point is inside the element's shape (or on its outline).
 export function containsPoint(el: CanvasElement, p: Point, tolerance = 0): boolean {
+  if (el.type === 'draw') return onStroke(el, p, tolerance);
   if (el.type === 'text' || el.type === 'rectangle') return insideRect(el, p, tolerance);
   return isInside(el, p) || edgeDistance(el, p) <= tolerance;
 }
@@ -332,4 +345,126 @@ function edgeDistance(el: CanvasElement, p: Point): number {
       return Math.hypot(Math.max(ox, 0), Math.max(oy, 0));
     }
   }
+}
+
+// ---- Pen strokes ----
+
+// Whether the point is on the stroke, allowing for its thickness.
+function onStroke(el: CanvasElement, p: Point, tolerance: number): boolean {
+  const pts = el.data.points ?? [];
+  const reach = tolerance + el.data.strokeWidth / 2;
+  const x = p.x - el.x;
+  const y = p.y - el.y;
+  if (pts.length === 2) return Math.hypot(x - pts[0], y - pts[1]) <= reach;
+  for (let i = 2; i < pts.length; i += 2) {
+    const d = segmentDistance(x, y, pts[i - 2], pts[i - 1], pts[i], pts[i + 1]);
+    if (d <= reach) return true;
+  }
+  return false;
+}
+
+function segmentDistance(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+// Room for the points in the element's data; the server allows 20,000
+// characters for all of it.
+const MAX_POINTS_CHARS = 16_000;
+
+// A pen stroke through world points: the element frames the points, which
+// are stored relative to its corner, thinned out so long strokes still fit.
+export function strokeElement(
+  id: string,
+  world: Point[],
+  style: ElementStyle,
+  z: number,
+): CanvasElement {
+  let kept = world;
+  for (let tolerance = 0.4; ; tolerance *= 2) {
+    kept = simplify(world, tolerance);
+    if (kept.length * 14 <= MAX_POINTS_CHARS || tolerance > 64) break;
+  }
+  const minX = Math.min(...kept.map((p) => p.x));
+  const minY = Math.min(...kept.map((p) => p.y));
+  const maxX = Math.max(...kept.map((p) => p.x));
+  const maxY = Math.max(...kept.map((p) => p.y));
+  const x = round1(minX);
+  const y = round1(minY);
+  return {
+    id,
+    type: 'draw',
+    x,
+    y,
+    width: Math.max(1, round1(maxX - minX)),
+    height: Math.max(1, round1(maxY - minY)),
+    z,
+    data: { ...style, text: '', points: kept.flatMap((p) => [round1(p.x - x), round1(p.y - y)]) },
+  };
+}
+
+// The stroke stretched to a new frame (when its frame is resized).
+export function scaleStroke(start: CanvasElement, rect: Rect): Partial<CanvasElement> {
+  const sx = rect.width / start.width;
+  const sy = rect.height / start.height;
+  const points = (start.data.points ?? []).map((n, i) => round1(n * (i % 2 === 0 ? sx : sy)));
+  return { ...rect, data: { ...start.data, points } };
+}
+
+// A smooth SVG path through the points: curves via the midpoints.
+export function strokePath(points: number[] | undefined): string {
+  const pts = points ?? [];
+  if (pts.length < 2) return '';
+  const [x0, y0] = pts;
+  if (pts.length === 2) return `M${x0} ${y0}l0.01 0`;
+  if (pts.length === 4) return `M${x0} ${y0}L${pts[2]} ${pts[3]}`;
+  let d = `M${x0} ${y0}`;
+  for (let i = 2; i < pts.length - 2; i += 2) {
+    const mx = round1((pts[i] + pts[i + 2]) / 2);
+    const my = round1((pts[i + 1] + pts[i + 3]) / 2);
+    d += `Q${pts[i]} ${pts[i + 1]} ${mx} ${my}`;
+  }
+  return d + `L${pts[pts.length - 2]} ${pts[pts.length - 1]}`;
+}
+
+// Ramer-Douglas-Peucker: drops points that lie within `tolerance` of the
+// line between their neighbours.
+export function simplify(points: Point[], tolerance: number): Point[] {
+  if (points.length <= 2) return points;
+  const keep = new Array<boolean>(points.length).fill(false);
+  keep[0] = keep[points.length - 1] = true;
+  const stack: [number, number][] = [[0, points.length - 1]];
+  while (stack.length > 0) {
+    const [first, last] = stack.pop()!;
+    let worst = 0;
+    let index = -1;
+    const a = points[first];
+    const b = points[last];
+    for (let i = first + 1; i < last; i++) {
+      const d = segmentDistance(points[i].x, points[i].y, a.x, a.y, b.x, b.y);
+      if (d > worst) {
+        worst = d;
+        index = i;
+      }
+    }
+    if (index !== -1 && worst > tolerance) {
+      keep[index] = true;
+      stack.push([first, index], [index, last]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
 }
