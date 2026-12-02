@@ -37,6 +37,8 @@ export class LibraryBrowse implements OnInit {
   page = signal(0);
   hasMore = signal(false);
   loading = signal(false);
+  // New filters are loading over the books still shown.
+  replacing = signal(false);
   error = signal('');
 
   books = signal<LibraryBook[]>([]);
@@ -135,7 +137,8 @@ export class LibraryBrowse implements OnInit {
       this.publishers.set([]);
     }
     this.filters.set(next);
-    this.results.set([]);
+    // The books shown stay (dimmed) until the new ones arrive.
+    this.replacing.set(this.results().length > 0);
     this.load(0);
   }
 
@@ -159,11 +162,17 @@ export class LibraryBrowse implements OnInit {
       next: (res) => {
         this.page.set(page);
         this.hasMore.set(res.hasMore);
-        const seen = new Set(this.results().map(resultKey));
-        this.results.update((list) => [
-          ...list,
-          ...res.books.filter((b) => !seen.has(resultKey(b))),
-        ]);
+        if (page === 0) {
+          // A new search: swap the books shown for these.
+          this.replacing.set(false);
+          this.results.set(dedupe(res.books));
+        } else {
+          const seen = new Set(this.results().map(resultKey));
+          this.results.update((list) => [
+            ...list,
+            ...res.books.filter((b) => !seen.has(resultKey(b))),
+          ]);
+        }
         this.notePublishers(res.books);
 
         const gained = this.results().length - (extra === 0 ? before : this.startCount);
@@ -182,6 +191,10 @@ export class LibraryBrowse implements OnInit {
       },
       error: () => {
         this.loading.set(false);
+        if (page === 0) {
+          this.replacing.set(false);
+          this.results.set([]);
+        }
         this.error.set("Couldn't load these books right now.");
       },
     });
@@ -207,4 +220,9 @@ export class LibraryBrowse implements OnInit {
   onAdded(book: LibraryBook) {
     this.books.update((books) => [book, ...books]);
   }
+}
+
+function dedupe(books: BookSearchResult[]): BookSearchResult[] {
+  const seen = new Set<string>();
+  return books.filter((b) => !seen.has(resultKey(b)) && !!seen.add(resultKey(b)));
 }

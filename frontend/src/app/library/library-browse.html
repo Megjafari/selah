@@ -127,9 +127,14 @@
   }
 
   @if (results().length > 0) {
-    <ul class="book-grid" aria-label="Books">
-      @for (book of results(); track resultKey(book)) {
-        <li>
+    <ul
+      class="book-grid"
+      aria-label="Books"
+      [class.stale]="replacing()"
+      [attr.aria-busy]="replacing()"
+    >
+      @for (book of results(); track resultKey(book); let i = $index) {
+        <li class="grid-item" [style.--i]="i % 40">
           <button
             type="button"
             class="grid-book"
@@ -160,7 +165,7 @@
     </ul>
   }
 
-  @if (loading()) {
+  @if (loading() && !replacing()) {
     <div class="book-grid" aria-hidden="true">
       @for (s of skeletons; track s) {
         <div>

@@ -105,6 +105,28 @@
   }
 }
 
+/* New books rise in, one after another; old ones dim while new filters load. */
+.book-grid {
+  transition: opacity 200ms ease;
+}
+
+.book-grid.stale {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.grid-item {
+  animation: book-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 20) * 18ms);
+}
+
+@keyframes book-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 .grid-book {
   display: block;
   width: 100%;
@@ -127,7 +149,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .grid-item {
+    animation: none;
+  }
+
   .grid-book,
+  .book-grid,
   .back-btn,
   .segmented button {
     transition: none;

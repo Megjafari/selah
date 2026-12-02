@@ -141,4 +141,27 @@ describe('LibraryBrowse', () => {
     expect(el.textContent).toContain('Emma');
     expect(el.textContent).toContain('Dracula');
   });
+
+  it('keeps the books shown, dimmed, until a new category has loaded', () => {
+    const { fixture, el } = create();
+    pageRequest('classics').flush({
+      books: [book('a1', 'Dracula', 'Penguin', 2003)],
+      hasMore: false,
+    });
+    fixture.detectChanges();
+
+    params.next({ category: 'theology' });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Dracula');
+    expect(el.querySelector('.book-grid.stale')).not.toBeNull();
+
+    pageRequest('theology').flush({
+      books: [book('t1', 'Knowing God', 'IVP', 1973)],
+      hasMore: false,
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Knowing God');
+    expect(el.textContent).not.toContain('Dracula');
+    expect(el.querySelector('.book-grid.stale')).toBeNull();
+  });
 });
