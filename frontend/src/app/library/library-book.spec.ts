@@ -73,6 +73,13 @@ describe('LibraryBookPage', () => {
     );
     expect(text).toContain('Mere Christianity');
     expect(text).toContain('C.S. Lewis');
+    const status = el.querySelector<HTMLSelectElement>('.status-select select')!;
+    expect(status.value).toBe('reading');
+    expect([...status.options].map((o) => o.text.trim())).toEqual([
+      'Reading',
+      'Want to read',
+      'Finished',
+    ]);
     expect(facts).toEqual(['Published 1952', 'Publisher HarperOne', 'Category Religion']);
     expect(text).toContain('About this book');
     expect(text).toContain('On what Christians have always believed.');

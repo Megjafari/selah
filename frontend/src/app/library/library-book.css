@@ -24,3 +24,61 @@
   font-size: 0.9375rem;
   overflow-wrap: anywhere;
 }
+
+/* Reading status: a dropdown that shows the chosen one as a pill. */
+.status-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-on-accent);
+}
+
+.status-select select {
+  appearance: none;
+  height: 2.25rem;
+  padding: 0 2.25rem 0 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  color: inherit;
+  background: var(--color-accent);
+  border: none;
+  transition: filter 150ms ease;
+}
+
+.status-select select:hover {
+  filter: brightness(1.06);
+}
+
+.status-select select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Want to read is quieter than reading or finished. */
+.status-select[data-status='wantToRead'] {
+  color: var(--color-text);
+}
+
+.status-select[data-status='wantToRead'] select {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.status-select option {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.status-select svg {
+  position: absolute;
+  right: 0.75rem;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-select select {
+    transition: none;
+  }
+}
