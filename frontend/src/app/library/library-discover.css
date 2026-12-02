@@ -25,22 +25,94 @@
   box-shadow: none;
 }
 
-/* A row of covers that scrolls sideways */
+/* A row of covers moved sideways with the arrow buttons (or a swipe on
+   touch screens); no scrollbar. */
+.shelf-wrap {
+  position: relative;
+}
+
 .shelf {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 7.5rem;
   gap: 1rem;
   overflow-x: auto;
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.25rem;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+  scroll-padding-inline: 0;
+  scrollbar-width: none;
+}
+
+.shelf::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tall, soft arrow buttons over the edges of the covers */
+.shelf-arrow {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  /* The height of the covers: column width × 3/2. */
+  height: calc(7.5rem * 1.5);
+  color: var(--color-text);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition:
+    opacity 180ms ease,
+    background-color 180ms ease;
+}
+
+.shelf-arrow.prev {
+  left: 0;
+}
+
+.shelf-arrow.next {
+  right: 0;
+}
+
+.shelf-arrow svg {
+  transition: transform 180ms ease;
+}
+
+.shelf-arrow:hover {
+  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+}
+
+.shelf-arrow.prev:hover svg {
+  transform: translateX(-2px) scale(1.12);
+}
+
+.shelf-arrow.next:hover svg {
+  transform: translateX(2px) scale(1.12);
+}
+
+/* Shown when the row is hovered or a button has focus; always on touch. */
+.shelf-wrap:hover .shelf-arrow,
+.shelf-arrow:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .shelf-arrow {
+    opacity: 1;
+    width: 2.25rem;
+  }
 }
 
 @media (min-width: 640px) {
   .shelf {
     grid-auto-columns: 8.5rem;
     gap: 1.25rem;
+  }
+
+  .shelf-arrow {
+    height: calc(8.5rem * 1.5);
   }
 }
 
@@ -128,6 +200,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .chip,
+  .shelf-arrow,
+  .shelf-arrow svg,
   .shelf-book,
   .sheet,
   .sheet-backdrop {

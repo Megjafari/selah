@@ -121,34 +121,80 @@
       } @else if (row.books.length === 0) {
         <p class="text-sm" style="color: var(--color-muted)">Nothing new here for you right now.</p>
       } @else {
-        <ul class="shelf">
-          @for (book of row.books; track resultKey(book)) {
-            <li class="shelf-item">
-              <button
-                type="button"
-                class="shelf-book"
-                (click)="show(book)"
-                [attr.aria-label]="book.title + ' by ' + authors(book)"
+        <div class="shelf-wrap">
+          @if (canSlide(shelf, -1)) {
+            <button
+              type="button"
+              class="shelf-arrow prev"
+              (click)="slide(shelf, -1)"
+              [attr.aria-label]="'More ' + row.category.label + ', back'"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="26"
+                height="26"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
               >
-                <app-book-cover
-                  class="w-full aspect-[2/3] drop-shadow-sm"
-                  [coverId]="book.coverId"
-                  [url]="book.coverUrl"
-                  [title]="book.title"
-                />
-                <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2 text-left">
-                  {{ book.title }}
-                </span>
-                <span class="block text-xs truncate text-left" style="color: var(--color-muted)">
-                  {{ authors(book) }}
-                </span>
-                @if (owned().has(resultKey(book))) {
-                  <span class="owned-badge">In your library</span>
-                }
-              </button>
-            </li>
+                <path d="M15 5l-7 7 7 7" />
+              </svg>
+            </button>
           }
-        </ul>
+          <ul class="shelf" #shelf (scroll)="moved()">
+            @for (book of row.books; track resultKey(book)) {
+              <li class="shelf-item">
+                <button
+                  type="button"
+                  class="shelf-book"
+                  (click)="show(book)"
+                  [attr.aria-label]="book.title + ' by ' + authors(book)"
+                >
+                  <app-book-cover
+                    class="w-full aspect-[2/3] drop-shadow-sm"
+                    [coverId]="book.coverId"
+                    [url]="book.coverUrl"
+                    [title]="book.title"
+                  />
+                  <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2 text-left">
+                    {{ book.title }}
+                  </span>
+                  <span class="block text-xs truncate text-left" style="color: var(--color-muted)">
+                    {{ authors(book) }}
+                  </span>
+                  @if (owned().has(resultKey(book))) {
+                    <span class="owned-badge">In your library</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+          @if (canSlide(shelf, 1)) {
+            <button
+              type="button"
+              class="shelf-arrow next"
+              (click)="slide(shelf, 1)"
+              [attr.aria-label]="'More ' + row.category.label"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="26"
+                height="26"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          }
+        </div>
       }
     </section>
   }
