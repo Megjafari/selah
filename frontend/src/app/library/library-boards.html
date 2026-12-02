@@ -1,5 +1,10 @@
 <div class="space-y-6">
-  <h1 class="text-4xl font-bold">Boards</h1>
+  <h1 class="text-4xl font-bold">Notes</h1>
+
+  <nav class="mode-switch" aria-label="Notes">
+    <a routerLink="/library/notes">Notes</a>
+    <a routerLink="/library/notes/canvases" class="on" aria-current="page">Canvases</a>
+  </nav>
 
   <div class="flex gap-1 text-sm" role="tablist" aria-label="Library boards">
     @for (

@@ -17,7 +17,8 @@ function readTab(): Tab {
   }
 }
 
-// Library > Boards: a canvas per book, and the user's Library boards that mix books.
+// Library > Notes > Canvases: a canvas per book, and the user's Library
+// boards that mix books.
 @Component({
   selector: 'app-library-boards',
   imports: [RouterLink, Boards, BookCover],

@@ -149,7 +149,7 @@ describe('BoardDetail', () => {
 
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Mere Christianity');
     expect(el.querySelector('a[href="/library/books/5"]')?.textContent).toContain('Open book');
-    expect(text).toContain('← Library boards');
+    expect(text).toContain('← Canvases');
     expect(text).not.toContain('Edit board');
     expect(fixture.componentInstance.isLibraryBook()).toBe(true);
   });

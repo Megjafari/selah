@@ -66,7 +66,7 @@ export class BoardDetail implements OnInit, OnDestroy {
       case 'bible':
         return { path: '/bible/boards', label: 'Bible boards' };
       case 'library':
-        return { path: '/library/boards', label: 'Library boards' };
+        return { path: '/library/notes/canvases', label: 'Canvases' };
       default:
         return { path: '/boards', label: 'Shared Canvas' };
     }

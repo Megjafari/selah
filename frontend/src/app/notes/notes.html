@@ -13,6 +13,13 @@
     }
   </div>
 
+  @if (workspace === 'library') {
+    <nav class="mode-switch" aria-label="Notes">
+      <a routerLink="/library/notes" class="on" aria-current="page">Notes</a>
+      <a routerLink="/library/notes/canvases">Canvases</a>
+    </nav>
+  }
+
   @if (creating()) {
     <section class="rounded-xl p-4" style="background: var(--color-surface)" aria-label="New note">
       <app-note-editor

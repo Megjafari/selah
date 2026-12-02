@@ -1,5 +1,4 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Location } from '@angular/common';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
@@ -16,8 +15,9 @@ import { BookSheet } from './book-sheet';
 
 const DEFAULT_CATEGORY = 'classics';
 
-// Browse: every book in one category, with filters, a page at a time.
-// The filters live in the URL, so "View all" links and Back work.
+// Discover > Browse: every book in one category, with filters, a page at a
+// time. Shown inside Discover when the URL has a category; the filters live
+// in the URL, so "View all" links and Back work.
 @Component({
   selector: 'app-library-browse',
   imports: [BookCover, BookSheet],
@@ -28,7 +28,6 @@ export class LibraryBrowse implements OnInit {
   private api = inject(LibraryApi);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private location = inject(Location);
 
   categories = signal<DiscoverCategory[]>([]);
   filters = signal<BrowseFilters>({ category: DEFAULT_CATEGORY });
@@ -50,9 +49,6 @@ export class LibraryBrowse implements OnInit {
 
   private request: Subscription | undefined;
   private startCount = 0;
-  // Opened through View all in Discover: show a way back there. Read once,
-  // since changing a filter replaces the history entry and its state.
-  readonly fromDiscover = !!(history.state as { fromDiscover?: boolean } | null)?.fromDiscover;
 
   readonly resultKey = resultKey;
   readonly skeletons = Array.from({ length: 12 }, (_, i) => i);
@@ -79,10 +75,6 @@ export class LibraryBrowse implements OnInit {
     this.api.listBooks().subscribe((books) => this.books.set(books));
     this.api.discoverCategories().subscribe((res) => this.categories.set(res.all));
     this.route.queryParams.subscribe((params) => this.applyParams(params));
-  }
-
-  back() {
-    this.location.back();
   }
 
   // ---- Filters (kept in the URL) ----

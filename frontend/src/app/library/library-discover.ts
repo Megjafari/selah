@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   BookSearchResult,
   DiscoverCategory,
@@ -11,6 +11,7 @@ import {
 import { BookCover } from './book-cover';
 import { BookSheet } from './book-sheet';
 import { Shelf } from './shelf';
+import { LibraryBrowse } from './library-browse';
 
 interface Row {
   category: DiscoverCategory;
@@ -19,15 +20,22 @@ interface Row {
   error: boolean;
 }
 
-// Discover: books in the categories the user follows, one row each.
+// Discover: "For you", a row of books per category the user follows; or
+// "Browse", every book in one category with filters (when the URL has
+// ?category=…, as View all links do).
 @Component({
   selector: 'app-library-discover',
-  imports: [BookCover, BookSheet, RouterLink, Shelf],
+  imports: [BookCover, BookSheet, RouterLink, Shelf, LibraryBrowse],
   templateUrl: './library-discover.html',
   styleUrl: './library-discover.css',
 })
 export class LibraryDiscover implements OnInit {
   private api = inject(LibraryApi);
+  private route = inject(ActivatedRoute);
+
+  browsing = signal(false);
+  // The rows load the first time For you is shown, not while browsing.
+  private rowsWanted = false;
 
   categories = signal<DiscoverCategory[]>([]);
   chosen = signal<string[]>([]);
@@ -58,15 +66,25 @@ export class LibraryDiscover implements OnInit {
     () => new Map(this.books().flatMap((b) => bookKeys(b).map((k) => [k, b] as const))),
   );
 
+  // Browse opens on the first category the user follows.
+  browseCategory = computed(() => this.chosen()[0] ?? 'classics');
+
   ngOnInit() {
+    this.route.queryParamMap.subscribe((params) => {
+      this.browsing.set(params.has('category'));
+      if (!this.browsing() && !this.rowsWanted) {
+        this.rowsWanted = true;
+        if (this.loaded()) this.loadRows();
+      }
+    });
     this.api.listBooks().subscribe((books) => this.books.set(books));
     this.api.discoverCategories().subscribe({
       next: (res) => {
         this.categories.set(res.all);
         this.chosen.set(res.chosen);
         this.loaded.set(true);
-        if (res.chosen.length === 0) this.startPicking();
-        this.loadRows();
+        if (res.chosen.length === 0 && !this.browsing()) this.startPicking();
+        if (this.rowsWanted) this.loadRows();
       },
       error: () => this.error.set('Could not load Discover. Try again later.'),
     });
