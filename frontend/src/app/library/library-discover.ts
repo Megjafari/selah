@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   BookSearchResult,
@@ -10,6 +10,7 @@ import {
 } from './library-api';
 import { BookCover } from './book-cover';
 import { BookSheet } from './book-sheet';
+import { Shelf } from './shelf';
 
 interface Row {
   category: DiscoverCategory;
@@ -21,7 +22,7 @@ interface Row {
 // Discover: books in the categories the user follows, one row each.
 @Component({
   selector: 'app-library-discover',
-  imports: [BookCover, BookSheet, RouterLink],
+  imports: [BookCover, BookSheet, RouterLink, Shelf],
   templateUrl: './library-discover.html',
   styleUrl: './library-discover.css',
 })
@@ -44,8 +45,6 @@ export class LibraryDiscover implements OnInit {
 
   readonly resultKey = resultKey;
 
-  // Bumped when a row scrolls or the window resizes, so the arrows update.
-  private scrolled = signal(0);
   readonly maxCategories = 12;
 
   groups = computed(() => {
@@ -127,31 +126,6 @@ export class LibraryDiscover implements OnInit {
 
   private patchRow(id: string, change: Partial<Row>) {
     this.rows.update((rows) => rows.map((r) => (r.category.id === id ? { ...r, ...change } : r)));
-    // Once the books are on screen, show the arrows that apply.
-    setTimeout(() => this.moved());
-  }
-
-  // ---- Rows move sideways with arrow buttons, a screenful at a time ----
-
-  @HostListener('window:resize')
-  moved() {
-    this.scrolled.update((n) => n + 1);
-  }
-
-  // Whether there is more to see in that direction.
-  canSlide(shelf: HTMLElement, direction: 1 | -1): boolean {
-    this.scrolled();
-    return direction < 0
-      ? shelf.scrollLeft > 4
-      : shelf.scrollLeft + shelf.clientWidth < shelf.scrollWidth - 4;
-  }
-
-  slide(shelf: HTMLElement, direction: 1 | -1) {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    shelf.scrollBy({
-      left: direction * Math.max(shelf.clientWidth * 0.9, 200),
-      behavior: reduce ? 'auto' : 'smooth',
-    });
   }
 
   show(book: BookSearchResult) {

@@ -64,12 +64,38 @@ describe('LibraryBookPage', () => {
   }
 
   it('shows the book', () => {
-    const text = ((create().nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+    const el = create().nativeElement as HTMLElement;
+    const text = (el.textContent ?? '').replace(/\s+/g, ' ');
+    const facts = [...el.querySelectorAll('.facts > div')].map((d) =>
+      [d.querySelector('dt')?.textContent?.trim(), d.querySelector('dd')?.textContent?.trim()].join(
+        ' ',
+      ),
+    );
     expect(text).toContain('Mere Christianity');
-    expect(text).toContain('C.S. Lewis · 1952');
-    expect(text).toContain('HarperOne · Religion');
+    expect(text).toContain('C.S. Lewis');
+    const status = el.querySelector<HTMLSelectElement>('.status-select select')!;
+    expect(status.value).toBe('reading');
+    expect([...status.options].map((o) => o.text.trim())).toEqual([
+      'Reading',
+      'Want to read',
+      'Finished',
+    ]);
+    expect(facts).toEqual(['Published 1952', 'Publisher HarperOne', 'Category Religion']);
     expect(text).toContain('About this book');
     expect(text).toContain('On what Christians have always believed.');
+  });
+
+  it('lets only a book added by hand be edited', () => {
+    const hasEdit = (f: { nativeElement: HTMLElement }) =>
+      [...f.nativeElement.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Edit');
+
+    expect(hasEdit(create())).toBe(false);
+  });
+
+  it('shows Edit for a book typed in by hand', () => {
+    const fixture = create({ ...book, openLibraryKey: null, googleBooksId: null });
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(buttons.some((b) => b.textContent?.trim() === 'Edit')).toBe(true);
   });
 
   it('looks up the description for a book saved without one', () => {

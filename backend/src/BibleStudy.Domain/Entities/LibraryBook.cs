@@ -41,7 +41,8 @@ public class LibraryBook
     public ReadingStatus Status { get; set; } = ReadingStatus.WantToRead;
 
     // 1 to 5 stars, or null when not rated.
-    public int? Rating { get; set; }
+    // 0.5 to 5, in half stars.
+    public decimal? Rating { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

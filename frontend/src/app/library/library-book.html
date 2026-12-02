@@ -1,128 +1,192 @@
 <div class="space-y-6">
-  <a routerLink="/library/books" class="text-sm hover:opacity-70" style="color: var(--color-muted)"
+  <!-- A block, so the gap under it holds (margins don't push past inline links). -->
+  <a
+    routerLink="/library/books"
+    class="inline-flex items-center gap-1 text-sm hover:opacity-70"
+    style="color: var(--color-muted)"
     >← Books</a
   >
 
   @if (notFound()) {
     <p style="color: var(--color-muted)">This book is not in your library.</p>
   } @else if (book(); as b) {
-    <!-- Wide screens: the book stays on the left while its notes scroll on the right. -->
-    <div
-      class="space-y-6 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:gap-10 lg:items-start"
+    <!-- The book: cover on the left, everything about it on the right.
+         On phones the details run under the cover and title. -->
+    <section
+      class="grid grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] gap-x-4 sm:gap-x-8 gap-y-5 items-start"
+      aria-label="About the book"
     >
-      <div class="space-y-6 lg:sticky lg:top-6">
-        <header class="flex gap-4 sm:gap-6 lg:flex-col">
-          <app-book-cover
-            class="w-24 sm:w-32 lg:w-44 aspect-[2/3] drop-shadow-md"
-            [coverId]="b.coverId"
-            [url]="b.coverUrl"
-            [title]="b.title"
-          />
+      <!-- Cover, and under it (from tablets up) the rating -->
+      <div class="sm:row-span-2 space-y-3">
+        <app-book-cover
+          class="block w-full aspect-[2/3] drop-shadow-md"
+          [coverId]="b.coverId"
+          [url]="b.coverUrl"
+          [title]="b.title"
+        />
+        <div class="hidden sm:flex flex-col items-center gap-1 text-center">
+          <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
+          <ng-container *ngTemplateOutlet="ratingNote" />
+        </div>
+      </div>
 
-          <div class="flex-1 min-w-0 space-y-3">
-            @if (editing()) {
-              <div class="space-y-2">
-                <input
-                  [value]="title()"
-                  (input)="title.set($any($event.target).value)"
-                  (keydown.enter)="saveEdit()"
-                  maxlength="300"
-                  aria-label="Title"
-                  class="w-full rounded-lg px-3 py-2 text-xl font-semibold"
-                  style="background: var(--color-surface); color: var(--color-text)"
-                />
-                <input
-                  [value]="authors()"
-                  (input)="authors.set($any($event.target).value)"
-                  (keydown.enter)="saveEdit()"
-                  maxlength="300"
-                  aria-label="Author"
-                  placeholder="Author"
-                  class="w-full rounded-lg px-3 py-2 text-sm"
-                  style="background: var(--color-surface); color: var(--color-text)"
-                />
-                <div class="flex gap-2">
-                  <button
-                    type="button"
-                    (click)="saveEdit()"
-                    [disabled]="!title().trim()"
-                    class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-                    style="background: var(--color-accent); color: var(--color-on-accent)"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    (click)="editing.set(false)"
-                    class="rounded-lg px-3 py-1.5 text-sm"
-                    style="color: var(--color-muted)"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            } @else {
-              <div>
-                <h1 class="text-2xl sm:text-4xl font-bold break-words">{{ b.title }}</h1>
-                <p class="mt-1" style="color: var(--color-muted)">
-                  {{ b.authors ?? 'Unknown author' }}
-                  @if (b.firstPublishYear) {
-                    · {{ b.firstPublishYear }}
-                  }
-                  @if (b.pageCount) {
-                    · {{ b.pageCount }} pages
-                  }
-                </p>
-                @if (b.publisher || b.categories) {
-                  <p class="mt-1 text-sm" style="color: var(--color-muted)">
-                    {{ b.publisher }}
-                    @if (b.publisher && b.categories) {
-                      ·
-                    }
-                    {{ b.categories }}
-                  </p>
-                }
-              </div>
-            }
-
-            <div class="flex flex-wrap gap-1 text-sm" role="radiogroup" aria-label="Reading status">
-              @for (status of STATUSES; track status) {
-                <button
-                  type="button"
-                  role="radio"
-                  [attr.aria-checked]="b.status === status"
-                  (click)="setStatus(status)"
-                  class="rounded-lg px-3 py-1.5"
-                  [style.background]="
-                    b.status === status ? 'var(--color-accent)' : 'var(--color-surface)'
-                  "
-                  [style.color]="
-                    b.status === status ? 'var(--color-on-accent)' : 'var(--color-text)'
-                  "
-                >
-                  {{ STATUS_LABEL[status] }}
-                </button>
-              }
-            </div>
-
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
-              @if (b.finishedAt) {
-                <span class="text-sm" style="color: var(--color-muted)">
-                  Finished {{ b.finishedAt | date: 'mediumDate' }}
-                </span>
-              }
+      <div class="min-w-0 space-y-3">
+        @if (editing()) {
+          <div class="space-y-2">
+            <input
+              [value]="title()"
+              (input)="title.set($any($event.target).value)"
+              (keydown.enter)="saveEdit()"
+              maxlength="300"
+              aria-label="Title"
+              class="w-full rounded-lg px-3 py-2 text-xl font-semibold"
+              style="background: var(--color-surface); color: var(--color-text)"
+            />
+            <input
+              [value]="authors()"
+              (input)="authors.set($any($event.target).value)"
+              (keydown.enter)="saveEdit()"
+              maxlength="300"
+              aria-label="Author"
+              placeholder="Author"
+              class="w-full rounded-lg px-3 py-2 text-sm"
+              style="background: var(--color-surface); color: var(--color-text)"
+            />
+            <div class="flex gap-2">
+              <button
+                type="button"
+                (click)="saveEdit()"
+                [disabled]="!title().trim()"
+                class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+                style="background: var(--color-accent); color: var(--color-on-accent)"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                (click)="editing.set(false)"
+                class="rounded-lg px-3 py-1.5 text-sm"
+                style="color: var(--color-muted)"
+              >
+                Cancel
+              </button>
             </div>
           </div>
-        </header>
+        } @else {
+          <div>
+            <h1 class="text-2xl sm:text-4xl font-bold break-words">{{ b.title }}</h1>
+            <p class="mt-1 sm:text-lg" style="color: var(--color-muted)">
+              {{ b.authors ?? 'Unknown author' }}
+            </p>
+          </div>
+        }
+
+        <!-- The facts at a glance -->
+        @if (b.firstPublishYear || b.pageCount || b.publisher || b.categories) {
+          <dl class="facts">
+            @if (b.firstPublishYear) {
+              <div>
+                <dt>Published</dt>
+                <dd>{{ b.firstPublishYear }}</dd>
+              </div>
+            }
+            @if (b.pageCount) {
+              <div>
+                <dt>Pages</dt>
+                <dd>{{ b.pageCount }}</dd>
+              </div>
+            }
+            @if (b.publisher) {
+              <div>
+                <dt>Publisher</dt>
+                <dd>{{ b.publisher }}</dd>
+              </div>
+            }
+            @if (b.categories) {
+              <div>
+                <dt>Category</dt>
+                <dd>{{ b.categories }}</dd>
+              </div>
+            }
+          </dl>
+        }
+      </div>
+
+      <div class="col-span-2 sm:col-span-1 sm:col-start-2 min-w-0 space-y-5">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label class="status-select" [attr.data-status]="b.status">
+            <span class="sr-only">Reading status</span>
+            <select [value]="b.status" (change)="setStatus($any($event.target).value)">
+              @for (status of STATUSES; track status) {
+                <option [value]="status" [selected]="b.status === status">
+                  {{ STATUS_LABEL[status] }}
+                </option>
+              }
+            </select>
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.25"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </label>
+          <!-- Phones: the cover is too narrow, so the rating sits here -->
+          <div class="flex sm:hidden flex-wrap items-center gap-x-3 gap-y-1">
+            <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
+            <ng-container *ngTemplateOutlet="ratingNote" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="openCanvas()"
+            [disabled]="openingCanvas()"
+            class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
+          >
+            Open canvas
+          </button>
+          @if (!creating()) {
+            <button
+              type="button"
+              (click)="newNote()"
+              class="rounded-lg px-3 py-1.5 text-sm"
+              style="background: var(--color-surface)"
+            >
+              New note
+            </button>
+          }
+          @if (addedByHand() && !editing()) {
+            <button
+              type="button"
+              (click)="startEdit()"
+              class="rounded-lg px-3 py-1.5 text-sm"
+              style="background: var(--color-surface)"
+            >
+              Edit
+            </button>
+          }
+        </div>
+
+        @if (error()) {
+          <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
+        }
 
         @if (b.description) {
-          <section aria-labelledby="about-book" class="space-y-1.5">
+          <section aria-labelledby="about-book" class="space-y-1.5 max-w-prose">
             <h2 id="about-book" class="text-sm font-semibold" style="color: var(--color-muted)">
               About this book
             </h2>
             <p
-              class="text-sm leading-relaxed whitespace-pre-line"
+              class="leading-relaxed whitespace-pre-line"
               [class.line-clamp-6]="!descriptionOpen()"
             >
               {{ b.description }}
@@ -141,84 +205,61 @@
           </section>
         }
 
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            (click)="openCanvas()"
-            [disabled]="openingCanvas()"
-            class="rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
-            style="background: var(--color-accent); color: var(--color-on-accent)"
-          >
-            Open canvas
-          </button>
-          @if (!creating()) {
-            <button
-              type="button"
-              (click)="creating.set(true); editingNoteId.set(null)"
-              class="rounded-lg px-3 py-1.5 text-sm"
-              style="background: var(--color-surface)"
-            >
-              New note
-            </button>
-          }
-          @if (!editing()) {
-            <button
-              type="button"
-              (click)="startEdit()"
-              class="rounded-lg px-3 py-1.5 text-sm"
-              style="background: var(--color-surface)"
-            >
-              Edit
-            </button>
-          }
-          <button
-            type="button"
-            (click)="remove()"
-            class="rounded-lg px-3 py-1.5 text-sm"
-            style="color: var(--color-muted)"
-          >
-            Remove from library
-          </button>
-        </div>
-
-        @if (error()) {
-          <p class="text-sm" role="alert" style="color: #b3412e">{{ error() }}</p>
-        }
+        <button type="button" (click)="remove()" class="remove-link">Remove from library</button>
       </div>
+    </section>
 
-      <section class="space-y-3" aria-label="Notes on this book">
-        <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
-          Notes and quotes
-          @if (b.noteCount > 0) {
-            <span class="font-normal">· {{ b.noteCount }}</span>
-          }
-        </h2>
+    <ng-template #ratingNote>
+      @if (b.rating) {
+        <span class="text-xs" style="color: var(--color-muted)">{{ b.rating }} / 5</span>
+      }
+      @if (b.finishedAt) {
+        <span class="text-xs" style="color: var(--color-muted)">
+          Finished {{ b.finishedAt | date: 'mediumDate' }}
+        </span>
+      }
+    </ng-template>
 
-        @if (creating()) {
-          <section
-            class="rounded-xl p-4"
-            style="background: var(--color-surface)"
-            aria-label="New note"
-          >
-            <app-note-editor
-              workspace="library"
-              [presetLibraryBookId]="b.id"
-              (saved)="onNoteSaved()"
-              (cancelled)="creating.set(false)"
-            />
-          </section>
+    <!-- Notes under the book, two columns on wide screens -->
+    <section
+      id="notes"
+      class="space-y-4 pt-6"
+      style="border-top: 1px solid var(--color-border)"
+      aria-label="Notes on this book"
+    >
+      <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
+        Notes and quotes
+        @if (b.noteCount > 0) {
+          <span class="font-normal">· {{ b.noteCount }}</span>
         }
+      </h2>
 
-        @if (notes().length === 0 && !creating()) {
-          <p style="color: var(--color-muted)">
-            No notes yet. Keep a quote or a thought, and where in the book it was.
-          </p>
-        }
+      @if (creating()) {
+        <section
+          class="rounded-xl p-4"
+          style="background: var(--color-surface)"
+          aria-label="New note"
+        >
+          <app-note-editor
+            workspace="library"
+            [presetLibraryBookId]="b.id"
+            (saved)="onNoteSaved()"
+            (cancelled)="creating.set(false)"
+          />
+        </section>
+      }
 
+      @if (notes().length === 0 && !creating()) {
+        <p style="color: var(--color-muted)">
+          No notes yet. Keep a quote or a thought, and where in the book it was.
+        </p>
+      }
+
+      <div class="grid gap-3 lg:grid-cols-2 items-start">
         @for (note of notes(); track note.id) {
           @if (editingNoteId() === note.id) {
             <section
-              class="rounded-xl p-4"
+              class="rounded-xl p-4 lg:col-span-2"
               style="background: var(--color-surface)"
               aria-label="Edit note"
             >
@@ -236,7 +277,7 @@
             />
           }
         }
-      </section>
-    </div>
+      </div>
+    </section>
   }
 </div>

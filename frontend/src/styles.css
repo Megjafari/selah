@@ -1,7 +1,10 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+/* Newsreader, the serif of the blog, served with the app (works offline). */
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
 
 @theme {
-  --font-serif: "Georgia", "Cambria", serif;
+  --font-serif: 'Newsreader Variable', 'Georgia', 'Cambria', serif;
 
   /* Light mode: light warm beige with Selah green */
   --color-bg: #ede6d6;
@@ -194,6 +197,19 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-serif);
+  font-optical-sizing: auto;
+}
+
+/* Titles as on the blog: a lighter weight drawn tight. Outside the Tailwind
+   layers on purpose, so it wins over font-bold on the page titles. */
+h1 {
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+h2,
+h3 {
+  letter-spacing: -0.01em;
 }
 
 select option {
@@ -218,7 +234,6 @@ select option {
   --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 32px rgb(0 0 0 / 0.35);
 }
 
-
 .glass,
 .glass-strong {
   position: relative;
@@ -233,7 +248,6 @@ select option {
 .glass-strong {
   background: var(--glass-bg-strong);
 }
-
 
 a.glass,
 button.glass,

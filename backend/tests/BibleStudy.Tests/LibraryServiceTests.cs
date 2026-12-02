@@ -114,11 +114,24 @@ public class LibraryServiceTests
 
     [Theory]
     [InlineData(0)]
+    [InlineData(5.5)]
     [InlineData(6)]
-    public async Task CreateAsync_Throws_WhenRatingIsOutOfRange(int rating)
+    [InlineData(3.25)]
+    public async Task CreateAsync_Throws_WhenRatingIsNotAHalfStar(double rating)
     {
         await Assert.ThrowsAsync<ArgumentException>(
-            () => _service.CreateAsync(new CreateLibraryBookDto("Book", Rating: rating)));
+            () => _service.CreateAsync(new CreateLibraryBookDto("Book", Rating: (decimal)rating)));
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(3.5)]
+    [InlineData(5)]
+    public async Task CreateAsync_AcceptsHalfStars(double rating)
+    {
+        var created = await _service.CreateAsync(new CreateLibraryBookDto("Book", Rating: (decimal)rating));
+
+        Assert.Equal((decimal)rating, created.Rating);
     }
 
     [Fact]
@@ -149,7 +162,8 @@ public class LibraryServiceTests
         Assert.NotNull(finishedAt);
         Assert.Equal(5, book.Rating);
 
-        await _service.UpdateAsync(5, new UpdateLibraryBookDto("Mere Christianity", null, ReadingStatus.Finished, 4));
+        await _service.UpdateAsync(5, new UpdateLibraryBookDto("Mere Christianity", null, ReadingStatus.Finished, 4.5m));
+        Assert.Equal(4.5m, book.Rating);
         Assert.Equal(finishedAt, book.FinishedAt);
 
         await _service.UpdateAsync(5, new UpdateLibraryBookDto("Mere Christianity", null, ReadingStatus.Reading, null));

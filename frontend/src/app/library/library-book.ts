@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LibraryApi,
@@ -19,8 +19,9 @@ import { StarRating } from './star-rating';
 // One book in the library: status, rating, its notes and a way to its canvas.
 @Component({
   selector: 'app-library-book',
-  imports: [DatePipe, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
   templateUrl: './library-book.html',
+  styleUrl: './library-book.css',
 })
 export class LibraryBookPage implements OnInit {
   private api = inject(LibraryApi);
@@ -38,6 +39,12 @@ export class LibraryBookPage implements OnInit {
   error = signal('');
 
   editing = signal(false);
+  // Title and author can be changed only on books typed in by hand; a book
+  // found through search keeps what Google Books or Open Library says.
+  addedByHand = computed(() => {
+    const b = this.book();
+    return !!b && !b.googleBooksId && !b.openLibraryKey;
+  });
   title = signal('');
   authors = signal('');
 
@@ -131,7 +138,7 @@ export class LibraryBookPage implements OnInit {
 
   startEdit() {
     const book = this.book();
-    if (!book) return;
+    if (!book || !this.addedByHand()) return;
     this.title.set(book.title);
     this.authors.set(book.authors ?? '');
     this.editing.set(true);
@@ -142,6 +149,15 @@ export class LibraryBookPage implements OnInit {
     if (!title) return;
     this.save({ title, authors: this.authors().trim() || null });
     this.editing.set(false);
+  }
+
+  // The editor opens above the notes, under the book: bring it into view.
+  newNote() {
+    this.creating.set(true);
+    this.editingNoteId.set(null);
+    setTimeout(() =>
+      document.getElementById('notes')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+    );
   }
 
   openCanvas() {

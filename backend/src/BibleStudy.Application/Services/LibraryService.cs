@@ -326,10 +326,11 @@ public partial class LibraryService : ILibraryService
     private static string? Cut(string? value, int max)
         => string.IsNullOrWhiteSpace(value) ? null : value.Length > max ? value[..max] : value;
 
-    private static void ValidateRating(int? rating)
+    // Half stars: 0.5, 1, 1.5 … 5.
+    private static void ValidateRating(decimal? rating)
     {
-        if (rating is not null && (rating < 1 || rating > 5))
-            throw new ArgumentException("Rating must be between 1 and 5.");
+        if (rating is not null && (rating < 0.5m || rating > 5 || rating * 2 % 1 != 0))
+            throw new ArgumentException("Rating must be between 0.5 and 5, in half stars.");
     }
 
     private static LibraryBookDto ToDto(LibraryBook b, int noteCount)

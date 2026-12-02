@@ -281,12 +281,7 @@
               </div>
               <div class="row-meta">
                 @if (book.rating) {
-                  <span
-                    class="text-sm"
-                    style="color: var(--color-accent)"
-                    [attr.aria-label]="book.rating + ' of 5 stars'"
-                    >{{ '★'.repeat(book.rating) }}</span
-                  >
+                  <app-star-rating [readonly]="true" [rating]="book.rating" class="text-sm" />
                 }
                 <span class="status-pill" [attr.data-status]="book.status">{{
                   STATUS_LABEL[book.status]
@@ -327,11 +322,7 @@
             <div class="flex items-center justify-between gap-2 mt-auto text-xs">
               <span style="color: var(--color-muted)">{{ STATUS_LABEL[book.status] }}</span>
               @if (book.rating) {
-                <span
-                  style="color: var(--color-accent)"
-                  [attr.aria-label]="book.rating + ' of 5 stars'"
-                  >{{ '★'.repeat(book.rating) }}</span
-                >
+                <app-star-rating [readonly]="true" [rating]="book.rating" />
               }
             </div>
           </a>
