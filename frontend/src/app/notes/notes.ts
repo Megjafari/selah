@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { of, catchError } from 'rxjs';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NotesSwitch } from '../library/notes-switch';
+import { EmptyState } from '../layout/empty-state';
 import { Board, Note, NoteKind, NoteQuery, NotesApi, boardsForNote } from './notes-api';
 import { LibraryApi, LibraryBook } from '../library/library-api';
 import { NoteCard } from './note-card';
@@ -10,7 +11,7 @@ import { NoteEditor } from './note-editor';
 
 @Component({
   selector: 'app-notes',
-  imports: [NoteCard, NoteEditor, RouterLink, NotesSwitch],
+  imports: [NoteCard, NoteEditor, RouterLink, NotesSwitch, EmptyState],
   templateUrl: './notes.html',
   styleUrl: './notes.css',
 })

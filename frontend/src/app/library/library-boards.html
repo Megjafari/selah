@@ -4,20 +4,23 @@
   <app-notes-switch [current]="tab() === 'books' ? 'canvases' : 'boards'" />
 
   @if (tab() === 'books') {
-    <p style="color: var(--color-muted)">
-      Each book gets its own canvas with every note you write on it.
-    </p>
-
     @if (error()) {
       <p role="alert" style="color: #b3412e">{{ error() }}</p>
     }
 
-    @if (!loading() && items().length === 0) {
-      <p style="color: var(--color-muted)">
-        No book canvases yet. Open a book in
-        <a routerLink="/library/books" class="underline">Books</a>
-        and write a note; that book shows up here.
-      </p>
+    @if (!loading() && !error() && items().length === 0) {
+      <app-empty-state
+        icon="canvas"
+        title="No book canvases yet"
+        text="Each book gets its own canvas with every note you write on it. Write a note on a book and its canvas shows up here."
+      >
+        <a
+          routerLink="/library/books"
+          class="rounded-lg px-4 py-2 text-sm"
+          style="background: var(--color-accent); color: var(--color-on-accent)"
+          >Go to Books</a
+        >
+      </app-empty-state>
     }
 
     <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

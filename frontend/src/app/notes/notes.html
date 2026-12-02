@@ -1,7 +1,8 @@
 <div class="space-y-6">
   <div class="flex items-center justify-between gap-3">
     <h1 class="text-4xl font-bold">Notes</h1>
-    @if (!creating()) {
+    <!-- When there are no notes at all, the button is in the empty state below. -->
+    @if (!creating() && !(!loading() && notes().length === 0 && !hasFilters())) {
       <button
         type="button"
         (click)="creating.set(true); editingId.set(null)"
@@ -94,14 +95,34 @@
         <button type="button" (click)="clearFilters()" class="underline">Clear filters</button>
       </p>
     } @else {
-      <p style="color: var(--color-muted)">
-        @if (workspace === 'library') {
-          No notes yet. Write one here, or open a book in
-          <a routerLink="/library/books" class="underline">Books</a>.
-        } @else {
-          No notes yet. Write one here, or select verses in the reader.
+      <app-empty-state
+        icon="notes"
+        title="No notes yet"
+        [text]="
+          workspace === 'library'
+            ? 'Keep quotes and thoughts from your books. Write one here, or open a book and write it there.'
+            : 'Keep thoughts on what you read. Write one here, or select verses in the reader.'
+        "
+      >
+        @if (!creating()) {
+          <button
+            type="button"
+            (click)="creating.set(true); editingId.set(null)"
+            class="rounded-lg px-4 py-2 text-sm"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
+          >
+            New note
+          </button>
         }
-      </p>
+        @if (workspace === 'library') {
+          <a
+            routerLink="/library/books"
+            class="rounded-lg px-4 py-2 text-sm"
+            style="background: var(--color-surface)"
+            >Go to Books</a
+          >
+        }
+      </app-empty-state>
     }
   }
 

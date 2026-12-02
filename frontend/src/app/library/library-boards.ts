@@ -6,6 +6,7 @@ import { Boards } from '../boards/boards';
 import { LibraryApi, LibraryBook } from './library-api';
 import { BookCover } from './book-cover';
 import { NotesSwitch } from './notes-switch';
+import { EmptyState } from '../layout/empty-state';
 
 type Tab = 'books' | 'boards';
 
@@ -13,7 +14,7 @@ type Tab = 'books' | 'boards';
 // Library boards that mix books); which one comes from the route.
 @Component({
   selector: 'app-library-boards',
-  imports: [RouterLink, Boards, BookCover, NotesSwitch],
+  imports: [RouterLink, Boards, BookCover, NotesSwitch, EmptyState],
   templateUrl: './library-boards.html',
 })
 export class LibraryBoards implements OnInit {
