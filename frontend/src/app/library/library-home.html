@@ -54,7 +54,7 @@
               <app-book-cover
                 class="w-28 sm:w-40 aspect-[2/3] drop-shadow-sm"
                 [coverId]="book.coverId"
-            [url]="book.coverUrl"
+                [url]="book.coverUrl"
                 [title]="book.title"
               />
               <div class="min-w-0">
@@ -75,25 +75,75 @@
 
       @if (upNext().length > 0) {
         <section class="space-y-3">
-          <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Up next</h2>
-          <div class="flex gap-4 overflow-x-auto pb-2">
-            @for (book of upNext(); track book.id) {
-              <a
-                [routerLink]="['/library/books', book.id]"
-                class="w-36 sm:w-44 shrink-0 space-y-2 hover:opacity-80"
-              >
-                <app-book-cover
-                  class="w-full aspect-[2/3] drop-shadow-sm"
-                  [coverId]="book.coverId"
-            [url]="book.coverUrl"
-                  [title]="book.title"
-                />
-                <p class="text-sm font-semibold leading-snug line-clamp-2 break-words">
-                  {{ book.title }}
-                </p>
-              </a>
-            }
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
+              Up next <span class="font-normal">· {{ upNext().length }}</span>
+            </h2>
+            <a
+              routerLink="/library/books"
+              [queryParams]="{ status: 'wantToRead' }"
+              class="text-sm view-all-link"
+              >See all</a
+            >
           </div>
+          <app-shelf label="Up next">
+            @for (book of upNext(); track book.id) {
+              <li class="min-w-0">
+                <a [routerLink]="['/library/books', book.id]" class="shelf-book">
+                  <app-book-cover
+                    class="block w-full aspect-[2/3] drop-shadow-sm"
+                    [coverId]="book.coverId"
+                    [url]="book.coverUrl"
+                    [title]="book.title"
+                  />
+                  <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2">
+                    {{ book.title }}
+                  </span>
+                  @if (book.authors) {
+                    <span class="block text-xs truncate" style="color: var(--color-muted)">
+                      {{ book.authors }}
+                    </span>
+                  }
+                </a>
+              </li>
+            }
+          </app-shelf>
+        </section>
+      }
+
+      @if (finished().length > 0) {
+        <section class="space-y-3">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
+              Finished <span class="font-normal">· {{ finished().length }}</span>
+            </h2>
+            <a
+              routerLink="/library/books"
+              [queryParams]="{ status: 'finished' }"
+              class="text-sm view-all-link"
+              >See all</a
+            >
+          </div>
+          <app-shelf label="Finished">
+            @for (book of finished(); track book.id) {
+              <li class="min-w-0">
+                <a [routerLink]="['/library/books', book.id]" class="shelf-book">
+                  <app-book-cover
+                    class="block w-full aspect-[2/3] drop-shadow-sm"
+                    [coverId]="book.coverId"
+                    [url]="book.coverUrl"
+                    [title]="book.title"
+                  />
+                  <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2">
+                    {{ book.title }}
+                  </span>
+                  @if (book.rating) {
+                    <app-star-rating [readonly]="true" [rating]="book.rating" class="text-xs" />
+                  }
+                </a>
+              </li>
+            }
+          </app-shelf>
         </section>
       }
 

@@ -5,12 +5,15 @@ import { Note, NotesApi } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
 import { LibraryApi, LibraryBook } from './library-api';
 import { BookCover } from './book-cover';
+import { Shelf } from './shelf';
+import { StarRating } from './star-rating';
 
 // Library > Overview: what you are reading now, and your latest thoughts.
 @Component({
   selector: 'app-library-home',
-  imports: [RouterLink, NoteCard, BookCover],
+  imports: [RouterLink, NoteCard, BookCover, Shelf, StarRating],
   templateUrl: './library-home.html',
+  styleUrl: './library-home.css',
 })
 export class LibraryHome implements OnInit {
   private api = inject(LibraryApi);
@@ -22,10 +25,12 @@ export class LibraryHome implements OnInit {
   error = signal('');
 
   reading = computed(() => this.books().filter((b) => b.status === 'reading'));
-  upNext = computed(() =>
+  // Every book, in rows that move sideways: nothing is cut off.
+  upNext = computed(() => this.books().filter((b) => b.status === 'wantToRead'));
+  finished = computed(() =>
     this.books()
-      .filter((b) => b.status === 'wantToRead')
-      .slice(0, 6),
+      .filter((b) => b.status === 'finished')
+      .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '')),
   );
   finishedThisYear = computed(() => {
     const year = new Date().getFullYear();

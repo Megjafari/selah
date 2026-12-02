@@ -1,0 +1,208 @@
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+// A row of books moved sideways with arrow buttons, a screenful at a time
+// (or with a swipe on touch screens); no scrollbar. The books are <li>s
+// given as content. Used by Discover and the Library overview.
+@Component({
+  selector: 'app-shelf',
+  template: `
+    <div class="shelf-wrap">
+      @if (canSlide(-1)) {
+        <button
+          type="button"
+          class="shelf-arrow prev"
+          (click)="slide(-1)"
+          [attr.aria-label]="label() + ', back'"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="26"
+            height="26"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+      }
+      <ul class="shelf" #shelf (scroll)="moved()" [attr.aria-label]="label()">
+        <ng-content />
+      </ul>
+      @if (canSlide(1)) {
+        <button
+          type="button"
+          class="shelf-arrow next"
+          (click)="slide(1)"
+          [attr.aria-label]="label() + ', more'"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="26"
+            height="26"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+      /* The width of a cover; the arrows are as tall as the covers. */
+      --shelf-col: 7.5rem;
+      --shelf-gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      :host {
+        --shelf-col: 8.5rem;
+        --shelf-gap: 1.25rem;
+      }
+    }
+
+    .shelf-wrap {
+      position: relative;
+    }
+
+    .shelf {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: var(--shelf-col);
+      gap: var(--shelf-gap);
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+      scrollbar-width: none;
+    }
+
+    .shelf::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Tall, soft arrow buttons over the edges of the covers */
+    .shelf-arrow {
+      position: absolute;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.75rem;
+      height: calc(var(--shelf-col) * 1.5);
+      color: var(--color-text);
+      border-radius: 0.5rem;
+      background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      transition:
+        opacity 180ms ease,
+        background-color 180ms ease;
+    }
+
+    .shelf-arrow.prev {
+      left: 0;
+    }
+
+    .shelf-arrow.next {
+      right: 0;
+    }
+
+    .shelf-arrow svg {
+      transition: transform 180ms ease;
+    }
+
+    .shelf-arrow:hover {
+      background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+    }
+
+    .shelf-arrow.prev:hover svg {
+      transform: translateX(-2px) scale(1.12);
+    }
+
+    .shelf-arrow.next:hover svg {
+      transform: translateX(2px) scale(1.12);
+    }
+
+    /* Shown when the row is hovered or a button has focus; always on touch. */
+    .shelf-wrap:hover .shelf-arrow,
+    .shelf-arrow:focus-visible {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .shelf-arrow {
+        opacity: 1;
+        width: 2.25rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shelf-arrow,
+      .shelf-arrow svg {
+        transition: none;
+      }
+    }
+  `,
+  host: { '(window:resize)': 'moved()' },
+})
+export class Shelf {
+  // Names the row for screen readers, e.g. "Up next".
+  label = input.required<string>();
+
+  private shelf = viewChild<ElementRef<HTMLElement>>('shelf');
+  private scrolled = signal(0);
+  private destroy = inject(DestroyRef);
+
+  constructor() {
+    // Books come and go (loading, adding): check the arrows again.
+    afterNextRender(() => {
+      this.moved();
+      if (typeof MutationObserver === 'undefined') return;
+      const watcher = new MutationObserver(() => this.moved());
+      const el = this.shelf()?.nativeElement;
+      if (el) watcher.observe(el, { childList: true });
+      this.destroy.onDestroy(() => watcher.disconnect());
+    });
+  }
+
+  moved() {
+    this.scrolled.update((n) => n + 1);
+  }
+
+  // Whether there is more to see in that direction.
+  canSlide(direction: 1 | -1): boolean {
+    this.scrolled();
+    const el = this.shelf()?.nativeElement;
+    if (!el) return false;
+    return direction < 0 ? el.scrollLeft > 4 : el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+  }
+
+  slide(direction: 1 | -1) {
+    const el = this.shelf()?.nativeElement;
+    if (!el) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({
+      left: direction * Math.max(el.clientWidth * 0.9, 200),
+      behavior: reduce ? 'auto' : 'smooth',
+    });
+  }
+}

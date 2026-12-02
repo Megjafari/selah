@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
   BookSearchResult,
@@ -38,7 +38,10 @@ export class LibraryBooks implements OnInit, OnDestroy {
   // Covers in a grid, or a compact list; remembered on this device.
   view = signal<BooksView>(readView());
   error = signal('');
-  filter = signal<Filter>('all');
+  // "See all" on the overview opens Books on one status (?status=finished).
+  filter = signal<Filter>(
+    toFilter(inject(ActivatedRoute).snapshot.queryParamMap.get('status'), this.filters),
+  );
 
   query = signal('');
   results = signal<BookSearchResult[]>([]);
@@ -189,4 +192,8 @@ function readView(): BooksView {
   } catch {
     return 'grid';
   }
+}
+
+function toFilter(value: string | null, filters: Filter[]): Filter {
+  return filters.find((f) => f === value) ?? 'all';
 }
