@@ -9,15 +9,22 @@
     <!-- The book: cover on the left, everything about it on the right.
          On phones the details run under the cover and title. -->
     <section
-      class="grid grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] gap-x-4 sm:gap-x-8 gap-y-5 items-start"
+      class="grid grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] gap-x-4 sm:gap-x-8 gap-y-5 items-start"
       aria-label="About the book"
     >
-      <app-book-cover
-        class="w-full aspect-[2/3] drop-shadow-md sm:row-span-2"
-        [coverId]="b.coverId"
-        [url]="b.coverUrl"
-        [title]="b.title"
-      />
+      <!-- Cover, and under it (from tablets up) the rating -->
+      <div class="sm:row-span-2 space-y-3">
+        <app-book-cover
+          class="block w-full aspect-[2/3] drop-shadow-md"
+          [coverId]="b.coverId"
+          [url]="b.coverUrl"
+          [title]="b.title"
+        />
+        <div class="hidden sm:flex flex-col items-center gap-1 text-center">
+          <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
+          <ng-container *ngTemplateOutlet="ratingNote" />
+        </div>
+      </div>
 
       <div class="min-w-0 space-y-3">
         @if (editing()) {
@@ -126,13 +133,10 @@
               <path d="M6 9l6 6 6-6" />
             </svg>
           </label>
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <!-- Phones: the cover is too narrow, so the rating sits here -->
+          <div class="flex sm:hidden flex-wrap items-center gap-x-3 gap-y-1">
             <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
-            @if (b.finishedAt) {
-              <span class="text-sm" style="color: var(--color-muted)">
-                Finished {{ b.finishedAt | date: 'mediumDate' }}
-              </span>
-            }
+            <ng-container *ngTemplateOutlet="ratingNote" />
           </div>
         </div>
 
@@ -166,14 +170,6 @@
               Edit
             </button>
           }
-          <button
-            type="button"
-            (click)="remove()"
-            class="rounded-lg px-3 py-1.5 text-sm"
-            style="color: var(--color-muted)"
-          >
-            Remove from library
-          </button>
         </div>
 
         @if (error()) {
@@ -204,8 +200,21 @@
             }
           </section>
         }
+
+        <button type="button" (click)="remove()" class="remove-link">Remove from library</button>
       </div>
     </section>
+
+    <ng-template #ratingNote>
+      @if (b.rating) {
+        <span class="text-xs" style="color: var(--color-muted)">{{ b.rating }} / 5</span>
+      }
+      @if (b.finishedAt) {
+        <span class="text-xs" style="color: var(--color-muted)">
+          Finished {{ b.finishedAt | date: 'mediumDate' }}
+        </span>
+      }
+    </ng-template>
 
     <!-- Notes under the book, two columns on wide screens -->
     <section

@@ -277,8 +277,9 @@ namespace BibleStudy.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<int?>("Rating")
-                        .HasColumnType("integer");
+                    b.Property<decimal?>("Rating")
+                        .HasPrecision(2, 1)
+                        .HasColumnType("numeric(2,1)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -310,7 +311,7 @@ namespace BibleStudy.Infrastructure.Migrations
 
                     b.ToTable("LibraryBooks", t =>
                         {
-                            t.HasCheckConstraint("CK_LibraryBooks_Rating", "\"Rating\" IS NULL OR (\"Rating\" BETWEEN 1 AND 5)");
+                            t.HasCheckConstraint("CK_LibraryBooks_Rating", "\"Rating\" IS NULL OR (\"Rating\" BETWEEN 0.5 AND 5 AND \"Rating\" * 2 = floor(\"Rating\" * 2))");
                         });
                 });
 

@@ -106,8 +106,10 @@ public class AppDbContext : DbContext
                 .HasFilter("\"OpenLibraryKey\" IS NOT NULL");
             book.HasIndex(b => new { b.UserId, b.Status });
 
+            book.Property(b => b.Rating).HasPrecision(2, 1);
             book.ToTable(t => t.HasCheckConstraint(
-                "CK_LibraryBooks_Rating", "\"Rating\" IS NULL OR (\"Rating\" BETWEEN 1 AND 5)"));
+                "CK_LibraryBooks_Rating",
+                "\"Rating\" IS NULL OR (\"Rating\" BETWEEN 0.5 AND 5 AND \"Rating\" * 2 = floor(\"Rating\" * 2))"));
         });
 
         modelBuilder.Entity<Note>(note =>

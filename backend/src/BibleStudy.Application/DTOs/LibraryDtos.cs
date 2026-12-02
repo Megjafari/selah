@@ -32,7 +32,7 @@ public record LibraryBookDto(
     int? FirstPublishYear,
     int? PageCount,
     ReadingStatus Status,
-    int? Rating,
+    decimal? Rating,
     int NoteCount,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
@@ -48,7 +48,7 @@ public record CreateLibraryBookDto(
     int? FirstPublishYear = null,
     int? PageCount = null,
     ReadingStatus? Status = null,
-    int? Rating = null,
+    decimal? Rating = null,
     string? GoogleBooksId = null,
     string? CoverUrl = null,
     string? Publisher = null,
@@ -80,4 +80,4 @@ public record UpdateLibraryBookDto(
     string Title,
     string? Authors,
     ReadingStatus Status,
-    int? Rating);
+    decimal? Rating);

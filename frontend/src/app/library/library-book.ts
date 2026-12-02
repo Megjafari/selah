@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LibraryApi,
@@ -19,7 +19,7 @@ import { StarRating } from './star-rating';
 // One book in the library: status, rating, its notes and a way to its canvas.
 @Component({
   selector: 'app-library-book',
-  imports: [DatePipe, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
+  imports: [DatePipe, NgTemplateOutlet, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
   templateUrl: './library-book.html',
   styleUrl: './library-book.css',
 })

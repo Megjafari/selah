@@ -82,3 +82,24 @@
     transition: none;
   }
 }
+
+/* Removing is rare: a small, quiet link at the end. */
+.remove-link {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  opacity: 0.7;
+  transition: opacity 150ms ease;
+}
+
+.remove-link:hover,
+.remove-link:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remove-link {
+    transition: none;
+  }
+}

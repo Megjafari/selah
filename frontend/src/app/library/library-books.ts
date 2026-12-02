@@ -14,13 +14,14 @@ import {
 } from './library-api';
 import { errorMessage } from '../notes/notes-api';
 import { BookCover } from './book-cover';
+import { StarRating } from './star-rating';
 
 type Filter = ReadingStatus | 'all';
 
 // Library > Books: find books on Open Library, add them, and browse your own.
 @Component({
   selector: 'app-library-books',
-  imports: [RouterLink, BookCover],
+  imports: [RouterLink, BookCover, StarRating],
   templateUrl: './library-books.html',
   styleUrl: './library-books.css',
 })
