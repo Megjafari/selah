@@ -28,6 +28,21 @@ export interface DiscoverCategory {
   group: string;
 }
 
+// Browse: one category, filtered. Publisher narrows the search; years
+// filter what comes back.
+export interface BrowseFilters {
+  category: string;
+  publisher?: string;
+  from?: number;
+  to?: number;
+  sort?: 'newest';
+}
+
+export interface BrowsePage {
+  books: BookSearchResult[];
+  hasMore: boolean;
+}
+
 export interface DiscoverCategories {
   all: DiscoverCategory[];
   chosen: string[];
@@ -252,6 +267,18 @@ export class LibraryApi {
   discover(categoryId: string): Observable<BookSearchResult[]> {
     return this.http.get<BookSearchResult[]>(
       `${this.base}/discover/${encodeURIComponent(categoryId)}`,
+    );
+  }
+
+  discoverAll(filters: BrowseFilters, page: number): Observable<BrowsePage> {
+    let params = new HttpParams().set('page', page);
+    if (filters.publisher) params = params.set('publisher', filters.publisher);
+    if (filters.from) params = params.set('from', filters.from);
+    if (filters.to) params = params.set('to', filters.to);
+    if (filters.sort) params = params.set('sort', filters.sort);
+    return this.http.get<BrowsePage>(
+      `${this.base}/discover/${encodeURIComponent(filters.category)}/all`,
+      { params },
     );
   }
 

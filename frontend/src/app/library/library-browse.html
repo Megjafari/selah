@@ -1,0 +1,200 @@
+<div class="space-y-6">
+  <div class="space-y-3">
+    <button type="button" (click)="back()" class="back-btn text-sm">
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+      Back
+    </button>
+    <div>
+      <h1 class="text-4xl font-bold">Browse</h1>
+      <p class="mt-1" style="color: var(--color-muted)">
+        {{ category()?.label ?? '' }} — every book, with filters.
+      </p>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <section class="filters" aria-label="Filters">
+    <label class="field">
+      <span class="field-label">Category</span>
+      <select
+        class="field-input"
+        [value]="filters().category"
+        (change)="setCategory($any($event.target).value)"
+      >
+        @for (group of groups(); track group.name) {
+          <optgroup [label]="group.name">
+            @for (c of group.items; track c.id) {
+              <option [value]="c.id" [selected]="c.id === filters().category">{{ c.label }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+    </label>
+
+    <label class="field grow">
+      <span class="field-label">Publisher</span>
+      <input
+        class="field-input"
+        list="browse-publishers"
+        placeholder="Any publisher"
+        [value]="filters().publisher ?? ''"
+        (change)="setPublisher($any($event.target).value)"
+        (keydown.enter)="setPublisher($any($event.target).value)"
+      />
+      <datalist id="browse-publishers">
+        @for (p of publishers(); track p) {
+          <option [value]="p"></option>
+        }
+      </datalist>
+    </label>
+
+    <div class="field">
+      <span class="field-label" id="year-label">Published</span>
+      <div class="flex items-center gap-1.5" role="group" aria-labelledby="year-label">
+        <input
+          class="field-input year"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="thisYear"
+          placeholder="From"
+          aria-label="From year"
+          [value]="filters().from ?? ''"
+          (change)="setYear('from', $any($event.target).value)"
+        />
+        <span style="color: var(--color-muted)">–</span>
+        <input
+          class="field-input year"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="thisYear"
+          placeholder="To"
+          aria-label="To year"
+          [value]="filters().to ?? ''"
+          (change)="setYear('to', $any($event.target).value)"
+        />
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label" id="sort-label">Sort</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="sort-label">
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="filters().sort !== 'newest'"
+          [class.on]="filters().sort !== 'newest'"
+          (click)="setSort('relevance')"
+        >
+          Relevance
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="filters().sort === 'newest'"
+          [class.on]="filters().sort === 'newest'"
+          (click)="setSort('newest')"
+        >
+          Newest
+        </button>
+      </div>
+    </div>
+
+    @if (filtered()) {
+      <button type="button" class="clear-btn text-sm" (click)="clearFilters()">
+        Clear filters
+      </button>
+    }
+  </section>
+
+  @if (error()) {
+    <p role="alert" style="color: #b3412e">{{ error() }}</p>
+  }
+
+  @if (results().length > 0) {
+    <ul class="book-grid" aria-label="Books">
+      @for (book of results(); track resultKey(book)) {
+        <li>
+          <button
+            type="button"
+            class="grid-book"
+            (click)="open.set(book)"
+            [attr.aria-label]="book.title + ' by ' + authors(book)"
+          >
+            <app-book-cover
+              class="w-full aspect-[2/3] drop-shadow-sm"
+              [coverId]="book.coverId"
+              [url]="book.coverUrl"
+              [title]="book.title"
+            />
+            <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2 text-left">
+              {{ book.title }}
+            </span>
+            <span class="block text-xs truncate text-left" style="color: var(--color-muted)">
+              {{ authors(book) }}
+              @if (book.firstPublishYear) {
+                · {{ book.firstPublishYear }}
+              }
+            </span>
+            @if (owned().has(resultKey(book))) {
+              <span class="owned-badge">In your library</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (loading()) {
+    <div class="book-grid" aria-hidden="true">
+      @for (s of skeletons; track s) {
+        <div>
+          <div class="skeleton aspect-[2/3] rounded-md"></div>
+          <div class="skeleton h-3 rounded mt-2 w-4/5"></div>
+        </div>
+      }
+    </div>
+  } @else if (!error() && results().length === 0) {
+    <p style="color: var(--color-muted)">
+      No books match these filters.
+      @if (hasMore()) {
+        <button type="button" class="underline" (click)="loadMore()">Look further</button>
+      }
+    </p>
+  }
+
+  @if (!loading() && hasMore() && results().length > 0) {
+    <div class="flex justify-center pt-2">
+      <button
+        type="button"
+        (click)="loadMore()"
+        class="rounded-lg px-5 py-2 text-sm"
+        style="background: var(--color-surface)"
+      >
+        Load more
+      </button>
+    </div>
+  }
+</div>
+
+@if (open(); as book) {
+  <app-book-sheet
+    [book]="book"
+    [mine]="owned().get(resultKey(book)) ?? null"
+    (closed)="open.set(null)"
+    (added)="onAdded($event)"
+  />
+}

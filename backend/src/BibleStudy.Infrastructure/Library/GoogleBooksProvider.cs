@@ -65,6 +65,29 @@ public partial class GoogleBooksProvider : IBookSearchProvider
             return Distinct(results, byPublisher: false).Take(BrowseLimit).ToList();
         });
 
+    public const int PageSize = 40;
+
+    // Google lets a search page on to roughly the 1000th result.
+    public const int MaxPage = 20;
+
+    public async Task<DiscoverPageDto> BrowseAllAsync(DiscoverCategory category, BrowseQuery query)
+    {
+        var publisher = query.Publisher?.Trim().Replace("\"", "");
+        var key = $"googlebooks:all:{category.Id}:{query.Page}:{publisher?.ToLowerInvariant()}:{query.Newest}";
+        if (_cache.TryGetValue(key, out DiscoverPageDto? cached) && cached is not null)
+            return cached;
+
+        var q = category.GoogleQuery + (string.IsNullOrEmpty(publisher) ? "" : $" inpublisher:\"{publisher}\"");
+        var json = await GetAsync(q, PageSize, query.Page * PageSize, query.Newest ? "newest" : "relevance");
+        var all = Parse(json);
+        var books = Distinct(
+            all.Where(r => r.CoverUrl is not null && r.Authors.Count > 0).ToList(),
+            byPublisher: true);
+        var page = new DiscoverPageDto(books, all.Count >= PageSize / 2 && query.Page + 1 < MaxPage);
+        _cache.Set(key, page, BrowseCacheDuration);
+        return page;
+    }
+
     public async Task<BookDetails?> FindDetailsAsync(string title, string? authors)
     {
         var firstAuthor = authors?.Split(',')[0].Trim();
@@ -81,10 +104,10 @@ public partial class GoogleBooksProvider : IBookSearchProvider
                 match.CoverUrl);
     }
 
-    private async Task<string> GetAsync(string q, int max)
+    private async Task<string> GetAsync(string q, int max, int start = 0, string orderBy = "relevance")
     {
-        var url = $"volumes?q={Uri.EscapeDataString(q)}&printType=books&orderBy=relevance"
-            + $"&maxResults={max}&fields={Uri.EscapeDataString(Fields)}&key={Uri.EscapeDataString(_apiKey)}";
+        var url = $"volumes?q={Uri.EscapeDataString(q)}&printType=books&orderBy={orderBy}"
+            + $"&startIndex={start}&maxResults={max}&fields={Uri.EscapeDataString(Fields)}&key={Uri.EscapeDataString(_apiKey)}";
         var response = await _httpClient.GetAsync(url);
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException(

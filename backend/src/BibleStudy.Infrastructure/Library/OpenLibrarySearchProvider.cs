@@ -71,6 +71,26 @@ public class OpenLibrarySearchProvider : IBookSearchProvider
         return results;
     }
 
+    // Open Library's subject pages, 40 at a time; publisher and order are not supported.
+    public async Task<DiscoverPageDto> BrowseAllAsync(DiscoverCategory category, BrowseQuery query)
+    {
+        var cacheKey = $"openlibrary:subject:{category.Id}:{query.Page}";
+        if (_cache.TryGetValue(cacheKey, out DiscoverPageDto? cached) && cached is not null)
+            return cached;
+
+        var response = await _httpClient.GetAsync(
+            $"subjects/{Uri.EscapeDataString(category.OpenLibrarySubject)}.json?limit=40&offset={query.Page * 40}");
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(
+                $"Open Library subject failed: {(int)response.StatusCode} {response.StatusCode}",
+                null, response.StatusCode);
+
+        var books = ParseSubject(await response.Content.ReadAsStringAsync());
+        var page = new DiscoverPageDto(books, books.Count >= 20);
+        _cache.Set(cacheKey, page, TimeSpan.FromHours(24));
+        return page;
+    }
+
     // Open Library search has no descriptions.
     public Task<BookDetails?> FindDetailsAsync(string title, string? authors)
         => Task.FromResult<BookDetails?>(null);

@@ -65,6 +65,12 @@ public record DiscoverCategoriesDto(IReadOnlyList<DiscoverCategoryDto> All, IRea
 
 public record SetDiscoverCategoriesDto(IReadOnlyList<string> Ids);
 
+// "View all" for one Discover category: a page at a time.
+// Publisher narrows the search itself; Newest sorts by publication date.
+public record BrowseQuery(int Page = 0, string? Publisher = null, bool Newest = false);
+
+public record DiscoverPageDto(IReadOnlyList<BookSearchResultDto> Books, bool HasMore);
+
 // Titles are normalized with LibraryService.NormalizeTitle.
 public record OwnedBookKeys(
     IReadOnlySet<string> GoogleBooksIds, IReadOnlySet<string> OpenLibraryKeys, IReadOnlySet<string> Titles);

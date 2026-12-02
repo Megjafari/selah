@@ -235,6 +235,32 @@ public partial class LibraryService : ILibraryService
             .ToList();
     }
 
+    // "View all": every book in a category, filtered and a page at a time.
+    // Books already in the library stay in (the page marks them).
+    public async Task<DiscoverPageDto> DiscoverAllAsync(
+        string categoryId, int page, string? publisher, int? fromYear, int? toYear, bool newest)
+    {
+        var category = DiscoverCategories.Find(categoryId)
+            ?? throw new NotFoundException($"Unknown category: {categoryId}.");
+        if (page < 0 || page > 50)
+            throw new ArgumentException("Page is out of range.");
+        var pub = Optional(publisher, MaxPublisherLength, "Publisher");
+        if (fromYear is < 0 or > 3000 || toYear is < 0 or > 3000)
+            throw new ArgumentException("Year is out of range.");
+        if (fromYear is not null && toYear is not null && fromYear > toYear)
+            throw new ArgumentException("From year must be before to year.");
+
+        var result = await _search.BrowseAllAsync(category, new BrowseQuery(page, pub, newest));
+        if (fromYear is null && toYear is null)
+            return result;
+
+        // Google cannot filter by year; filter the page instead.
+        var books = result.Books
+            .Where(b => b.FirstPublishYear is { } y && (fromYear is null || y >= fromYear) && (toYear is null || y <= toYear))
+            .ToList();
+        return result with { Books = books };
+    }
+
     public static string NormalizeTitle(string title)
         => title.Split(':')[0].Trim().ToLowerInvariant();
 

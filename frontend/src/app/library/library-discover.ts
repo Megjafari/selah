@@ -6,10 +6,10 @@ import {
   LibraryApi,
   LibraryBook,
   bookKeys,
-  fromSearchResult,
   resultKey,
 } from './library-api';
 import { BookCover } from './book-cover';
+import { BookSheet } from './book-sheet';
 
 interface Row {
   category: DiscoverCategory;
@@ -21,7 +21,7 @@ interface Row {
 // Discover: books in the categories the user follows, one row each.
 @Component({
   selector: 'app-library-discover',
-  imports: [BookCover, RouterLink],
+  imports: [BookCover, BookSheet, RouterLink],
   templateUrl: './library-discover.html',
   styleUrl: './library-discover.css',
 })
@@ -41,8 +41,6 @@ export class LibraryDiscover implements OnInit {
   rows = signal<Row[]>([]);
   books = signal<LibraryBook[]>([]);
   open = signal<BookSearchResult | null>(null);
-  adding = signal(false);
-  addError = signal('');
 
   readonly resultKey = resultKey;
 
@@ -157,28 +155,11 @@ export class LibraryDiscover implements OnInit {
   }
 
   show(book: BookSearchResult) {
-    this.addError.set('');
     this.open.set(book);
   }
 
-  @HostListener('document:keydown.escape')
-  close() {
-    this.open.set(null);
-  }
-
-  add(book: BookSearchResult) {
-    this.adding.set(true);
-    this.addError.set('');
-    this.api.addBook(fromSearchResult(book, 'wantToRead')).subscribe({
-      next: (created) => {
-        this.adding.set(false);
-        this.books.update((books) => [created, ...books]);
-      },
-      error: () => {
-        this.adding.set(false);
-        this.addError.set('Could not add the book.');
-      },
-    });
+  onAdded(book: LibraryBook) {
+    this.books.update((books) => [book, ...books]);
   }
 
   authors(book: BookSearchResult): string {

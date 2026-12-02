@@ -105,6 +105,16 @@ public class LibraryController : ControllerBase
     public Task<ActionResult<IReadOnlyList<BookSearchResultDto>>> Discover(string categoryId)
         => HandleLookup<IReadOnlyList<BookSearchResultDto>>(async () => Ok(await _library.DiscoverAsync(categoryId)));
 
+    // "View all": every book in a category, a page of up to 40 at a time.
+    // Optional: ?publisher=Penguin&from=1900&to=2000&sort=newest.
+    [HttpGet("discover/{categoryId}/all")]
+    [EnableRateLimiting("library-search")]
+    public Task<ActionResult<DiscoverPageDto>> DiscoverAll(
+        string categoryId, [FromQuery] int page = 0, [FromQuery] string? publisher = null,
+        [FromQuery] int? from = null, [FromQuery] int? to = null, [FromQuery] string? sort = null)
+        => HandleLookup<DiscoverPageDto>(async () => Ok(await _library.DiscoverAllAsync(
+            categoryId, page, publisher, from, to, string.Equals(sort, "newest", StringComparison.OrdinalIgnoreCase))));
+
     // Like Handle, and answers 502 when the book service is down.
     private async Task<ActionResult<T>> HandleLookup<T>(Func<Task<ActionResult<T>>> action)
     {

@@ -1,4 +1,5 @@
 using System.Net;
+using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Services;
 using BibleStudy.Infrastructure.Library;
 using Microsoft.Extensions.Caching.Memory;
@@ -97,6 +98,23 @@ public class GoogleBooksProviderTests
 
         Assert.Equal(["SNh4DwAAQBAJ"], results.Select(r => r.Key));
         Assert.Contains("subject:\"Fiction / Classics\"", Uri.UnescapeDataString(handler.LastUri!.Query));
+    }
+
+    [Fact]
+    public async Task BrowseAllAsync_PagesAndNarrowsByPublisher()
+    {
+        var (provider, handler) = Create();
+
+        var page = await provider.BrowseAllAsync(
+            DiscoverCategories.Find("classics")!, new BrowseQuery(2, "Penguin", Newest: true));
+
+        var query = Uri.UnescapeDataString(handler.LastUri!.Query);
+        Assert.Contains("startIndex=80", query);
+        Assert.Contains("orderBy=newest", query);
+        Assert.Contains("inpublisher:\"Penguin\"", query);
+        // Only books with a cover and an author; few results means no more pages.
+        Assert.Equal(["SNh4DwAAQBAJ"], page.Books.Select(b => b.Key));
+        Assert.False(page.HasMore);
     }
 
     [Fact]

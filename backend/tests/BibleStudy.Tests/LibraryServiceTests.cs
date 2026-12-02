@@ -343,4 +343,32 @@ public class LibraryServiceTests
     {
         await Assert.ThrowsAsync<NotFoundException>(() => _service.DiscoverAsync("nope"));
     }
+
+    [Fact]
+    public async Task DiscoverAllAsync_PassesFiltersOnAndFiltersByYear()
+    {
+        _search.BrowseAllAsync(Arg.Any<DiscoverCategory>(), Arg.Any<BrowseQuery>()).Returns(new DiscoverPageDto(
+        [
+            new BookSearchResultDto("a1", "Old", ["A"], 1890, null, null, GoogleBooksId: "a1"),
+            new BookSearchResultDto("b1", "Middle", ["B"], 1950, null, null, GoogleBooksId: "b1"),
+            new BookSearchResultDto("c1", "No year", ["C"], null, null, null, GoogleBooksId: "c1"),
+        ], HasMore: true));
+
+        var page = await _service.DiscoverAllAsync("classics", 2, " Penguin ", 1900, 2000, newest: true);
+
+        Assert.Equal(["b1"], page.Books.Select(b => b.Key));
+        Assert.True(page.HasMore);
+        await _search.Received(1).BrowseAllAsync(
+            Arg.Is<DiscoverCategory>(c => c.Id == "classics"), new BrowseQuery(2, "Penguin", true));
+    }
+
+    [Theory]
+    [InlineData(-1, null, null)]
+    [InlineData(0, 2000, 1900)]
+    [InlineData(0, -5, null)]
+    public async Task DiscoverAllAsync_RejectsBadFilters(int page, int? from, int? to)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.DiscoverAllAsync("classics", page, null, from, to, newest: false));
+    }
 }
