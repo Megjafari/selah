@@ -6,7 +6,28 @@
 
 <p align="center"><i>Paus och vila i Guds närvaro. Och Guds ord, Andens svärd.</i></p>
 
-Personlig bibelstudie-app: läs Skriften på flera översättningar, markera verser, skriv anteckningar och följ din läshistorik med statistik och aktivitetsgraf. Flera användare, JWT-inloggning.
+Personlig app för bibelstudier och läsning. Läs Skriften och håll ordning på dina böcker. Samla tankarna i anteckningar och på tavlor där du ritar fritt. Flera användare, inloggning med användarnamn och lösenord eller med Google.
+
+## Funktioner
+
+**Bibel**
+- Läs Skriften på flera översättningar.
+- Markera verser och skriv anteckningar till dem.
+- Läshistorik med statistik och aktivitetsgraf.
+
+**Bibliotek**
+- Sök böcker via Google Books eller Open Library och lägg till dem i ditt bibliotek. Böcker kan också läggas till för hand.
+- Läsläge: vill läsa, läser och läst. Betyg i halva stjärnor.
+- Boksidan visar beskrivning och fakta, och om författaren från Wikipedia (bild, kort beskrivning och biografi).
+- *Discover* ger rader med böcker från kategorier du gillar. *Browse* filtrerar på kategori, förlag och år.
+
+**Anteckningar och tavlor**
+- Anteckningar och citat, kopplade till en bibelvers, en bok eller fristående.
+- Tavlor med en lista eller en fri canvas: lägg ut anteckningskort, rita former och text, och rita med penna i olika färger och tjocklekar.
+- Ångra och gör om, och allt sparas automatiskt.
+- En egen canvas för varje bibelbok och varje bok i biblioteket.
+
+Appen är en PWA och fungerar på mobil och dator, med ljust och mörkt tema.
 
 | Mapp | Innehåll |
 | --- | --- |
@@ -44,13 +65,16 @@ Migreringar körs automatiskt vid uppstart.
    | `POSTGRES_PASSWORD` | Lösenord till den medföljande Postgres-containern |
    | `JWT_SECRET` | Minst 32 slumpade tecken (`openssl rand -base64 48`). Appen startar inte utan |
    | `BIBLE_API_KEY` | Nyckel till scripture.api.bible |
-| `GOOGLE_BOOKS_API_KEY` | Valfri. Nyckel till Google Books API (boksökning, beskrivningar, Discover). Utan den används Open Library. |
+   | `GOOGLE_BOOKS_API_KEY` | Valfri. Nyckel till Google Books API (boksökning, beskrivningar, Discover). Utan den används Open Library |
+   | `GOOGLE_CLIENT_ID` | Valfri. OAuth-klient-id för Google-inloggning, se nedan |
 
 3. Koppla en domän per tjänst: `frontend` → port `8080`, `backend` → port `8080`.
 4. Hälsokontroll: `GET <BACKEND_URL>/health`.
 
+Open Library och Wikipedia behöver ingen nyckel.
+
 > `BACKEND_URL` bakas in i frontend vid **build** – ändras den måste frontend byggas om (Redeploy).
-> Refresh-tokens lagras som hash sedan den här versionen, så alla blir utloggade en gång vid första deployen.
+> Migreringar körs när backend startar. Deploya backend före frontend när en ändring har en migrering.
 
 ## Google-inloggning
 
