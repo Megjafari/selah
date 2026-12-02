@@ -29,6 +29,8 @@ services:
       ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=selah;Username=selah;Password=${POSTGRES_PASSWORD}
       Jwt__Secret: ${JWT_SECRET:?set JWT_SECRET (32+ random chars)}
       BibleApi__ApiKey: ${BIBLE_API_KEY:-}
+      # Book search, descriptions and Discover (optional; Open Library without it).
+      GoogleBooks__ApiKey: ${GOOGLE_BOOKS_API_KEY:-}
       Cors__AllowedOrigins__0: ${FRONTEND_URL:?set FRONTEND_URL}
       # Google sign-in (optional): the OAuth client id; the same value goes to the frontend build.
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}

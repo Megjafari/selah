@@ -23,6 +23,7 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Da
 dotnet user-secrets set "Jwt:Secret" "<minst 32 slumpade tecken>"
 dotnet user-secrets set "BibleApi:ApiKey" "<nyckel från scripture.api.bible>"
 dotnet user-secrets set "Google:ClientId" "<valfritt: OAuth-klient-id för Google-inloggning>"
+dotnet user-secrets set "GoogleBooks:ApiKey" "<valfritt: nyckel till Google Books API>"
 dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:4200"
 dotnet run
 
@@ -43,6 +44,7 @@ Migreringar körs automatiskt vid uppstart.
    | `POSTGRES_PASSWORD` | Lösenord till den medföljande Postgres-containern |
    | `JWT_SECRET` | Minst 32 slumpade tecken (`openssl rand -base64 48`). Appen startar inte utan |
    | `BIBLE_API_KEY` | Nyckel till scripture.api.bible |
+| `GOOGLE_BOOKS_API_KEY` | Valfri. Nyckel till Google Books API (boksökning, beskrivningar, Discover). Utan den används Open Library. |
 
 3. Koppla en domän per tjänst: `frontend` → port `8080`, `backend` → port `8080`.
 4. Hälsokontroll: `GET <BACKEND_URL>/health`.
