@@ -1,11 +1,7 @@
 <div class="space-y-6">
-  <!-- A block, so the gap under it holds (margins don't push past inline links). -->
-  <a
-    routerLink="/library/books"
-    class="inline-flex items-center gap-1 text-sm hover:opacity-70"
-    style="color: var(--color-muted)"
-    >← Books</a
-  >
+  <div>
+    <a routerLink="/library/books" class="link-back"><app-chevron dir="left" />Books</a>
+  </div>
 
   @if (notFound()) {
     <p style="color: var(--color-muted)">This book is not in your library.</p>

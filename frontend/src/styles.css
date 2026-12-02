@@ -388,3 +388,64 @@ button.glass:hover,
     transition: none;
   }
 }
+
+/* Small links that go somewhere: back ("‹ Books") and more ("View all ›").
+   Quiet text with a chevron; on hover a soft pill and the chevron nudges
+   the way it points. */
+.link-back,
+.link-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  margin: -0.25rem -0.625rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--color-muted);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.link-back {
+  padding-left: 0.375rem;
+  margin-left: -0.375rem;
+}
+
+.link-more {
+  padding-right: 0.375rem;
+  margin-right: -0.375rem;
+}
+
+.link-back:hover,
+.link-more:hover,
+.link-back:focus-visible,
+.link-more:focus-visible {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+
+.link-back .chevron,
+.link-more .chevron {
+  display: inline-flex;
+  transition: transform 150ms ease;
+}
+
+.link-back:hover .chevron {
+  transform: translateX(-2px);
+}
+
+.link-more:hover .chevron {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-back,
+  .link-more,
+  .link-back .chevron,
+  .link-more .chevron {
+    transition: none;
+  }
+}

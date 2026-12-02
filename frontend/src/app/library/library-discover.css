@@ -67,16 +67,7 @@
   color: var(--color-on-accent);
 }
 
-/* "View all": a link by the row title and a last tile in the row */
-.view-all-link {
-  color: var(--color-muted);
-  transition: color 150ms ease;
-}
-
-.view-all-link:hover {
-  color: var(--color-text);
-}
-
+/* "View all" as the last tile in a row */
 .view-all-tile {
   display: flex;
   flex-direction: column;

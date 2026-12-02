@@ -17,11 +17,21 @@ import { NoteCard } from '../notes/note-card';
 import { NoteEditor } from '../notes/note-editor';
 import { BookCover } from './book-cover';
 import { StarRating } from './star-rating';
+import { Chevron } from '../layout/chevron';
 
 // One book in the library: status, rating, its notes and a way to its canvas.
 @Component({
   selector: 'app-library-book',
-  imports: [DatePipe, NgTemplateOutlet, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
+  imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    RouterLink,
+    NoteCard,
+    NoteEditor,
+    BookCover,
+    StarRating,
+    Chevron,
+  ],
   templateUrl: './library-book.html',
   styleUrl: './library-book.css',
 })

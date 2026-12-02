@@ -12,6 +12,7 @@ import { BookCover } from './book-cover';
 import { BookSheet } from './book-sheet';
 import { Shelf } from './shelf';
 import { LibraryBrowse } from './library-browse';
+import { Chevron } from '../layout/chevron';
 
 interface Row {
   category: DiscoverCategory;
@@ -25,7 +26,7 @@ interface Row {
 // ?category=…, as View all links do).
 @Component({
   selector: 'app-library-discover',
-  imports: [BookCover, BookSheet, RouterLink, Shelf, LibraryBrowse],
+  imports: [BookCover, BookSheet, RouterLink, Shelf, LibraryBrowse, Chevron],
   templateUrl: './library-discover.html',
   styleUrl: './library-discover.css',
 })

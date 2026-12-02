@@ -132,10 +132,10 @@
             <a
               routerLink="/library/discover"
               [queryParams]="{ category: row.category.id }"
-              class="view-all-link text-sm"
+              class="link-more"
               [attr.aria-label]="'View all ' + row.category.label"
-              >View all →</a
-            >
+              >View all<app-chevron
+            /></a>
           }
         </div>
 
