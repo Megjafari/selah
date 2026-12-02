@@ -7,7 +7,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace BibleStudy.Infrastructure.Library;
 
-// Book search through Open Library (https://openlibrary.org/dev/docs/api/search).
+// Book search through Open Library, used when Google Books is not set up (https://openlibrary.org/dev/docs/api/search).
 // Free and keyless. Results are cached briefly so typing the same search twice,
 // or many users searching for the same book, does not hit Open Library again.
 public class OpenLibrarySearchProvider : IBookSearchProvider
@@ -49,6 +49,85 @@ public class OpenLibrarySearchProvider : IBookSearchProvider
 
         var results = Parse(await response.Content.ReadAsStringAsync());
         _cache.Set(cacheKey, results, CacheDuration);
+        return results;
+    }
+
+    // Open Library's subject pages: /subjects/theology.json.
+    public async Task<IReadOnlyList<BookSearchResultDto>> BrowseAsync(DiscoverCategory category)
+    {
+        var cacheKey = $"openlibrary:subject:{category.Id}";
+        if (_cache.TryGetValue(cacheKey, out IReadOnlyList<BookSearchResultDto>? cached) && cached is not null)
+            return cached;
+
+        var response = await _httpClient.GetAsync(
+            $"subjects/{Uri.EscapeDataString(category.OpenLibrarySubject)}.json?limit=24");
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(
+                $"Open Library subject failed: {(int)response.StatusCode} {response.StatusCode}",
+                null, response.StatusCode);
+
+        var results = ParseSubject(await response.Content.ReadAsStringAsync());
+        _cache.Set(cacheKey, results, TimeSpan.FromHours(24));
+        return results;
+    }
+
+    // Open Library's subject pages, 40 at a time; publisher and order are not supported.
+    public async Task<DiscoverPageDto> BrowseAllAsync(DiscoverCategory category, BrowseQuery query)
+    {
+        var cacheKey = $"openlibrary:subject:{category.Id}:{query.Page}";
+        if (_cache.TryGetValue(cacheKey, out DiscoverPageDto? cached) && cached is not null)
+            return cached;
+
+        var response = await _httpClient.GetAsync(
+            $"subjects/{Uri.EscapeDataString(category.OpenLibrarySubject)}.json?limit=40&offset={query.Page * 40}");
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(
+                $"Open Library subject failed: {(int)response.StatusCode} {response.StatusCode}",
+                null, response.StatusCode);
+
+        var books = ParseSubject(await response.Content.ReadAsStringAsync());
+        var page = new DiscoverPageDto(books, books.Count >= 20);
+        _cache.Set(cacheKey, page, TimeSpan.FromHours(24));
+        return page;
+    }
+
+    // Open Library search has no descriptions.
+    public Task<BookDetails?> FindDetailsAsync(string title, string? authors)
+        => Task.FromResult<BookDetails?>(null);
+
+    public static IReadOnlyList<BookSearchResultDto> ParseSubject(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("works", out var works) || works.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var results = new List<BookSearchResultDto>();
+        foreach (var item in works.EnumerateArray())
+        {
+            var key = GetString(item, "key")?.Split('/').LastOrDefault();
+            var title = GetString(item, "title")?.Trim();
+            var coverId = GetInt(item, "cover_id");
+            if (key is null || !LibraryService.IsValidOpenLibraryKey(key) || string.IsNullOrEmpty(title) || coverId is null)
+                continue;
+
+            var authors = item.TryGetProperty("authors", out var a) && a.ValueKind == JsonValueKind.Array
+                ? a.EnumerateArray()
+                    .Select(x => GetString(x, "name"))
+                    .OfType<string>()
+                    .Distinct()
+                    .Take(5)
+                    .ToList()
+                : [];
+
+            results.Add(new BookSearchResultDto(
+                key,
+                title.Length > LibraryService.MaxTitleLength ? title[..LibraryService.MaxTitleLength] : title,
+                authors,
+                GetInt(item, "first_publish_year"),
+                coverId,
+                null));
+        }
+
         return results;
     }
 

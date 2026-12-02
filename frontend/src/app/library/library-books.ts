@@ -9,6 +9,8 @@ import {
   STATUSES,
   STATUS_LABEL,
   fromSearchResult,
+  resultKey,
+  bookKeys,
 } from './library-api';
 import { errorMessage } from '../notes/notes-api';
 import { BookCover } from './book-cover';
@@ -20,6 +22,7 @@ type Filter = ReadingStatus | 'all';
   selector: 'app-library-books',
   imports: [RouterLink, BookCover],
   templateUrl: './library-books.html',
+  styleUrl: './library-books.css',
 })
 export class LibraryBooks implements OnInit, OnDestroy {
   private api = inject(LibraryApi);
@@ -30,6 +33,9 @@ export class LibraryBooks implements OnInit, OnDestroy {
 
   books = signal<LibraryBook[]>([]);
   loading = signal(true);
+
+  // Covers in a grid, or a compact list; remembered on this device.
+  view = signal<BooksView>(readView());
   error = signal('');
   filter = signal<Filter>('all');
 
@@ -47,15 +53,24 @@ export class LibraryBooks implements OnInit, OnDestroy {
   private searchSub: Subscription | undefined;
   readonly skeletonRows = [1, 2, 3, 4];
 
-  // Open Library work id -> the user's copy, to show "In your library".
+  // Google Books or Open Library id -> the user's copy, to show "In your library".
   owned = computed(
-    () =>
-      new Map(
-        this.books()
-          .filter((b) => b.openLibraryKey)
-          .map((b) => [b.openLibraryKey!, b]),
-      ),
+    () => new Map(this.books().flatMap((b) => bookKeys(b).map((k) => [k, b] as const))),
   );
+
+  readonly resultKey = resultKey;
+
+  // Where the results came from, for the credit line.
+  fromGoogle = computed(() => this.results().some((r) => !!r.googleBooksId));
+
+  setView(view: BooksView) {
+    this.view.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Remembering the view is a convenience only.
+    }
+  }
 
   shown = computed(() => {
     const filter = this.filter();
@@ -138,7 +153,7 @@ export class LibraryBooks implements OnInit, OnDestroy {
   }
 
   add(result: BookSearchResult) {
-    this.addingKey.set(result.key);
+    this.addingKey.set(resultKey(result));
     this.searchError.set('');
     this.api.addBook(fromSearchResult(result)).subscribe({
       next: (book) => {
@@ -161,5 +176,16 @@ export class LibraryBooks implements OnInit, OnDestroy {
       next: (book) => this.router.navigate(['/library/books', book.id]),
       error: (err) => this.error.set(errorMessage(err, 'Could not add the book.')),
     });
+  }
+}
+
+type BooksView = 'grid' | 'list';
+const VIEW_KEY = 'selah.booksView';
+
+function readView(): BooksView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
   }
 }

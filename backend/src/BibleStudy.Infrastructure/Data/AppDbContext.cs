@@ -78,9 +78,24 @@ public class AppDbContext : DbContext
             .HasForeignKey(lb => lb.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Existing users start with no Discover categories.
+        modelBuilder.Entity<User>()
+            .Property(u => u.DiscoverCategories)
+            .HasDefaultValueSql("'{}'");
+
         modelBuilder.Entity<LibraryBook>(book =>
         {
             book.Property(b => b.OpenLibraryKey).HasMaxLength(20);
+            book.Property(b => b.GoogleBooksId).HasMaxLength(20);
+            book.Property(b => b.CoverUrl).HasMaxLength(500);
+            book.Property(b => b.Publisher).HasMaxLength(200);
+            book.Property(b => b.Description).HasMaxLength(4000);
+            book.Property(b => b.Categories).HasMaxLength(300);
+
+            // Each Google Books edition at most once per user.
+            book.HasIndex(b => new { b.UserId, b.GoogleBooksId })
+                .IsUnique()
+                .HasFilter("\"GoogleBooksId\" IS NOT NULL");
             book.Property(b => b.Title).HasMaxLength(300).IsRequired();
             book.Property(b => b.Authors).HasMaxLength(300);
             book.Property(b => b.Status).HasConversion<string>().HasMaxLength(20);

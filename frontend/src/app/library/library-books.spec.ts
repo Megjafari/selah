@@ -61,6 +61,23 @@ describe('LibraryBooks', () => {
     expect(page.shown()).toEqual([]);
   });
 
+  it('switches between grid and list and remembers the choice', () => {
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.book-list')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[aria-label="List"]')!.click();
+    fixture.detectChanges();
+
+    const row = el.querySelector('.book-list .book-row');
+    expect(row?.textContent).toContain('Mere Christianity');
+    expect(row?.textContent).toContain('Reading');
+    expect(localStorage.getItem('selah.booksView')).toBe('list');
+
+    // A new visit opens in the list.
+    expect(TestBed.createComponent(LibraryBooks).componentInstance.view()).toBe('list');
+  });
+
   it('searches after a pause, marks books you own and adds new ones', () => {
     const fixture = create();
     const page = fixture.componentInstance;

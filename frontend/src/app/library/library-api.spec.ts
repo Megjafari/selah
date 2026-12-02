@@ -16,13 +16,42 @@ describe('library-api helpers', () => {
         coverId: 9,
         pageCount: null,
       }),
-    ).toEqual({
+    ).toMatchObject({
       title: 'The Story of Philosophy',
       authors: 'Will Durant, Ariel Durant',
       openLibraryKey: 'OL1W',
+      googleBooksId: null,
       coverId: 9,
       firstPublishYear: 1926,
       pageCount: null,
+    });
+  });
+
+  it('keeps the Google Books edition, publisher and description', () => {
+    const book = fromSearchResult(
+      {
+        key: 'SNh4DwAAQBAJ',
+        googleBooksId: 'SNh4DwAAQBAJ',
+        title: 'Crime and Punishment',
+        authors: ['Fyodor Dostoevsky'],
+        firstPublishYear: 2003,
+        coverId: null,
+        coverUrl: 'https://books.google.com/books/content?id=SNh4DwAAQBAJ',
+        pageCount: 720,
+        publisher: 'Penguin Classics',
+        description: 'A young man commits a murder.',
+        categories: ['Fiction', 'Classics'],
+      },
+      'wantToRead',
+    );
+    expect(book).toMatchObject({
+      openLibraryKey: null,
+      googleBooksId: 'SNh4DwAAQBAJ',
+      coverUrl: 'https://books.google.com/books/content?id=SNh4DwAAQBAJ',
+      publisher: 'Penguin Classics',
+      description: 'A young man commits a murder.',
+      categories: 'Fiction, Classics',
+      status: 'wantToRead',
     });
   });
 

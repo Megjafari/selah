@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace BibleStudy.Api.Controllers;
 
-// The user's library: books found through Open Library, each with a status,
+// The user's library: books found through Google Books, each with a status,
 // a rating, notes (GET /api/notes?libraryBookId={id}) and its own canvas.
 [Authorize]
 [ApiController]
@@ -24,7 +24,7 @@ public class LibraryController : ControllerBase
         _logger = logger;
     }
 
-    // Searches Open Library by title, author or ISBN.
+    // Searches books by title, author, publisher or ISBN.
     [HttpGet("search")]
     [EnableRateLimiting("library-search")]
     public async Task<ActionResult<IReadOnlyList<BookSearchResultDto>>> Search([FromQuery] string? q)
@@ -39,7 +39,7 @@ public class LibraryController : ControllerBase
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _logger.LogWarning(ex, "Open Library search failed");
+            _logger.LogWarning(ex, "Book search failed");
             return StatusCode(StatusCodes.Status502BadGateway, "Book search is unavailable right now.");
         }
     }
@@ -82,6 +82,52 @@ public class LibraryController : ControllerBase
     [HttpGet("books/{id}/board")]
     public Task<ActionResult<BoardDto>> GetBoard(int id)
         => Handle<BoardDto>(async () => Ok(await _library.GetBookBoardAsync(id)));
+
+    // Fills in the description (and publisher, categories) for a book saved
+    // without one. Cheap after the first call.
+    [HttpPost("books/{id}/details")]
+    [EnableRateLimiting("library-search")]
+    public Task<ActionResult<LibraryBookDto>> LoadDetails(int id)
+        => HandleLookup<LibraryBookDto>(async () => Ok(await _library.LoadDetailsAsync(id)));
+
+    // Discover: the categories to choose from and the user's choice.
+    [HttpGet("discover/categories")]
+    public async Task<ActionResult<DiscoverCategoriesDto>> GetCategories()
+        => Ok(await _library.GetDiscoverCategoriesAsync());
+
+    [HttpPut("discover/categories")]
+    public Task<ActionResult<DiscoverCategoriesDto>> SetCategories(SetDiscoverCategoriesDto dto)
+        => Handle<DiscoverCategoriesDto>(async () => Ok(await _library.SetDiscoverCategoriesAsync(dto)));
+
+    // Books in one category that are not in the library yet.
+    [HttpGet("discover/{categoryId}")]
+    [EnableRateLimiting("library-search")]
+    public Task<ActionResult<IReadOnlyList<BookSearchResultDto>>> Discover(string categoryId)
+        => HandleLookup<IReadOnlyList<BookSearchResultDto>>(async () => Ok(await _library.DiscoverAsync(categoryId)));
+
+    // "View all": every book in a category, a page of up to 40 at a time.
+    // Optional: ?publisher=Penguin&from=1900&to=2000&sort=newest.
+    [HttpGet("discover/{categoryId}/all")]
+    [EnableRateLimiting("library-search")]
+    public Task<ActionResult<DiscoverPageDto>> DiscoverAll(
+        string categoryId, [FromQuery] int page = 0, [FromQuery] string? publisher = null,
+        [FromQuery] int? from = null, [FromQuery] int? to = null, [FromQuery] string? sort = null)
+        => HandleLookup<DiscoverPageDto>(async () => Ok(await _library.DiscoverAllAsync(
+            categoryId, page, publisher, from, to, string.Equals(sort, "newest", StringComparison.OrdinalIgnoreCase))));
+
+    // Like Handle, and answers 502 when the book service is down.
+    private async Task<ActionResult<T>> HandleLookup<T>(Func<Task<ActionResult<T>>> action)
+    {
+        try
+        {
+            return await Handle(action);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Book lookup failed");
+            return StatusCode(StatusCodes.Status502BadGateway, "Book search is unavailable right now.");
+        }
+    }
 
     private async Task<ActionResult<T>> Handle<T>(Func<Task<ActionResult<T>>> action)
     {

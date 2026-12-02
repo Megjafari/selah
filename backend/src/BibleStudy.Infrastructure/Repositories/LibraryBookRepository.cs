@@ -1,6 +1,7 @@
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
 using BibleStudy.Application.Interfaces;
+using BibleStudy.Application.Services;
 using BibleStudy.Domain.Entities;
 using BibleStudy.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,21 @@ public class LibraryBookRepository : GenericRepository<LibraryBook>, ILibraryBoo
     public Task<bool> OpenLibraryKeyExistsAsync(int userId, string openLibraryKey)
         => Context.LibraryBooks.AnyAsync(b => b.UserId == userId && b.OpenLibraryKey == openLibraryKey);
 
+    public Task<bool> GoogleBooksIdExistsAsync(int userId, string googleBooksId)
+        => Context.LibraryBooks.AnyAsync(b => b.UserId == userId && b.GoogleBooksId == googleBooksId);
+
+    public async Task<OwnedBookKeys> GetOwnedKeysAsync(int userId)
+    {
+        var books = await Context.LibraryBooks
+            .Where(b => b.UserId == userId)
+            .Select(b => new { b.GoogleBooksId, b.OpenLibraryKey, b.Title })
+            .ToListAsync();
+        return new OwnedBookKeys(
+            books.Select(b => b.GoogleBooksId).OfType<string>().ToHashSet(),
+            books.Select(b => b.OpenLibraryKey).OfType<string>().ToHashSet(),
+            books.Select(b => LibraryService.NormalizeTitle(b.Title)).ToHashSet());
+    }
+
     public async Task DeleteWithCanvasAsync(LibraryBook book)
     {
         await using var transaction = await Context.Database.BeginTransactionAsync();
@@ -71,6 +87,6 @@ public class LibraryBookRepository : GenericRepository<LibraryBook>, ILibraryBoo
     }
 
     private static readonly System.Linq.Expressions.Expression<Func<LibraryBook, LibraryBookDto>> ToDto = b =>
-        new LibraryBookDto(b.Id, b.OpenLibraryKey, b.Title, b.Authors, b.CoverId, b.FirstPublishYear,
-            b.PageCount, b.Status, b.Rating, b.Notes.Count, b.CreatedAt, b.UpdatedAt, b.FinishedAt);
+        new LibraryBookDto(b.Id, b.OpenLibraryKey, b.GoogleBooksId, b.Title, b.Authors, b.CoverId, b.CoverUrl,
+            b.Publisher, b.Description, b.Categories, b.FirstPublishYear, b.PageCount, b.Status, b.Rating, b.Notes.Count, b.CreatedAt, b.UpdatedAt, b.FinishedAt);
 }

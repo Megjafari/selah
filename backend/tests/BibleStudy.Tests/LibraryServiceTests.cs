@@ -12,6 +12,8 @@ public class LibraryServiceTests
     private readonly ILibraryBookRepository _repository;
     private readonly IBoardRepository _boards;
     private readonly IBookSearchProvider _search;
+    private readonly IUserRepository _users;
+    private readonly User _user = new() { Id = TestUserId, Username = "reader" };
     private readonly LibraryService _service;
     private const int TestUserId = 1;
 
@@ -20,6 +22,10 @@ public class LibraryServiceTests
         _repository = Substitute.For<ILibraryBookRepository>();
         _boards = Substitute.For<IBoardRepository>();
         _search = Substitute.For<IBookSearchProvider>();
+        _users = Substitute.For<IUserRepository>();
+        _users.GetByIdAsync(TestUserId).Returns(_user);
+        _repository.GetOwnedKeysAsync(TestUserId).Returns(new OwnedBookKeys(
+            new HashSet<string>(), new HashSet<string>(), new HashSet<string>()));
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.UserId.Returns(TestUserId);
         _repository.AddAsync(Arg.Any<LibraryBook>()).Returns(call => call.Arg<LibraryBook>());
@@ -29,7 +35,7 @@ public class LibraryServiceTests
             board.Id = 100;
             return board;
         });
-        _service = new LibraryService(_repository, _boards, _search, currentUser);
+        _service = new LibraryService(_repository, _boards, _search, _users, currentUser);
     }
 
     private LibraryBook OwnedBook(int id = 5, ReadingStatus status = ReadingStatus.WantToRead)
@@ -226,5 +232,143 @@ public class LibraryServiceTests
 
         await _boards.DidNotReceive().AddAsync(Arg.Any<Board>());
         await _boards.Received(1).GetDtoAsync(40);
+    }
+
+    // ---- Google Books fields ----
+
+    [Fact]
+    public async Task CreateAsync_SavesGoogleBooksEdition()
+    {
+        var dto = await _service.CreateAsync(new CreateLibraryBookDto(
+            "Crime and Punishment", "Fyodor Dostoevsky",
+            GoogleBooksId: "SNh4DwAAQBAJ",
+            CoverUrl: "https://books.google.com/books/content?id=SNh4DwAAQBAJ&img=1&zoom=1",
+            Publisher: "Penguin Classics",
+            Description: "A young man commits a murder.",
+            Categories: "Fiction"));
+
+        Assert.Equal("SNh4DwAAQBAJ", dto.GoogleBooksId);
+        Assert.Equal("Penguin Classics", dto.Publisher);
+        Assert.Equal("A young man commits a murder.", dto.Description);
+    }
+
+    [Theory]
+    [InlineData("http://books.google.com/books/content?id=x")]
+    [InlineData("https://evil.example.com/cover.jpg")]
+    [InlineData("javascript:alert(1)")]
+    public async Task CreateAsync_RejectsCoversFromElsewhere(string url)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.CreateAsync(new CreateLibraryBookDto("A book", CoverUrl: url)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_Throws_WhenEditionAlreadyInLibrary()
+    {
+        _repository.GoogleBooksIdExistsAsync(TestUserId, "SNh4DwAAQBAJ").Returns(true);
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            _service.CreateAsync(new CreateLibraryBookDto("Crime and Punishment", GoogleBooksId: "SNh4DwAAQBAJ")));
+    }
+
+    [Fact]
+    public async Task LoadDetailsAsync_FillsMissingDescriptionOnce()
+    {
+        var book = OwnedBook();
+        book.Authors = "C.S. Lewis";
+        _repository.GetDtoAsync(book.Id).Returns((LibraryBookDto?)null);
+        _search.FindDetailsAsync("Mere Christianity", "C.S. Lewis")
+            .Returns(new BookDetails("On the common ground of Christians.", "HarperOne", "Religion", null));
+
+        await _service.LoadDetailsAsync(book.Id);
+        await _service.LoadDetailsAsync(book.Id);
+
+        Assert.Equal("On the common ground of Christians.", book.Description);
+        Assert.Equal("HarperOne", book.Publisher);
+        Assert.NotNull(book.DetailsCheckedAt);
+        await _search.Received(1).FindDetailsAsync(Arg.Any<string>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task LoadDetailsAsync_WaitsBeforeTryingAgain_WhenNothingWasFound()
+    {
+        var book = OwnedBook();
+        book.DetailsCheckedAt = DateTime.UtcNow.AddDays(-1);
+
+        await _service.LoadDetailsAsync(book.Id);
+
+        await _search.DidNotReceive().FindDetailsAsync(Arg.Any<string>(), Arg.Any<string?>());
+    }
+
+    // ---- Discover ----
+
+    [Fact]
+    public async Task SetDiscoverCategoriesAsync_SavesKnownCategories()
+    {
+        var result = await _service.SetDiscoverCategoriesAsync(new SetDiscoverCategoriesDto(["theology", "classics", "theology"]));
+
+        Assert.Equal(["theology", "classics"], _user.DiscoverCategories);
+        Assert.Equal(["theology", "classics"], result.Chosen);
+        Assert.Contains(result.All, c => c.Id == "prayer" && c.Group == DiscoverCategories.Faith);
+        await _users.Received(1).UpdateAsync(_user);
+    }
+
+    [Fact]
+    public async Task SetDiscoverCategoriesAsync_RejectsUnknownCategory()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.SetDiscoverCategoriesAsync(new SetDiscoverCategoriesDto(["theology", "cooking-with-cats"])));
+        await _users.DidNotReceive().UpdateAsync(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task DiscoverAsync_LeavesOutBooksAlreadyInLibrary()
+    {
+        _repository.GetOwnedKeysAsync(TestUserId).Returns(new OwnedBookKeys(
+            new HashSet<string> { "owned1" }, new HashSet<string>(), new HashSet<string> { "mere christianity" }));
+        _search.BrowseAsync(Arg.Is<DiscoverCategory>(c => c.Id == "theology")).Returns(
+        [
+            new BookSearchResultDto("owned1", "Knowing God", ["J.I. Packer"], 1973, null, null, GoogleBooksId: "owned1"),
+            new BookSearchResultDto("other1", "Mere Christianity: Anniversary Edition", ["C.S. Lewis"], 1952, null, null, GoogleBooksId: "other1"),
+            new BookSearchResultDto("new1", "The Cost of Discipleship", ["Dietrich Bonhoeffer"], 1937, null, null, GoogleBooksId: "new1"),
+        ]);
+
+        var books = await _service.DiscoverAsync("theology");
+
+        Assert.Equal(["new1"], books.Select(b => b.Key));
+    }
+
+    [Fact]
+    public async Task DiscoverAsync_Throws_ForUnknownCategory()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.DiscoverAsync("nope"));
+    }
+
+    [Fact]
+    public async Task DiscoverAllAsync_PassesFiltersOnAndFiltersByYear()
+    {
+        _search.BrowseAllAsync(Arg.Any<DiscoverCategory>(), Arg.Any<BrowseQuery>()).Returns(new DiscoverPageDto(
+        [
+            new BookSearchResultDto("a1", "Old", ["A"], 1890, null, null, GoogleBooksId: "a1"),
+            new BookSearchResultDto("b1", "Middle", ["B"], 1950, null, null, GoogleBooksId: "b1"),
+            new BookSearchResultDto("c1", "No year", ["C"], null, null, null, GoogleBooksId: "c1"),
+        ], HasMore: true));
+
+        var page = await _service.DiscoverAllAsync("classics", 2, " Penguin ", 1900, 2000, newest: true);
+
+        Assert.Equal(["b1"], page.Books.Select(b => b.Key));
+        Assert.True(page.HasMore);
+        await _search.Received(1).BrowseAllAsync(
+            Arg.Is<DiscoverCategory>(c => c.Id == "classics"), new BrowseQuery(2, "Penguin", true));
+    }
+
+    [Theory]
+    [InlineData(-1, null, null)]
+    [InlineData(0, 2000, 1900)]
+    [InlineData(0, -5, null)]
+    public async Task DiscoverAllAsync_RejectsBadFilters(int page, int? from, int? to)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.DiscoverAllAsync("classics", page, null, from, to, newest: false));
     }
 }

@@ -13,9 +13,14 @@ describe('LibraryBookPage', () => {
   const book = {
     id: 5,
     openLibraryKey: 'OL1W',
+    googleBooksId: null,
     title: 'Mere Christianity',
     authors: 'C.S. Lewis',
     coverId: null,
+    coverUrl: null,
+    publisher: 'HarperOne',
+    description: 'On what Christians have always believed.',
+    categories: 'Religion',
     firstPublishYear: 1952,
     pageCount: null,
     status: 'reading',
@@ -42,10 +47,10 @@ describe('LibraryBookPage', () => {
 
   afterEach(() => http.verify());
 
-  function create() {
+  function create(served: object = book) {
     const fixture = TestBed.createComponent(LibraryBookPage);
     fixture.detectChanges();
-    http.expectOne(`${base}/api/library/books/5`).flush(book);
+    http.expectOne(`${base}/api/library/books/5`).flush(served);
     http
       .expectOne(
         (r) =>
@@ -62,6 +67,22 @@ describe('LibraryBookPage', () => {
     const text = ((create().nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
     expect(text).toContain('Mere Christianity');
     expect(text).toContain('C.S. Lewis · 1952');
+    expect(text).toContain('HarperOne · Religion');
+    expect(text).toContain('About this book');
+    expect(text).toContain('On what Christians have always believed.');
+  });
+
+  it('looks up the description for a book saved without one', () => {
+    const fixture = create({ ...book, description: null, publisher: null, categories: null });
+
+    const details = http.expectOne(`${base}/api/library/books/5/details`);
+    expect(details.request.method).toBe('POST');
+    details.flush(book);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'On what Christians have always believed.',
+    );
   });
 
   it('marks a book finished and rates it, sending the whole update', () => {

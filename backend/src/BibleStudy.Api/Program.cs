@@ -63,7 +63,11 @@ builder.Services.AddControllers()
         new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<IBibleTextProvider, BibleApiTextProvider>();
-builder.Services.AddHttpClient<IBookSearchProvider, OpenLibrarySearchProvider>();
+// Google Books when GoogleBooks__ApiKey is set; Open Library otherwise.
+if (GoogleBooksProvider.IsConfigured(builder.Configuration))
+    builder.Services.AddHttpClient<IBookSearchProvider, GoogleBooksProvider>();
+else
+    builder.Services.AddHttpClient<IBookSearchProvider, OpenLibrarySearchProvider>();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
