@@ -54,6 +54,7 @@
               <app-book-cover
                 class="w-28 sm:w-40 aspect-[2/3] drop-shadow-sm"
                 [coverId]="book.coverId"
+            [url]="book.coverUrl"
                 [title]="book.title"
               />
               <div class="min-w-0">
@@ -84,6 +85,7 @@
                 <app-book-cover
                   class="w-full aspect-[2/3] drop-shadow-sm"
                   [coverId]="book.coverId"
+            [url]="book.coverUrl"
                   [title]="book.title"
                 />
                 <p class="text-sm font-semibold leading-snug line-clamp-2 break-words">

@@ -45,12 +45,17 @@ export class LibraryBookPage implements OnInit {
   editingNoteId = signal<number | null>(null);
   openingCanvas = signal(false);
 
+  // The description is long; shown clamped until opened.
+  descriptionOpen = signal(false);
+  private detailsAskedFor = 0;
+
   ngOnInit() {
     this.route.params.subscribe((params) => {
       this.bookId.set(Number(params['id']));
       this.editing.set(false);
       this.creating.set(false);
       this.editingNoteId.set(null);
+      this.descriptionOpen.set(false);
       this.load();
     });
   }
@@ -63,8 +68,25 @@ export class LibraryBookPage implements OnInit {
         this.notFound.set(false);
       },
       error: () => this.notFound.set(true),
+      complete: () => this.loadMissingDetails(id),
     });
     this.loadNotes();
+  }
+
+  // Books saved before Google Books (or by hand) have no description yet:
+  // ask the server to look it up, once per visit.
+  private loadMissingDetails(id: number) {
+    const book = this.book();
+    if (!book || book.id !== id || book.description || this.detailsAskedFor === id) return;
+    this.detailsAskedFor = id;
+    this.api.loadDetails(id).subscribe({
+      next: (updated) => {
+        if (this.book()?.id === id) this.book.set(updated);
+      },
+      error: () => {
+        // Without a description the page works as before.
+      },
+    });
   }
 
   private loadNotes() {

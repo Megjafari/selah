@@ -2,22 +2,33 @@ using BibleStudy.Domain.Entities;
 
 namespace BibleStudy.Application.DTOs;
 
-// One hit from an Open Library search. Key is the work id (OL45883W);
-// the cover image is https://covers.openlibrary.org/b/id/{CoverId}-M.jpg.
+// One hit from a book search. From Google Books, Key is the volume id and
+// GoogleBooksId is set; from Open Library, Key is the work id (OL45883W) and
+// the cover is https://covers.openlibrary.org/b/id/{CoverId}-M.jpg.
 public record BookSearchResultDto(
     string Key,
     string Title,
     IReadOnlyList<string> Authors,
     int? FirstPublishYear,
     int? CoverId,
-    int? PageCount);
+    int? PageCount,
+    string? GoogleBooksId = null,
+    string? CoverUrl = null,
+    string? Publisher = null,
+    string? Description = null,
+    IReadOnlyList<string>? Categories = null);
 
 public record LibraryBookDto(
     int Id,
     string? OpenLibraryKey,
+    string? GoogleBooksId,
     string Title,
     string? Authors,
     int? CoverId,
+    string? CoverUrl,
+    string? Publisher,
+    string? Description,
+    string? Categories,
     int? FirstPublishYear,
     int? PageCount,
     ReadingStatus Status,
@@ -27,8 +38,8 @@ public record LibraryBookDto(
     DateTime? UpdatedAt,
     DateTime? FinishedAt);
 
-// Usually filled from a search result. OpenLibraryKey is optional so books
-// missing from Open Library can be added by hand. Status defaults to WantToRead.
+// Usually filled from a search result. The ids are optional so books that
+// cannot be found can be added by hand. Status defaults to WantToRead.
 public record CreateLibraryBookDto(
     string Title,
     string? Authors = null,
@@ -37,7 +48,26 @@ public record CreateLibraryBookDto(
     int? FirstPublishYear = null,
     int? PageCount = null,
     ReadingStatus? Status = null,
-    int? Rating = null);
+    int? Rating = null,
+    string? GoogleBooksId = null,
+    string? CoverUrl = null,
+    string? Publisher = null,
+    string? Description = null,
+    string? Categories = null);
+
+// What a search provider knows about a book beyond its title.
+public record BookDetails(string? Description, string? Publisher, string? Categories, string? CoverUrl);
+
+// Discover: categories to pick from, and the ones the user picked.
+public record DiscoverCategoryDto(string Id, string Label, string Group);
+
+public record DiscoverCategoriesDto(IReadOnlyList<DiscoverCategoryDto> All, IReadOnlyList<string> Chosen);
+
+public record SetDiscoverCategoriesDto(IReadOnlyList<string> Ids);
+
+// Titles are normalized with LibraryService.NormalizeTitle.
+public record OwnedBookKeys(
+    IReadOnlySet<string> GoogleBooksIds, IReadOnlySet<string> OpenLibraryKeys, IReadOnlySet<string> Titles);
 
 // Replaces the editable fields as sent; send Rating null to clear it.
 public record UpdateLibraryBookDto(

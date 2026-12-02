@@ -6,6 +6,8 @@ import { Board } from '../notes/notes-api';
 
 export type ReadingStatus = 'wantToRead' | 'reading' | 'finished';
 
+// From Google Books (googleBooksId and coverUrl set), or from Open Library
+// when Google Books is not set up (key is the work id, coverId set).
 export interface BookSearchResult {
   key: string;
   title: string;
@@ -13,14 +15,35 @@ export interface BookSearchResult {
   firstPublishYear: number | null;
   coverId: number | null;
   pageCount: number | null;
+  googleBooksId?: string | null;
+  coverUrl?: string | null;
+  publisher?: string | null;
+  description?: string | null;
+  categories?: string[] | null;
+}
+
+export interface DiscoverCategory {
+  id: string;
+  label: string;
+  group: string;
+}
+
+export interface DiscoverCategories {
+  all: DiscoverCategory[];
+  chosen: string[];
 }
 
 export interface LibraryBook {
   id: number;
   openLibraryKey: string | null;
+  googleBooksId: string | null;
   title: string;
   authors: string | null;
   coverId: number | null;
+  coverUrl: string | null;
+  publisher: string | null;
+  description: string | null;
+  categories: string | null;
   firstPublishYear: number | null;
   pageCount: number | null;
   status: ReadingStatus;
@@ -35,7 +58,12 @@ export interface NewLibraryBook {
   title: string;
   authors?: string | null;
   openLibraryKey?: string | null;
+  googleBooksId?: string | null;
   coverId?: number | null;
+  coverUrl?: string | null;
+  publisher?: string | null;
+  description?: string | null;
+  categories?: string | null;
   firstPublishYear?: number | null;
   pageCount?: number | null;
   status?: ReadingStatus;
@@ -61,15 +89,31 @@ export function coverUrl(coverId: number | null, size: 'S' | 'M' | 'L' = 'M'): s
   return coverId ? `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg` : null;
 }
 
-export function fromSearchResult(result: BookSearchResult): NewLibraryBook {
+export function fromSearchResult(result: BookSearchResult, status?: ReadingStatus): NewLibraryBook {
+  const google = !!result.googleBooksId;
   return {
     title: result.title,
     authors: result.authors.join(', ') || null,
-    openLibraryKey: result.key,
+    openLibraryKey: google ? null : result.key,
+    googleBooksId: result.googleBooksId ?? null,
     coverId: result.coverId,
+    coverUrl: result.coverUrl ?? null,
+    publisher: result.publisher ?? null,
+    description: result.description ?? null,
+    categories: result.categories?.join(', ') || null,
     firstPublishYear: result.firstPublishYear,
     pageCount: result.pageCount,
+    status,
   };
+}
+
+// The id a search result is matched to the user's books by.
+export function resultKey(result: BookSearchResult): string {
+  return result.googleBooksId ?? result.key;
+}
+
+export function bookKeys(book: LibraryBook): string[] {
+  return [book.googleBooksId, book.openLibraryKey].filter((k): k is string => !!k);
 }
 
 export function toUpdate(
@@ -114,7 +158,7 @@ export class LibraryApi {
   private http = inject(HttpClient);
   private base = `${environment.apiUrl}/api/library`;
 
-  // Recent Open Library searches, so going back to one is instant.
+  // Recent searches, so going back to one is instant.
   private searches = new Map<string, BookSearchResult[]>();
 
   search(q: string): Observable<BookSearchResult[]> {
@@ -188,6 +232,27 @@ export class LibraryApi {
     if (books?.some((b) => b.id === id)) {
       writeCachedBooks(books.map((b) => (b.id === id ? change(b) : b)));
     }
+  }
+
+  // Fills in the description for a book saved without one.
+  loadDetails(id: number): Observable<LibraryBook> {
+    return this.http
+      .post<LibraryBook>(`${this.base}/books/${id}/details`, {})
+      .pipe(tap((book) => this.patchCache(id, () => book)));
+  }
+
+  discoverCategories(): Observable<DiscoverCategories> {
+    return this.http.get<DiscoverCategories>(`${this.base}/discover/categories`);
+  }
+
+  setDiscoverCategories(ids: string[]): Observable<DiscoverCategories> {
+    return this.http.put<DiscoverCategories>(`${this.base}/discover/categories`, { ids });
+  }
+
+  discover(categoryId: string): Observable<BookSearchResult[]> {
+    return this.http.get<BookSearchResult[]>(
+      `${this.base}/discover/${encodeURIComponent(categoryId)}`,
+    );
   }
 
   // The book's canvas; created on first visit.

@@ -9,6 +9,8 @@ import {
   STATUSES,
   STATUS_LABEL,
   fromSearchResult,
+  resultKey,
+  bookKeys,
 } from './library-api';
 import { errorMessage } from '../notes/notes-api';
 import { BookCover } from './book-cover';
@@ -47,15 +49,15 @@ export class LibraryBooks implements OnInit, OnDestroy {
   private searchSub: Subscription | undefined;
   readonly skeletonRows = [1, 2, 3, 4];
 
-  // Open Library work id -> the user's copy, to show "In your library".
+  // Google Books or Open Library id -> the user's copy, to show "In your library".
   owned = computed(
-    () =>
-      new Map(
-        this.books()
-          .filter((b) => b.openLibraryKey)
-          .map((b) => [b.openLibraryKey!, b]),
-      ),
+    () => new Map(this.books().flatMap((b) => bookKeys(b).map((k) => [k, b] as const))),
   );
+
+  readonly resultKey = resultKey;
+
+  // Where the results came from, for the credit line.
+  fromGoogle = computed(() => this.results().some((r) => !!r.googleBooksId));
 
   shown = computed(() => {
     const filter = this.filter();
@@ -138,7 +140,7 @@ export class LibraryBooks implements OnInit, OnDestroy {
   }
 
   add(result: BookSearchResult) {
-    this.addingKey.set(result.key);
+    this.addingKey.set(resultKey(result));
     this.searchError.set('');
     this.api.addBook(fromSearchResult(result)).subscribe({
       next: (book) => {

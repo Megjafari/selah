@@ -1,0 +1,137 @@
+/* Category chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 120ms ease;
+}
+
+.chip:hover {
+  transform: translateY(-1px);
+}
+
+.chip.on {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: none;
+}
+
+/* A row of covers that scrolls sideways */
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 7.5rem;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 640px) {
+  .shelf {
+    grid-auto-columns: 8.5rem;
+    gap: 1.25rem;
+  }
+}
+
+.shelf-item {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+
+.shelf-book {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+  transition: transform 160ms ease;
+}
+
+.shelf-book:hover {
+  transform: translateY(-3px);
+}
+
+.owned-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* Book details: a sheet from the bottom on phones, centred on desktop */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(0 0 0 / 0.35);
+  animation: fade-in 160ms ease;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 61;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.2);
+  animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (min-width: 640px) {
+  .sheet {
+    left: 50%;
+    right: auto;
+    top: 50%;
+    bottom: auto;
+    width: min(40rem, calc(100vw - 2rem));
+    max-height: 80vh;
+    padding: 1.75rem;
+    border-radius: 1rem;
+    transform: translate(-50%, -50%);
+    animation: fade-in 180ms ease;
+  }
+}
+
+.sheet-text {
+  min-height: 0;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip,
+  .shelf-book,
+  .sheet,
+  .sheet-backdrop {
+    transition: none;
+    animation: none;
+  }
+}

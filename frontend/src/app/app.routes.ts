@@ -19,6 +19,7 @@ import { ComingSoon, ComingSoonData } from './workspace/coming-soon';
 import { Layout, Workspace } from './layout/layout';
 import { WORKSPACES } from './layout/workspaces';
 import { LibraryHome } from './library/library-home';
+import { LibraryDiscover } from './library/library-discover';
 import { LibraryBooks } from './library/library-books';
 import { LibraryBookPage } from './library/library-book';
 import { LibraryBoards } from './library/library-boards';
@@ -79,6 +80,12 @@ export const routes: Routes = [
   // Selah Library
   { path: 'library', component: LibraryHome, canActivate: [authGuard], data: library },
   { path: 'library/books', component: LibraryBooks, canActivate: [authGuard], data: library },
+  {
+    path: 'library/discover',
+    component: LibraryDiscover,
+    canActivate: [authGuard],
+    data: library,
+  },
   {
     path: 'library/books/:id',
     component: LibraryBookPage,

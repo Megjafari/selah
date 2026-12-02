@@ -21,7 +21,8 @@ export type NavIconName =
   | 'settings'
   | 'chevrons'
   | 'check'
-  | 'grid';
+  | 'grid'
+  | 'discover';
 
 // Line icons used in the sidebar and the mobile dock.
 @Component({
@@ -109,6 +110,10 @@ export type NavIconName =
           <circle cx="5" cy="18" r="2.5" />
           <circle cx="19" cy="18" r="2.5" />
           <path d="M10.8 7.2 6.3 15.8M13.2 7.2l4.5 8.6M7.5 18h9" />
+        }
+        @case ('discover') {
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="m15.3 8.7-1.9 4.7-4.7 1.9 1.9-4.7z" />
         }
         @case ('search') {
           <circle cx="11" cy="11" r="7" />

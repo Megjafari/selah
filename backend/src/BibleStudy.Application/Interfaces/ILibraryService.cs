@@ -12,4 +12,8 @@ public interface ILibraryService
     Task UpdateAsync(int id, UpdateLibraryBookDto dto);
     Task DeleteAsync(int id);
     Task<BoardDto> GetBookBoardAsync(int id);
+    Task<LibraryBookDto> LoadDetailsAsync(int id);
+    Task<DiscoverCategoriesDto> GetDiscoverCategoriesAsync();
+    Task<DiscoverCategoriesDto> SetDiscoverCategoriesAsync(SetDiscoverCategoriesDto dto);
+    Task<IReadOnlyList<BookSearchResultDto>> DiscoverAsync(string categoryId);
 }

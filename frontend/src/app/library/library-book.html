@@ -15,6 +15,7 @@
           <app-book-cover
             class="w-24 sm:w-32 lg:w-44 aspect-[2/3] drop-shadow-md"
             [coverId]="b.coverId"
+            [url]="b.coverUrl"
             [title]="b.title"
           />
 
@@ -72,6 +73,15 @@
                     · {{ b.pageCount }} pages
                   }
                 </p>
+                @if (b.publisher || b.categories) {
+                  <p class="mt-1 text-sm" style="color: var(--color-muted)">
+                    {{ b.publisher }}
+                    @if (b.publisher && b.categories) {
+                      ·
+                    }
+                    {{ b.categories }}
+                  </p>
+                }
               </div>
             }
 
@@ -86,7 +96,9 @@
                   [style.background]="
                     b.status === status ? 'var(--color-accent)' : 'var(--color-surface)'
                   "
-                  [style.color]="b.status === status ? 'var(--color-on-accent)' : 'var(--color-text)'"
+                  [style.color]="
+                    b.status === status ? 'var(--color-on-accent)' : 'var(--color-text)'
+                  "
                 >
                   {{ STATUS_LABEL[status] }}
                 </button>
@@ -103,6 +115,31 @@
             </div>
           </div>
         </header>
+
+        @if (b.description) {
+          <section aria-labelledby="about-book" class="space-y-1.5">
+            <h2 id="about-book" class="text-sm font-semibold" style="color: var(--color-muted)">
+              About this book
+            </h2>
+            <p
+              class="text-sm leading-relaxed whitespace-pre-line"
+              [class.line-clamp-6]="!descriptionOpen()"
+            >
+              {{ b.description }}
+            </p>
+            @if (b.description.length > 320) {
+              <button
+                type="button"
+                (click)="descriptionOpen.set(!descriptionOpen())"
+                class="text-sm underline"
+                style="color: var(--color-muted)"
+                [attr.aria-expanded]="descriptionOpen()"
+              >
+                {{ descriptionOpen() ? 'Show less' : 'Read more' }}
+              </button>
+            }
+          </section>
+        }
 
         <div class="flex flex-wrap gap-2">
           <button

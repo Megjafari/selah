@@ -53,6 +53,7 @@ export const WORKSPACES: Record<Workspace, WorkspaceConfig> = {
     items: [
       { path: '/library', label: 'Overview', icon: 'overview', exact: true },
       { path: '/library/books', label: 'Books', icon: 'books' },
+      { path: '/library/discover', label: 'Discover', icon: 'discover' },
       { path: '/library/notes', label: 'Notes', icon: 'notes' },
       { path: '/library/boards', label: 'Boards', icon: 'boards' },
     ],

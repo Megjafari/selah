@@ -12,6 +12,9 @@ public class User
 
     // Google's stable account id ("sub"), set once the account signs in with Google.
     public string? GoogleSubject { get; set; }
+
+    // Category ids chosen for Discover in the library (see DiscoverCategories).
+    public List<string> DiscoverCategories { get; set; } = [];
     public DateTime CreatedAt { get; set; }
 
     public ICollection<Plan> Plans { get; set; } = new List<Plan>();

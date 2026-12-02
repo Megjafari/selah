@@ -10,7 +10,7 @@
         (keydown.enter)="runSearch()"
         maxlength="200"
         aria-label="Search for a book"
-        placeholder="Find a book by title, author or ISBN"
+        placeholder="Find a book by title, author, publisher or ISBN"
         class="flex-1 min-w-0 rounded-lg px-3 py-2"
         style="background: var(--color-surface); color: var(--color-text)"
       />
@@ -55,7 +55,7 @@
 
     @if (!searching() && results().length > 0) {
       <ul class="grid gap-2 lg:grid-cols-2" aria-label="Search results">
-        @for (result of results(); track result.key) {
+        @for (result of results(); track resultKey(result)) {
           <li
             class="flex items-center gap-3 rounded-xl p-3"
             style="background: var(--color-surface)"
@@ -63,6 +63,7 @@
             <app-book-cover
               class="w-10 h-14"
               [coverId]="result.coverId"
+              [url]="result.coverUrl"
               [title]="result.title"
               size="S"
             />
@@ -74,8 +75,13 @@
                   · {{ result.firstPublishYear }}
                 }
               </p>
+              @if (result.publisher) {
+                <p class="text-xs truncate" style="color: var(--color-muted)">
+                  {{ result.publisher }}
+                </p>
+              }
             </div>
-            @if (owned().get(result.key); as book) {
+            @if (owned().get(resultKey(result)); as book) {
               <a
                 [routerLink]="['/library/books', book.id]"
                 class="shrink-0 rounded-lg px-3 py-1.5 text-sm"
@@ -90,7 +96,7 @@
                 class="shrink-0 rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
                 style="background: var(--color-accent); color: var(--color-on-accent)"
               >
-                {{ addingKey() === result.key ? 'Adding…' : 'Add' }}
+                {{ addingKey() === resultKey(result) ? 'Adding…' : 'Add' }}
               </button>
             }
           </li>
@@ -98,9 +104,15 @@
       </ul>
       <p class="text-xs" style="color: var(--color-muted)">
         Results from
-        <a href="https://openlibrary.org" target="_blank" rel="noopener" class="underline"
-          >Open Library</a
-        >.
+        @if (fromGoogle()) {
+          <a href="https://books.google.com" target="_blank" rel="noopener" class="underline"
+            >Google Books</a
+          >.
+        } @else {
+          <a href="https://openlibrary.org" target="_blank" rel="noopener" class="underline"
+            >Open Library</a
+          >.
+        }
         <button type="button" (click)="manual.set(true)" class="underline">
           Missing? Add it by hand
         </button>
@@ -197,6 +209,7 @@
           <app-book-cover
             class="w-full aspect-[2/3]"
             [coverId]="book.coverId"
+            [url]="book.coverUrl"
             [title]="book.title"
           />
           <div class="min-w-0">
