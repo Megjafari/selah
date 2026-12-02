@@ -113,8 +113,8 @@
 
 .author-photo {
   flex-shrink: 0;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 4.5rem;
+  height: 4.5rem;
   border-radius: 999px;
   object-fit: cover;
   object-position: center 20%;

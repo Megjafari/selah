@@ -14,7 +14,7 @@
          right. From tablets up the cover and rating stay put while the right
          side scrolls. On phones the details run under the cover and title. -->
     <section
-      class="grid grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] gap-x-4 sm:gap-x-8 gap-y-5 items-start"
+      class="grid grid-cols-[7.5rem_minmax(0,1fr)] sm:grid-cols-[14rem_minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] gap-x-4 sm:gap-x-8 gap-y-5 items-start"
       aria-label="About the book"
     >
       <!-- Cover, and under it (from tablets up) the rating -->
@@ -24,6 +24,9 @@
           [coverId]="b.coverId"
           [url]="b.coverUrl"
           [title]="b.title"
+          size="L"
+          [width]="600"
+          [priority]="true"
         />
         <div class="hidden sm:flex flex-col items-center gap-1 text-center">
           <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />
@@ -219,6 +222,7 @@
                     [src]="author.photoUrl"
                     alt=""
                     loading="lazy"
+                    crossorigin="anonymous"
                     referrerpolicy="no-referrer"
                   />
                 } @else {
