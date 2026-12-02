@@ -169,21 +169,76 @@
   </section>
 
   <section class="space-y-4" aria-label="Your books">
-    <div class="flex flex-wrap gap-1 text-sm" role="tablist" aria-label="Filter by status">
-      @for (f of filters; track f) {
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-1 text-sm" role="tablist" aria-label="Filter by status">
+        @for (f of filters; track f) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="filter() === f"
+            (click)="filter.set(f)"
+            class="rounded-lg px-3 py-1.5"
+            [style.background]="filter() === f ? 'var(--color-accent)' : 'var(--color-surface)'"
+            [style.color]="filter() === f ? 'var(--color-on-accent)' : 'var(--color-text)'"
+          >
+            {{ filterLabel(f) }}
+            <span class="opacity-70">{{ count(f) }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="view-switch" role="radiogroup" aria-label="Show books as">
         <button
           type="button"
-          role="tab"
-          [attr.aria-selected]="filter() === f"
-          (click)="filter.set(f)"
-          class="rounded-lg px-3 py-1.5"
-          [style.background]="filter() === f ? 'var(--color-accent)' : 'var(--color-surface)'"
-          [style.color]="filter() === f ? 'var(--color-on-accent)' : 'var(--color-text)'"
+          role="radio"
+          [attr.aria-checked]="view() === 'grid'"
+          [class.on]="view() === 'grid'"
+          (click)="setView('grid')"
+          title="Grid"
+          aria-label="Grid"
         >
-          {{ filterLabel(f) }}
-          <span class="opacity-70">{{ count(f) }}</span>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.2" />
+            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" />
+            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" />
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" />
+          </svg>
         </button>
-      }
+        <button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="view() === 'list'"
+          [class.on]="view() === 'list'"
+          (click)="setView('list')"
+          title="List"
+          aria-label="List"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M9 6h11M9 12h11M9 18h11" />
+            <circle cx="4.5" cy="6" r="1" fill="currentColor" />
+            <circle cx="4.5" cy="12" r="1" fill="currentColor" />
+            <circle cx="4.5" cy="18" r="1" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     @if (error()) {
@@ -198,40 +253,90 @@
       <p style="color: var(--color-muted)">No books here yet.</p>
     }
 
-    <div
-      class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-    >
-      @for (book of shown(); track book.id) {
-        <a
-          [routerLink]="['/library/books', book.id]"
-          class="glass flex flex-col gap-2 rounded-xl p-3 min-w-0"
-        >
-          <app-book-cover
-            class="w-full aspect-[2/3]"
-            [coverId]="book.coverId"
-            [url]="book.coverUrl"
-            [title]="book.title"
-          />
-          <div class="min-w-0">
-            <p class="font-semibold text-sm leading-snug line-clamp-2 break-words">
-              {{ book.title }}
-            </p>
-            @if (book.authors) {
-              <p class="text-xs truncate" style="color: var(--color-muted)">{{ book.authors }}</p>
-            }
-          </div>
-          <div class="flex items-center justify-between gap-2 mt-auto text-xs">
-            <span style="color: var(--color-muted)">{{ STATUS_LABEL[book.status] }}</span>
-            @if (book.rating) {
-              <span
-                style="color: var(--color-accent)"
-                [attr.aria-label]="book.rating + ' of 5 stars'"
-                >{{ '★'.repeat(book.rating) }}</span
-              >
-            }
-          </div>
-        </a>
-      }
-    </div>
+    @if (view() === 'list') {
+      <ul class="book-list" aria-label="Books">
+        @for (book of shown(); track book.id) {
+          <li>
+            <a [routerLink]="['/library/books', book.id]" class="book-row">
+              <app-book-cover
+                class="w-11 sm:w-12 aspect-[2/3]"
+                [coverId]="book.coverId"
+                [url]="book.coverUrl"
+                [title]="book.title"
+                size="S"
+              />
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold leading-snug truncate">{{ book.title }}</p>
+                <p class="text-sm truncate" style="color: var(--color-muted)">
+                  {{ book.authors ?? 'Unknown author' }}
+                  @if (book.firstPublishYear) {
+                    · {{ book.firstPublishYear }}
+                  }
+                </p>
+                @if (book.publisher) {
+                  <p class="text-xs truncate hidden sm:block" style="color: var(--color-muted)">
+                    {{ book.publisher }}
+                  </p>
+                }
+              </div>
+              <div class="row-meta">
+                @if (book.rating) {
+                  <span
+                    class="text-sm"
+                    style="color: var(--color-accent)"
+                    [attr.aria-label]="book.rating + ' of 5 stars'"
+                    >{{ '★'.repeat(book.rating) }}</span
+                  >
+                }
+                <span class="status-pill" [attr.data-status]="book.status">{{
+                  STATUS_LABEL[book.status]
+                }}</span>
+                @if (book.noteCount > 0) {
+                  <span class="text-xs hidden sm:inline" style="color: var(--color-muted)">
+                    {{ book.noteCount }} {{ book.noteCount === 1 ? 'note' : 'notes' }}
+                  </span>
+                }
+              </div>
+            </a>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div
+        class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+      >
+        @for (book of shown(); track book.id) {
+          <a
+            [routerLink]="['/library/books', book.id]"
+            class="glass flex flex-col gap-2 rounded-xl p-3 min-w-0"
+          >
+            <app-book-cover
+              class="w-full aspect-[2/3]"
+              [coverId]="book.coverId"
+              [url]="book.coverUrl"
+              [title]="book.title"
+            />
+            <div class="min-w-0">
+              <p class="font-semibold text-sm leading-snug line-clamp-2 break-words">
+                {{ book.title }}
+              </p>
+              @if (book.authors) {
+                <p class="text-xs truncate" style="color: var(--color-muted)">{{ book.authors }}</p>
+              }
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-auto text-xs">
+              <span style="color: var(--color-muted)">{{ STATUS_LABEL[book.status] }}</span>
+              @if (book.rating) {
+                <span
+                  style="color: var(--color-accent)"
+                  [attr.aria-label]="book.rating + ' of 5 stars'"
+                  >{{ '★'.repeat(book.rating) }}</span
+                >
+              }
+            </div>
+          </a>
+        }
+      </div>
+    }
   </section>
 </div>

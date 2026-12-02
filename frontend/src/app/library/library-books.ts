@@ -22,6 +22,7 @@ type Filter = ReadingStatus | 'all';
   selector: 'app-library-books',
   imports: [RouterLink, BookCover],
   templateUrl: './library-books.html',
+  styleUrl: './library-books.css',
 })
 export class LibraryBooks implements OnInit, OnDestroy {
   private api = inject(LibraryApi);
@@ -32,6 +33,9 @@ export class LibraryBooks implements OnInit, OnDestroy {
 
   books = signal<LibraryBook[]>([]);
   loading = signal(true);
+
+  // Covers in a grid, or a compact list; remembered on this device.
+  view = signal<BooksView>(readView());
   error = signal('');
   filter = signal<Filter>('all');
 
@@ -58,6 +62,15 @@ export class LibraryBooks implements OnInit, OnDestroy {
 
   // Where the results came from, for the credit line.
   fromGoogle = computed(() => this.results().some((r) => !!r.googleBooksId));
+
+  setView(view: BooksView) {
+    this.view.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Remembering the view is a convenience only.
+    }
+  }
 
   shown = computed(() => {
     const filter = this.filter();
@@ -163,5 +176,16 @@ export class LibraryBooks implements OnInit, OnDestroy {
       next: (book) => this.router.navigate(['/library/books', book.id]),
       error: (err) => this.error.set(errorMessage(err, 'Could not add the book.')),
     });
+  }
+}
+
+type BooksView = 'grid' | 'list';
+const VIEW_KEY = 'selah.booksView';
+
+function readView(): BooksView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
   }
 }
