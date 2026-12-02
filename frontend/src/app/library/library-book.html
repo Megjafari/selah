@@ -156,7 +156,7 @@
               New note
             </button>
           }
-          @if (!editing()) {
+          @if (addedByHand() && !editing()) {
             <button
               type="button"
               (click)="startEdit()"

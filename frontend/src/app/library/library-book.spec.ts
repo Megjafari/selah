@@ -85,6 +85,19 @@ describe('LibraryBookPage', () => {
     expect(text).toContain('On what Christians have always believed.');
   });
 
+  it('lets only a book added by hand be edited', () => {
+    const hasEdit = (f: { nativeElement: HTMLElement }) =>
+      [...f.nativeElement.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Edit');
+
+    expect(hasEdit(create())).toBe(false);
+  });
+
+  it('shows Edit for a book typed in by hand', () => {
+    const fixture = create({ ...book, openLibraryKey: null, googleBooksId: null });
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(buttons.some((b) => b.textContent?.trim() === 'Edit')).toBe(true);
+  });
+
   it('looks up the description for a book saved without one', () => {
     const fixture = create({ ...book, description: null, publisher: null, categories: null });
 

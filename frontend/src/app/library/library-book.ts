@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -39,6 +39,12 @@ export class LibraryBookPage implements OnInit {
   error = signal('');
 
   editing = signal(false);
+  // Title and author can be changed only on books typed in by hand; a book
+  // found through search keeps what Google Books or Open Library says.
+  addedByHand = computed(() => {
+    const b = this.book();
+    return !!b && !b.googleBooksId && !b.openLibraryKey;
+  });
   title = signal('');
   authors = signal('');
 
@@ -132,7 +138,7 @@ export class LibraryBookPage implements OnInit {
 
   startEdit() {
     const book = this.book();
-    if (!book) return;
+    if (!book || !this.addedByHand()) return;
     this.title.set(book.title);
     this.authors.set(book.authors ?? '');
     this.editing.set(true);
