@@ -8,18 +8,8 @@
   transform: translateY(-3px);
 }
 
-.view-all-link {
-  color: var(--color-muted);
-  transition: color 150ms ease;
-}
-
-.view-all-link:hover {
-  color: var(--color-text);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .shelf-book,
-  .view-all-link {
+  .shelf-book {
     transition: none;
   }
 }

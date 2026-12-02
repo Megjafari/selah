@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { EmptyState } from '../layout/empty-state';
 import { Board, NoteWorkspace, NotesApi, boardPath, errorMessage } from '../notes/notes-api';
 
 @Component({
   selector: 'app-boards',
-  imports: [RouterLink],
+  imports: [RouterLink, EmptyState],
   templateUrl: './boards.html',
 })
 // The user's own boards in one workspace: the Shared Canvas page, or the
@@ -23,6 +24,16 @@ export class Boards implements OnInit {
   name = signal('');
   description = signal('');
   error = signal('');
+
+  empty = computed(() => !this.loading() && !this.error() && this.boards().length === 0);
+
+  emptyText = computed(() =>
+    this.workspace() === 'library'
+      ? 'Boards gather notes from several books around one subject. Create one for a subject you keep coming back to.'
+      : this.workspace() === 'bible'
+        ? 'Boards gather notes from several books of the Bible around one subject. Create one for a subject you keep coming back to.'
+        : 'Mix notes and quotes from the Bible and your books around one subject. Create one for a subject you keep coming back to.',
+  );
 
   ngOnInit() {
     this.load();

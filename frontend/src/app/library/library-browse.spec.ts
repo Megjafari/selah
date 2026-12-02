@@ -3,7 +3,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { Location } from '@angular/common';
 import { LibraryBrowse } from './library-browse';
 import { environment } from '../../environments/environment';
 
@@ -104,29 +103,6 @@ describe('LibraryBrowse', () => {
         replaceUrl: true,
       }),
     );
-  });
-
-  it('has no Back button when opened from the menu', () => {
-    const { fixture, el } = create();
-    pageRequest('classics').flush({ books: [], hasMore: false });
-    fixture.detectChanges();
-
-    expect(el.querySelector('.back-btn')).toBeNull();
-  });
-
-  it('offers a way back to Discover when opened through View all', () => {
-    history.replaceState({ fromDiscover: true }, '');
-    const { fixture, el } = create();
-    pageRequest('classics').flush({ books: [], hasMore: false });
-    fixture.detectChanges();
-    const back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => {});
-
-    const button = el.querySelector<HTMLButtonElement>('.back-btn')!;
-    expect(button.textContent).toContain('Discover');
-    button.click();
-
-    expect(back).toHaveBeenCalled();
-    history.replaceState(null, '');
   });
 
   it('looks a few pages further when a year filter leaves few books', () => {

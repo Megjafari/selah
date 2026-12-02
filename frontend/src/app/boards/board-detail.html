@@ -1,11 +1,10 @@
 <div [class]="isCanvas() ? 'flex flex-col gap-3 flex-1 min-h-0' : 'space-y-6'">
   @if (!isCanvas()) {
-    <a
-      [routerLink]="backLink().path"
-      class="text-sm hover:opacity-70"
-      style="color: var(--color-muted)"
-      >← {{ backLink().label }}</a
-    >
+    <div>
+      <a [routerLink]="backLink().path" class="link-back"
+        ><app-chevron dir="left" />{{ backLink().label }}</a
+      >
+    </div>
   }
 
   @if (notFound()) {
@@ -64,11 +63,10 @@
       <header class="flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
         <a
           [routerLink]="backLink().path"
-          class="text-sm hover:opacity-70"
-          style="color: var(--color-muted)"
+          class="link-back"
           [attr.aria-label]="'Back to ' + backLink().label"
-          >←</a
-        >
+          ><app-chevron dir="left" [size]="18"
+        /></a>
         <h1 class="text-2xl font-bold break-words min-w-0" [attr.title]="b.description">
           {{ displayName() }}
         </h1>
@@ -170,7 +168,9 @@
             [style.background]="
               viewMode() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'
             "
-            [style.color]="viewMode() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'"
+            [style.color]="
+              viewMode() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'
+            "
           >
             {{ option.label }}
           </button>

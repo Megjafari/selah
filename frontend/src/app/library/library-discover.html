@@ -3,10 +3,14 @@
     <div>
       <h1 class="text-4xl font-bold">Discover</h1>
       <p class="mt-1" style="color: var(--color-muted)">
-        Books in the categories you follow, leaving out the ones you have.
+        @if (browsing()) {
+          Every book in a category, with filters.
+        } @else {
+          Books in the categories you follow, leaving out the ones you have.
+        }
       </p>
     </div>
-    @if (loaded() && !picking()) {
+    @if (loaded() && !picking() && !browsing()) {
       <button
         type="button"
         (click)="startPicking()"
@@ -18,176 +22,196 @@
     }
   </header>
 
+  <nav class="mode-switch" aria-label="Discover">
+    <a
+      routerLink="/library/discover"
+      [class.on]="!browsing()"
+      [attr.aria-current]="browsing() ? null : 'page'"
+      >For you</a
+    >
+    <a
+      routerLink="/library/discover"
+      [queryParams]="{ category: browseCategory() }"
+      [class.on]="browsing()"
+      [attr.aria-current]="browsing() ? 'page' : null"
+      >Browse</a
+    >
+  </nav>
+
   @if (error()) {
     <p role="alert" style="color: #b3412e">{{ error() }}</p>
   }
 
-  @if (picking()) {
-    <section
-      class="rounded-xl p-5 space-y-5"
-      style="background: var(--color-surface)"
-      aria-labelledby="pick-title"
-    >
-      <div>
-        <h2 id="pick-title" class="text-lg font-semibold">What do you like to read?</h2>
-        <p class="text-sm" style="color: var(--color-muted)">
-          Pick up to {{ maxCategories }}. Each one becomes a row of books below.
-        </p>
-      </div>
-
-      @for (group of groups(); track group.name) {
-        <div class="space-y-2">
-          <h3
-            class="text-xs font-semibold uppercase tracking-wide"
-            style="color: var(--color-muted)"
-          >
-            {{ group.name }}
-          </h3>
-          <div class="flex flex-wrap gap-2">
-            @for (c of group.items; track c.id) {
-              <button
-                type="button"
-                class="chip"
-                [class.on]="draft().includes(c.id)"
-                [attr.aria-pressed]="draft().includes(c.id)"
-                (click)="toggle(c.id)"
-              >
-                @if (draft().includes(c.id)) {
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                }
-                {{ c.label }}
-              </button>
-            }
-          </div>
+  @if (browsing()) {
+    <app-library-browse />
+  } @else {
+    @if (picking()) {
+      <section
+        class="rounded-xl p-5 space-y-5"
+        style="background: var(--color-surface)"
+        aria-labelledby="pick-title"
+      >
+        <div>
+          <h2 id="pick-title" class="text-lg font-semibold">What do you like to read?</h2>
+          <p class="text-sm" style="color: var(--color-muted)">
+            Pick up to {{ maxCategories }}. Each one becomes a row of books below.
+          </p>
         </div>
-      }
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          (click)="saveCategories()"
-          [disabled]="saving()"
-          class="rounded-lg px-4 py-2 text-sm disabled:opacity-50"
-          style="background: var(--color-accent); color: var(--color-on-accent)"
-        >
-          {{ saving() ? 'Saving…' : 'Save' }}
-        </button>
-        @if (chosen().length > 0) {
+        @for (group of groups(); track group.name) {
+          <div class="space-y-2">
+            <h3
+              class="text-xs font-semibold uppercase tracking-wide"
+              style="color: var(--color-muted)"
+            >
+              {{ group.name }}
+            </h3>
+            <div class="flex flex-wrap gap-2">
+              @for (c of group.items; track c.id) {
+                <button
+                  type="button"
+                  class="chip"
+                  [class.on]="draft().includes(c.id)"
+                  [attr.aria-pressed]="draft().includes(c.id)"
+                  (click)="toggle(c.id)"
+                >
+                  @if (draft().includes(c.id)) {
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                  }
+                  {{ c.label }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            (click)="picking.set(false)"
-            class="rounded-lg px-3 py-2 text-sm"
-            style="color: var(--color-muted)"
+            (click)="saveCategories()"
+            [disabled]="saving()"
+            class="rounded-lg px-4 py-2 text-sm disabled:opacity-50"
+            style="background: var(--color-accent); color: var(--color-on-accent)"
           >
-            Cancel
+            {{ saving() ? 'Saving…' : 'Save' }}
           </button>
-        }
-        <span class="text-sm" style="color: var(--color-muted)">{{ draft().length }} chosen</span>
-      </div>
-    </section>
-  }
+          @if (chosen().length > 0) {
+            <button
+              type="button"
+              (click)="picking.set(false)"
+              class="rounded-lg px-3 py-2 text-sm"
+              style="color: var(--color-muted)"
+            >
+              Cancel
+            </button>
+          }
+          <span class="text-sm" style="color: var(--color-muted)">{{ draft().length }} chosen</span>
+        </div>
+      </section>
+    }
 
-  @for (row of rows(); track row.category.id) {
-    <section [attr.aria-labelledby]="'row-' + row.category.id" class="space-y-3">
-      <div class="flex items-baseline justify-between gap-3">
-        <h2 [id]="'row-' + row.category.id" class="text-xl font-semibold">
-          {{ row.category.label }}
-        </h2>
-        @if (row.books.length > 0) {
-          <a
-            routerLink="/library/browse"
-            [queryParams]="{ category: row.category.id }"
-            [state]="{ fromDiscover: true }"
-            class="view-all-link text-sm"
-            [attr.aria-label]="'View all ' + row.category.label"
-            >View all →</a
-          >
-        }
-      </div>
-
-      @if (row.loading) {
-        <div class="shelf" aria-hidden="true">
-          @for (s of skeletons; track s) {
-            <div class="shelf-item">
-              <div class="skeleton aspect-[2/3] rounded-md"></div>
-              <div class="skeleton h-3 rounded mt-2 w-4/5"></div>
-            </div>
+    @for (row of rows(); track row.category.id) {
+      <section [attr.aria-labelledby]="'row-' + row.category.id" class="space-y-3">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 [id]="'row-' + row.category.id" class="text-xl font-semibold">
+            {{ row.category.label }}
+          </h2>
+          @if (row.books.length > 0) {
+            <a
+              routerLink="/library/discover"
+              [queryParams]="{ category: row.category.id }"
+              class="link-more"
+              [attr.aria-label]="'View all ' + row.category.label"
+              >View all<app-chevron
+            /></a>
           }
         </div>
-      } @else if (row.error) {
-        <p class="text-sm" style="color: var(--color-muted)">
-          Couldn't load these books right now.
-        </p>
-      } @else if (row.books.length === 0) {
-        <p class="text-sm" style="color: var(--color-muted)">Nothing new here for you right now.</p>
-      } @else {
-        <app-shelf [label]="row.category.label">
-          @for (book of row.books; track resultKey(book)) {
-            <li class="shelf-item">
-              <button
-                type="button"
-                class="shelf-book"
-                (click)="show(book)"
-                [attr.aria-label]="book.title + ' by ' + authors(book)"
-              >
-                <app-book-cover
-                  class="w-full aspect-[2/3] drop-shadow-sm"
-                  [coverId]="book.coverId"
-                  [url]="book.coverUrl"
-                  [title]="book.title"
-                />
-                <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2 text-left">
-                  {{ book.title }}
-                </span>
-                <span class="block text-xs truncate text-left" style="color: var(--color-muted)">
-                  {{ authors(book) }}
-                </span>
-                @if (owned().has(resultKey(book))) {
-                  <span class="owned-badge">In your library</span>
-                }
-              </button>
-            </li>
-          }
-          <li class="shelf-item">
-            <a
-              routerLink="/library/browse"
-              [queryParams]="{ category: row.category.id }"
-              [state]="{ fromDiscover: true }"
-              class="view-all-tile"
-              [attr.aria-label]="'View all ' + row.category.label"
-            >
-              <span class="view-all-circle" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="22"
-                  height="22"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+
+        @if (row.loading) {
+          <div class="shelf" aria-hidden="true">
+            @for (s of skeletons; track s) {
+              <div class="shelf-item">
+                <div class="skeleton aspect-[2/3] rounded-md"></div>
+                <div class="skeleton h-3 rounded mt-2 w-4/5"></div>
+              </div>
+            }
+          </div>
+        } @else if (row.error) {
+          <p class="text-sm" style="color: var(--color-muted)">
+            Couldn't load these books right now.
+          </p>
+        } @else if (row.books.length === 0) {
+          <p class="text-sm" style="color: var(--color-muted)">
+            Nothing new here for you right now.
+          </p>
+        } @else {
+          <app-shelf [label]="row.category.label">
+            @for (book of row.books; track resultKey(book)) {
+              <li class="shelf-item">
+                <button
+                  type="button"
+                  class="shelf-book"
+                  (click)="show(book)"
+                  [attr.aria-label]="book.title + ' by ' + authors(book)"
                 >
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </span>
-              <span class="text-sm font-medium">View all</span>
-            </a>
-          </li>
-        </app-shelf>
-      }
-    </section>
+                  <app-book-cover
+                    class="w-full aspect-[2/3] drop-shadow-sm"
+                    [coverId]="book.coverId"
+                    [url]="book.coverUrl"
+                    [title]="book.title"
+                  />
+                  <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2 text-left">
+                    {{ book.title }}
+                  </span>
+                  <span class="block text-xs truncate text-left" style="color: var(--color-muted)">
+                    {{ authors(book) }}
+                  </span>
+                  @if (owned().has(resultKey(book))) {
+                    <span class="owned-badge">In your library</span>
+                  }
+                </button>
+              </li>
+            }
+            <li class="shelf-item">
+              <a
+                routerLink="/library/discover"
+                [queryParams]="{ category: row.category.id }"
+                class="view-all-tile"
+                [attr.aria-label]="'View all ' + row.category.label"
+              >
+                <span class="view-all-circle" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="22"
+                    height="22"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </span>
+                <span class="text-sm font-medium">View all</span>
+              </a>
+            </li>
+          </app-shelf>
+        }
+      </section>
+    }
   }
 </div>
 

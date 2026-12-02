@@ -141,7 +141,9 @@ describe('NoteEditor', () => {
 
     function createLibrary(inputs: Record<string, unknown>) {
       const fixture = create(inputs);
-      http.expectOne(`${base}/api/library/books`).flush([book(2, 'Walden'), book(1, 'Mere Christianity')]);
+      http
+        .expectOne(`${base}/api/library/books`)
+        .flush([book(2, 'Walden'), book(1, 'Mere Christianity')]);
       fixture.detectChanges();
       return fixture;
     }
@@ -190,7 +192,10 @@ describe('NoteEditor', () => {
     });
 
     it('sends no book when "No book" is picked', () => {
-      const editor = createLibrary({ workspace: 'library', presetLibraryBookId: 1 }).componentInstance;
+      const editor = createLibrary({
+        workspace: 'library',
+        presetLibraryBookId: 1,
+      }).componentInstance;
       editor.location.set('p. 1');
       editor.setLibraryBook('');
       editor.content.set('Standalone');

@@ -69,13 +69,13 @@ import {
     :host {
       display: block;
       /* The width of a cover; the arrows are as tall as the covers. */
-      --shelf-col: 7.5rem;
+      --shelf-col: 9rem;
       --shelf-gap: 1rem;
     }
 
     @media (min-width: 640px) {
       :host {
-        --shelf-col: 8.5rem;
+        --shelf-col: 10.5rem;
         --shelf-gap: 1.25rem;
       }
     }

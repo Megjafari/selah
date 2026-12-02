@@ -7,11 +7,12 @@ import { LibraryApi, LibraryBook } from './library-api';
 import { BookCover } from './book-cover';
 import { Shelf } from './shelf';
 import { StarRating } from './star-rating';
+import { Chevron } from '../layout/chevron';
 
 // Library > Overview: what you are reading now, and your latest thoughts.
 @Component({
   selector: 'app-library-home',
-  imports: [RouterLink, NoteCard, BookCover, Shelf, StarRating],
+  imports: [RouterLink, NoteCard, BookCover, Shelf, StarRating, Chevron],
   templateUrl: './library-home.html',
   styleUrl: './library-home.css',
 })

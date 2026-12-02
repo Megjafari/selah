@@ -117,11 +117,12 @@ describe('BoardDetail', () => {
     });
     http.expectOne((r) => r.url === `${base}/api/notes`).flush([]);
     fixture.detectChanges();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const el = fixture.nativeElement as HTMLElement;
+    const text = el.textContent ?? '';
 
     expect(text).toContain('Romans');
     expect(text).toContain('Read Romans');
-    expect(text).toContain('← Bible boards');
+    expect(el.querySelector('.link-back')?.textContent?.trim()).toBe('Bible boards');
     expect(text).not.toContain('Edit board');
     expect(text).not.toContain('Delete board');
   });
@@ -149,7 +150,7 @@ describe('BoardDetail', () => {
 
     expect(el.querySelector('h1')?.textContent?.trim()).toBe('Mere Christianity');
     expect(el.querySelector('a[href="/library/books/5"]')?.textContent).toContain('Open book');
-    expect(text).toContain('← Library boards');
+    expect(el.querySelector('.link-back')?.textContent?.trim()).toBe('Book canvases');
     expect(text).not.toContain('Edit board');
     expect(fixture.componentInstance.isLibraryBook()).toBe(true);
   });

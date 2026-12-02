@@ -82,9 +82,9 @@
             <a
               routerLink="/library/books"
               [queryParams]="{ status: 'wantToRead' }"
-              class="text-sm view-all-link"
-              >See all</a
-            >
+              class="link-more"
+              >See all<app-chevron
+            /></a>
           </div>
           <app-shelf label="Up next">
             @for (book of upNext(); track book.id) {
@@ -117,12 +117,9 @@
             <h2 class="text-lg font-semibold" style="color: var(--color-muted)">
               Finished <span class="font-normal">· {{ finished().length }}</span>
             </h2>
-            <a
-              routerLink="/library/books"
-              [queryParams]="{ status: 'finished' }"
-              class="text-sm view-all-link"
-              >See all</a
-            >
+            <a routerLink="/library/books" [queryParams]="{ status: 'finished' }" class="link-more"
+              >See all<app-chevron
+            /></a>
           </div>
           <app-shelf label="Finished">
             @for (book of finished(); track book.id) {
