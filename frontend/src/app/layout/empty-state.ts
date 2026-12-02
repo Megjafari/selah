@@ -1,13 +1,14 @@
-import { Component, input } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, input, signal } from '@angular/core';
 import { NavIcon, NavIconName } from './nav-icon';
 
-// What an empty page is for, in the middle of the page where it is seen
+// What an empty page is for, in the middle of the window where it is seen
 // at once: an icon, a title, a line of text and (as content) an action.
 @Component({
   selector: 'app-empty-state',
+  host: { '(window:resize)': 'fit()' },
   imports: [NavIcon],
   template: `
-    <div class="empty">
+    <div class="empty" [style.min-height.px]="height()">
       <span class="empty-icon" aria-hidden="true">
         <app-nav-icon [name]="icon()" [size]="28" />
       </span>
@@ -30,6 +31,7 @@ import { NavIcon, NavIconName } from './nav-icon';
       justify-content: center;
       gap: 0.5rem;
       min-height: 45vh;
+      box-sizing: border-box;
       padding: 2.5rem 1.5rem;
       text-align: center;
     }
@@ -69,4 +71,19 @@ export class EmptyState {
   icon = input.required<NavIconName>();
   title = input.required<string>();
   text = input('');
+
+  private el = inject(ElementRef<HTMLElement>);
+  // Tall enough that its middle is the middle of the window: as much room
+  // below it as there is page above it.
+  height = signal<number | null>(null);
+
+  constructor() {
+    afterNextRender(() => this.fit());
+  }
+
+  fit() {
+    const top = this.el.nativeElement.getBoundingClientRect().top + window.scrollY;
+    const height = window.innerHeight - 2 * top;
+    this.height.set(height > 256 ? height : null);
+  }
 }
