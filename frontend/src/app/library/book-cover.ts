@@ -53,7 +53,7 @@ export class BookCover {
   title = input('');
   size = input<'S' | 'M' | 'L'>('M');
   // Pixels wide to ask Google Books for (about twice the shown width).
-  width = input(300);
+  width = input(400);
   priority = input(false);
 
   failed = signal(false);
