@@ -17,6 +17,12 @@
 }
 .sidebar {
   width: 14rem;
+  /* Scrolling the menu to its end never scrolls the page behind it. */
+  overscroll-behavior: contain;
+}
+
+.sidebar nav {
+  overscroll-behavior: contain;
 }
 
 /* Only a real open/close animates the width; a hover never does, since

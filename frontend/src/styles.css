@@ -193,6 +193,16 @@
   background: var(--color-border);
 }
 
+/* With the sidebar beside the page, a rubber-band bounce at the top or
+   bottom would drag the sidebar along and show bare page above and below
+   it. Phones keep the bounce (and pull to refresh); they have no sidebar. */
+@media (min-width: 640px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-text);
