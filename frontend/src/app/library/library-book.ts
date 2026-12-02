@@ -21,6 +21,7 @@ import { StarRating } from './star-rating';
   selector: 'app-library-book',
   imports: [DatePipe, RouterLink, NoteCard, NoteEditor, BookCover, StarRating],
   templateUrl: './library-book.html',
+  styleUrl: './library-book.css',
 })
 export class LibraryBookPage implements OnInit {
   private api = inject(LibraryApi);
@@ -142,6 +143,15 @@ export class LibraryBookPage implements OnInit {
     if (!title) return;
     this.save({ title, authors: this.authors().trim() || null });
     this.editing.set(false);
+  }
+
+  // The editor opens above the notes, under the book: bring it into view.
+  newNote() {
+    this.creating.set(true);
+    this.editingNoteId.set(null);
+    setTimeout(() =>
+      document.getElementById('notes')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+    );
   }
 
   openCanvas() {

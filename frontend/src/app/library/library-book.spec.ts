@@ -64,10 +64,16 @@ describe('LibraryBookPage', () => {
   }
 
   it('shows the book', () => {
-    const text = ((create().nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+    const el = create().nativeElement as HTMLElement;
+    const text = (el.textContent ?? '').replace(/\s+/g, ' ');
+    const facts = [...el.querySelectorAll('.facts > div')].map((d) =>
+      [d.querySelector('dt')?.textContent?.trim(), d.querySelector('dd')?.textContent?.trim()].join(
+        ' ',
+      ),
+    );
     expect(text).toContain('Mere Christianity');
-    expect(text).toContain('C.S. Lewis · 1952');
-    expect(text).toContain('HarperOne · Religion');
+    expect(text).toContain('C.S. Lewis');
+    expect(facts).toEqual(['Published 1952', 'Publisher HarperOne', 'Category Religion']);
     expect(text).toContain('About this book');
     expect(text).toContain('On what Christians have always believed.');
   });
