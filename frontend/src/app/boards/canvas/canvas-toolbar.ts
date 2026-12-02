@@ -1,6 +1,6 @@
 import { Component, input, output } from '@angular/core';
 
-export type Tool = 'select' | 'hand' | 'rectangle' | 'ellipse' | 'diamond' | 'text';
+export type Tool = 'select' | 'hand' | 'rectangle' | 'ellipse' | 'diamond' | 'draw' | 'text';
 
 interface ToolButton {
   tool: Tool;
@@ -56,6 +56,10 @@ interface ToolButton {
               }
               @case ('diamond') {
                 <path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z" />
+              }
+              @case ('draw') {
+                <path d="M4 20l1.2-4.4L16 4.8a2 2 0 012.8 0l.4.4a2 2 0 010 2.8L8.4 18.8z" />
+                <path d="M14.5 6.5l3 3" />
               }
               @case ('text') {
                 <path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6" />
@@ -129,6 +133,7 @@ export class CanvasToolbar {
     { tool: 'rectangle', label: 'Rectangle', key: 'R' },
     { tool: 'ellipse', label: 'Ellipse', key: 'O' },
     { tool: 'diamond', label: 'Diamond', key: 'D' },
+    { tool: 'draw', label: 'Pen', key: 'P' },
     { tool: 'text', label: 'Text', key: 'T' },
   ];
 }

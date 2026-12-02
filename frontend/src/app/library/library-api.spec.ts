@@ -1,4 +1,4 @@
-import { coverUrl, fromSearchResult, toUpdate, LibraryBook } from './library-api';
+import { coverUrl, fromSearchResult, toUpdate, LibraryBook, authorNames } from './library-api';
 
 describe('library-api helpers', () => {
   it('builds Open Library cover URLs, or null without a cover', () => {
@@ -68,5 +68,14 @@ describe('library-api helpers', () => {
       status: 'reading',
       rating: null,
     });
+  });
+
+  it('picks the first two author names to look up', () => {
+    expect(authorNames('C. S. Lewis, Walter Hooper; Someone Else')).toEqual([
+      'C. S. Lewis',
+      'Walter Hooper',
+    ]);
+    expect(authorNames('Ann & Bob')).toEqual(['Ann', 'Bob']);
+    expect(authorNames(null)).toEqual([]);
   });
 });

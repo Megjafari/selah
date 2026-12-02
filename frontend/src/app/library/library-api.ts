@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, concat, of, tap } from 'rxjs';
+import { Observable, catchError, concat, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Board } from '../notes/notes-api';
 
@@ -89,6 +89,26 @@ export interface LibraryBookUpdate {
   authors: string | null;
   status: ReadingStatus;
   rating: number | null;
+}
+
+// About an author, from Wikipedia (credit SourceUrl under the text).
+export interface AuthorInfo {
+  name: string;
+  description: string | null;
+  bio: string;
+  photoUrl: string | null;
+  sourceUrl: string;
+  // A few paragraphs from the article's introduction, behind Read more.
+  biography?: string | null;
+}
+
+// "C. S. Lewis, Walter Hooper" -> the first two names.
+export function authorNames(authors: string | null): string[] {
+  const names = (authors ?? '')
+    .split(/,|;| & | and /)
+    .map((n) => n.trim())
+    .filter((n) => n.length > 1);
+  return [...new Set(names)].slice(0, 2);
 }
 
 export const STATUS_LABEL: Record<ReadingStatus, string> = {
@@ -250,6 +270,25 @@ export class LibraryApi {
   }
 
   // Fills in the description for a book saved without one.
+  // Null when Wikipedia has nothing on a writer by that name, or is down;
+  // asked once per name while the app is open.
+  private authorCache = new Map<string, Observable<AuthorInfo | null>>();
+
+  author(name: string): Observable<AuthorInfo | null> {
+    const key = name.toLowerCase();
+    let found = this.authorCache.get(key);
+    if (!found) {
+      found = this.http
+        .get<AuthorInfo>(`${this.base}/authors`, { params: new HttpParams().set('name', name) })
+        .pipe(
+          catchError(() => of(null)),
+          shareReplay(1),
+        );
+      this.authorCache.set(key, found);
+    }
+    return found;
+  }
+
   loadDetails(id: number): Observable<LibraryBook> {
     return this.http
       .post<LibraryBook>(`${this.base}/books/${id}/details`, {})

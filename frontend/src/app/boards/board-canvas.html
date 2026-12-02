@@ -59,6 +59,14 @@
                       [attr.stroke-dasharray]="dash(el)"
                     />
                   }
+                  @case ('draw') {
+                    <path
+                      [attr.d]="strokePath(el)"
+                      fill="none"
+                      [attr.stroke]="stroke(el)"
+                      [attr.stroke-width]="el.data.strokeWidth"
+                    />
+                  }
                   @case ('diamond') {
                     <polygon
                       [attr.points]="diamondPoints(el)"
@@ -212,6 +220,7 @@
       <app-canvas-style-panel
         [value]="panelStyle()"
         [showFill]="showFill()"
+        [pen]="penPanel()"
         [align]="panelAlign()"
         [hasSelection]="selectedElements().length > 0"
         (change)="applyStyle($event)"

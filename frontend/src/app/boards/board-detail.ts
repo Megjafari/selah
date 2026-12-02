@@ -8,6 +8,7 @@ import { NoteCard } from '../notes/note-card';
 import { NoteEditor } from '../notes/note-editor';
 import { BoardCanvas } from './board-canvas';
 import { Layout } from '../layout/layout';
+import { Chevron } from '../layout/chevron';
 
 export type BoardView = 'list' | 'canvas';
 const VIEW_KEY = 'boardView';
@@ -22,7 +23,7 @@ function readSavedView(): BoardView {
 
 @Component({
   selector: 'app-board-detail',
-  imports: [NoteCard, NoteEditor, RouterLink, BoardCanvas, NgTemplateOutlet],
+  imports: [NoteCard, NoteEditor, RouterLink, BoardCanvas, NgTemplateOutlet, Chevron],
   templateUrl: './board-detail.html',
   host: {
     // In canvas mode the page fills the screen and the canvas takes the rest.
@@ -66,7 +67,9 @@ export class BoardDetail implements OnInit, OnDestroy {
       case 'bible':
         return { path: '/bible/boards', label: 'Bible boards' };
       case 'library':
-        return { path: '/library/boards', label: 'Library boards' };
+        return this.isLibraryBook()
+          ? { path: '/library/notes/canvases', label: 'Book canvases' }
+          : { path: '/library/notes/boards', label: 'Boards' };
       default:
         return { path: '/boards', label: 'Shared Canvas' };
     }

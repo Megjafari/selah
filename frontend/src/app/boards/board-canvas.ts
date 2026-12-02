@@ -20,11 +20,16 @@ import {
 } from '../notes/notes-api';
 import {
   CanvasElement,
+  DEFAULT_PEN,
   DEFAULT_SHAPE_SIZE,
   DEFAULT_STYLE,
   DEFAULT_TEXT_WIDTH,
   ElementStyle,
   ElementType,
+  newId,
+  scaleStroke,
+  strokeElement,
+  strokePath,
   FONT_PX,
   LINE_HEIGHT,
   fontPxOf,
@@ -72,6 +77,7 @@ type Gesture =
   | { kind: 'pan'; pointerStart: Point; viewStart: View }
   | { kind: 'pinch'; distance: number; mid: Point; viewStart: View }
   | { kind: 'create'; id: string; start: Point; before: Snapshot; moved: boolean }
+  | { kind: 'stroke'; id: string; points: Point[]; z: number; before: Snapshot }
   | { kind: 'move'; start: Point; origins: Map<string, Point>; before: Snapshot; moved: boolean }
   | {
       kind: 'resize';
@@ -103,6 +109,7 @@ const TOOL_KEYS: Record<string, Tool> = {
   r: 'rectangle',
   o: 'ellipse',
   d: 'diamond',
+  p: 'draw',
   t: 'text',
 };
 
@@ -161,6 +168,8 @@ export class BoardCanvas implements OnDestroy {
   marquee = signal<Rect | null>(null);
   // Style for the next shape or text: the last one picked.
   style = signal<ElementStyle>(DEFAULT_STYLE);
+  // Colour and thickness for the next pen stroke.
+  penStyle = signal(DEFAULT_PEN);
   private historyVersion = signal(0);
   private history = new CanvasHistory();
   spaceHeld = signal(false);
@@ -197,8 +206,17 @@ export class BoardCanvas implements OnDestroy {
   });
 
   panelStyle = computed<ElementStyle & { fontPx?: number }>(
-    () => this.selectedElements()[0]?.data ?? this.style(),
+    () =>
+      this.selectedElements()[0]?.data ??
+      (this.tool() === 'draw' ? { ...this.style(), ...this.penStyle() } : this.style()),
   );
+
+  // The panel is for pen strokes only: the pen tool, or only strokes selected.
+  penPanel = computed(() => {
+    const selected = this.selectedElements();
+    if (selected.length > 0) return selected.every((e) => e.type === 'draw');
+    return this.tool() === 'draw';
+  });
 
   panelAlign = computed<TextAlign>(() => {
     const first = this.selectedElements()[0];
@@ -210,7 +228,7 @@ export class BoardCanvas implements OnDestroy {
 
   showFill = computed(() => {
     const selected = this.selectedElements();
-    if (selected.length > 0) return selected.some((e) => e.type !== 'text');
+    if (selected.length > 0) return selected.some((e) => SHAPES.includes(e.type));
     return SHAPES.includes(this.tool() as ElementType);
   });
 
@@ -332,6 +350,21 @@ export class BoardCanvas implements OnDestroy {
     return fontPxOf(el.data);
   }
 
+  // Pen strokes keep the same points until they change, so the path is
+  // worked out once per change.
+  private paths = new WeakMap<number[], string>();
+
+  strokePath(el: CanvasElement): string {
+    const points = el.data.points;
+    if (!points) return '';
+    let d = this.paths.get(points);
+    if (d === undefined) {
+      d = strokePath(points);
+      this.paths.set(points, d);
+    }
+    return d;
+  }
+
   inset(el: CanvasElement): number {
     return el.data.strokeWidth / 2;
   }
@@ -427,6 +460,8 @@ export class BoardCanvas implements OnDestroy {
     this.commitEditing();
 
     if (this.pointers.size === 2) {
+      // A second finger means zooming, not drawing: drop the stroke.
+      if (this.gesture?.kind === 'stroke') this.elements.set(new Map(this.gesture.before));
       const [a, b] = [...this.pointers.values()];
       this.gesture = {
         kind: 'pinch',
@@ -458,6 +493,15 @@ export class BoardCanvas implements OnDestroy {
     if (tool === 'text') {
       event.preventDefault();
       this.addText(point);
+      return;
+    }
+    if (tool === 'draw') {
+      event.preventDefault();
+      const before = this.elements();
+      const z = topZ(before.values()) + 1;
+      const el = strokeElement(newId(), [point], this.penStyleFull(), z);
+      this.elements.set(new Map(before).set(el.id, el));
+      this.gesture = { kind: 'stroke', id: el.id, points: [point], z, before };
       return;
     }
     if (isDrawingTool(tool)) {
@@ -542,6 +586,20 @@ export class BoardCanvas implements OnDestroy {
         });
         return;
       }
+      case 'stroke': {
+        // Coalesced events give every point the pointer passed, so fast
+        // strokes stay smooth.
+        const events = event.getCoalescedEvents?.() ?? [];
+        const minStep = 1 / this.view().zoom;
+        for (const e of events.length > 0 ? events : [event]) {
+          const point = this.toWorld(e);
+          const last = g.points[g.points.length - 1];
+          if (Math.hypot(point.x - last.x, point.y - last.y) >= minStep) g.points.push(point);
+        }
+        const el = strokeElement(g.id, g.points, this.penStyleFull(), g.z);
+        this.elements.set(new Map(this.elements()).set(g.id, el));
+        return;
+      }
       case 'move': {
         const point = this.toWorld(event);
         const dx = point.x - g.start.x;
@@ -569,7 +627,14 @@ export class BoardCanvas implements OnDestroy {
           // Text keeps its proportions when scaled from a corner.
           event.shiftKey || (isText && corner),
         );
-        this.updateElement(g.id, isText && corner ? scaleText(g.element, rect) : rect);
+        this.updateElement(
+          g.id,
+          isText && corner
+            ? scaleText(g.element, rect)
+            : g.element.type === 'draw'
+              ? scaleStroke(g.element, rect)
+              : rect,
+        );
         return;
       }
       case 'marquee': {
@@ -590,6 +655,7 @@ export class BoardCanvas implements OnDestroy {
     const g = this.gesture;
     if (g?.kind === 'drag' && g.moved) this.markDirty(g.noteId);
     if (g?.kind === 'create') this.finishCreate(g);
+    if (g?.kind === 'stroke') this.recordChange(g.before);
     if (g?.kind === 'resize' && g.moved && g.element.type === 'text') this.fitTextHeight(g.id);
     if ((g?.kind === 'move' || g?.kind === 'resize') && g.moved) this.recordChange(g.before);
     if (g?.kind === 'marquee') this.marquee.set(null);
@@ -803,6 +869,10 @@ export class BoardCanvas implements OnDestroy {
     if (tool !== 'select') this.selection.set(new Set());
   }
 
+  private penStyleFull(): ElementStyle {
+    return { ...this.style(), ...this.penStyle(), strokeStyle: 'solid' };
+  }
+
   undo() {
     this.commitEditing();
     const previous = this.history.undo(this.elements());
@@ -817,7 +887,14 @@ export class BoardCanvas implements OnDestroy {
 
   // From the style panel: restyle the selection, and use it for new elements.
   applyStyle(change: Partial<ElementStyle>) {
-    this.style.update((s) => ({ ...s, ...change }));
+    if (this.penPanel()) {
+      this.penStyle.update((s) => ({
+        stroke: change.stroke ?? s.stroke,
+        strokeWidth: change.strokeWidth ?? s.strokeWidth,
+      }));
+    } else {
+      this.style.update((s) => ({ ...s, ...change }));
+    }
     const selected = this.selectedElements();
     if (selected.length === 0) return;
     const before = this.elements();
@@ -866,7 +943,8 @@ export class BoardCanvas implements OnDestroy {
 
   startEditing(id: string) {
     const el = this.elements().get(id);
-    if (!el) return;
+    // Pen strokes have no text.
+    if (!el || el.type === 'draw') return;
     if (this.editingId() && this.editingId() !== id) this.commitEditing();
     this.tool.set('select');
     this.selection.set(new Set([id]));
@@ -1254,7 +1332,7 @@ function writeView(boardId: number, view: View) {
 }
 
 function isDrawingTool(tool: Tool): boolean {
-  return tool === 'text' || SHAPES.includes(tool as ElementType);
+  return tool === 'text' || tool === 'draw' || SHAPES.includes(tool as ElementType);
 }
 
 function sameElements(a: Snapshot, b: Snapshot): boolean {

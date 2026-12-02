@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { Params, Router, Routes, UrlTree } from '@angular/router';
 import { Login } from './auth/login/login';
 import { Register } from './auth/register/register';
 import { Reader } from './reader/reader';
@@ -20,7 +20,6 @@ import { Layout, Workspace } from './layout/layout';
 import { WORKSPACES } from './layout/workspaces';
 import { LibraryHome } from './library/library-home';
 import { LibraryDiscover } from './library/library-discover';
-import { LibraryBrowse } from './library/library-browse';
 import { LibraryBooks } from './library/library-books';
 import { LibraryBookPage } from './library/library-book';
 import { LibraryBoards } from './library/library-boards';
@@ -87,7 +86,8 @@ export const routes: Routes = [
     canActivate: [authGuard],
     data: library,
   },
-  { path: 'library/browse', component: LibraryBrowse, canActivate: [authGuard], data: library },
+  // Browse is now a part of Discover; old links keep their filters.
+  { path: 'library/browse', redirectTo: ({ queryParams }) => toDiscover(queryParams) },
   {
     path: 'library/books/:id',
     component: LibraryBookPage,
@@ -95,7 +95,20 @@ export const routes: Routes = [
     data: library,
   },
   { path: 'library/notes', component: Notes, canActivate: [authGuard], data: library },
-  { path: 'library/boards', component: LibraryBoards, canActivate: [authGuard], data: library },
+  {
+    path: 'library/notes/canvases',
+    component: LibraryBoards,
+    canActivate: [authGuard],
+    data: { ...library, tab: 'books' },
+  },
+  {
+    path: 'library/notes/boards',
+    component: LibraryBoards,
+    canActivate: [authGuard],
+    data: { ...library, tab: 'boards' },
+  },
+  // Boards now live under Notes.
+  { path: 'library/boards', redirectTo: 'library/notes/canvases', pathMatch: 'full' },
   { path: 'library/boards/:id', component: BoardDetail, canActivate: [authGuard], data: library },
 
   // Your space: shared by both workspaces
@@ -113,3 +126,9 @@ export const routes: Routes = [
 
   { path: '**', redirectTo: '' },
 ];
+
+function toDiscover(queryParams: Params): UrlTree {
+  return inject(Router).createUrlTree(['/library/discover'], {
+    queryParams: { category: 'classics', ...queryParams },
+  });
+}

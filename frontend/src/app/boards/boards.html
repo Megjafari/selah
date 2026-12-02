@@ -1,13 +1,16 @@
 <div class="space-y-6">
-  <div class="flex items-center justify-between gap-3">
+  <!-- Embedded and empty, the page has nothing on top: the empty state below
+       says what boards are and has the button. -->
+  <div
+    class="flex items-center justify-between gap-3"
+    [class.hidden]="embedded() && (creating() || empty())"
+  >
     @if (!embedded()) {
       <h1 class="text-4xl font-bold">Shared Canvas</h1>
     } @else {
-      <p style="color: var(--color-muted)">
-        Boards gather notes from several books of the Bible around one subject.
-      </p>
+      <span></span>
     }
-    @if (!creating()) {
+    @if (!creating() && !empty()) {
       <button
         type="button"
         (click)="creating.set(true)"
@@ -19,7 +22,7 @@
     }
   </div>
 
-  @if (!embedded()) {
+  @if (!embedded() && !empty()) {
     <p style="color: var(--color-muted)">
       Mix notes and quotes from the Bible and your books around one subject, each with its own
       canvas.
@@ -79,10 +82,17 @@
     <p role="alert" style="color: #b3412e">{{ error() }}</p>
   }
 
-  @if (!loading() && boards().length === 0 && !creating()) {
-    <p style="color: var(--color-muted)">
-      Nothing here yet. Create one for a subject you keep coming back to.
-    </p>
+  @if (empty() && !creating()) {
+    <app-empty-state icon="boards" title="No boards yet" [text]="emptyText()">
+      <button
+        type="button"
+        (click)="creating.set(true)"
+        class="rounded-lg px-4 py-2 text-sm"
+        style="background: var(--color-accent); color: var(--color-on-accent)"
+      >
+        New board
+      </button>
+    </app-empty-state>
   }
 
   <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

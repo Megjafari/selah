@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Params, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, map } from 'rxjs';
 import { LibraryDiscover } from './library-discover';
 import { environment } from '../../environments/environment';
 
@@ -103,5 +104,68 @@ describe('LibraryDiscover', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('[role="dialog"]')?.textContent).toContain('Open in your library');
+  });
+});
+
+describe('LibraryDiscover with a category in the URL', () => {
+  let http: HttpTestingController;
+  const base = `${environment.apiUrl}/api/library`;
+  const all = [
+    { id: 'theology', label: 'Theology', group: 'Faith' },
+    { id: 'prayer', label: 'Prayer', group: 'Faith' },
+  ];
+  const book = {
+    key: 'g1',
+    googleBooksId: 'g1abcdefgh',
+    title: 'Knowing God',
+    authors: ['J.I. Packer'],
+    firstPublishYear: 1973,
+    coverId: null,
+    coverUrl: null,
+    pageCount: null,
+    publisher: 'IVP',
+  };
+
+  beforeEach(async () => {
+    const params = new BehaviorSubject<Params>({ category: 'theology' });
+    await TestBed.configureTestingModule({
+      imports: [LibraryDiscover],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParams: params,
+            queryParamMap: params.pipe(map(convertToParamMap)),
+            snapshot: { queryParamMap: convertToParamMap(params.value) },
+          },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('shows Browse for that category instead of the rows', () => {
+    const fixture = TestBed.createComponent(LibraryDiscover);
+    fixture.detectChanges();
+    for (const r of http.match(`${base}/books`)) r.flush([]);
+    for (const r of http.match(`${base}/discover/categories`)) r.flush({ all, chosen: ['prayer'] });
+    http
+      .expectOne((r) => r.url === `${base}/discover/theology/all`)
+      .flush({ books: [book], hasMore: false });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-library-browse')).not.toBeNull();
+    expect(el.textContent).toContain('Knowing God');
+    // No rows are loaded while browsing.
+    http.expectNone(`${base}/discover/prayer`);
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('.mode-switch a')];
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['For you', 'Browse']);
+    expect(links[1].getAttribute('aria-current')).toBe('page');
   });
 });
