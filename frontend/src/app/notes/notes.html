@@ -14,10 +14,7 @@
   </div>
 
   @if (workspace === 'library') {
-    <nav class="mode-switch" aria-label="Notes">
-      <a routerLink="/library/notes" class="on" aria-current="page">Notes</a>
-      <a routerLink="/library/notes/canvases">Canvases</a>
-    </nav>
+    <app-notes-switch current="notes" />
   }
 
   @if (creating()) {

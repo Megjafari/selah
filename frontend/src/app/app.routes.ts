@@ -99,9 +99,15 @@ export const routes: Routes = [
     path: 'library/notes/canvases',
     component: LibraryBoards,
     canActivate: [authGuard],
-    data: library,
+    data: { ...library, tab: 'books' },
   },
-  // Boards are now Canvases under Notes.
+  {
+    path: 'library/notes/boards',
+    component: LibraryBoards,
+    canActivate: [authGuard],
+    data: { ...library, tab: 'boards' },
+  },
+  // Boards now live under Notes.
   { path: 'library/boards', redirectTo: 'library/notes/canvases', pathMatch: 'full' },
   { path: 'library/boards/:id', component: BoardDetail, canActivate: [authGuard], data: library },
 

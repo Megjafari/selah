@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { of, catchError } from 'rxjs';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NotesSwitch } from '../library/notes-switch';
 import { Board, Note, NoteKind, NoteQuery, NotesApi, boardsForNote } from './notes-api';
 import { LibraryApi, LibraryBook } from '../library/library-api';
 import { NoteCard } from './note-card';
@@ -9,7 +10,7 @@ import { NoteEditor } from './note-editor';
 
 @Component({
   selector: 'app-notes',
-  imports: [NoteCard, NoteEditor, RouterLink],
+  imports: [NoteCard, NoteEditor, RouterLink, NotesSwitch],
   templateUrl: './notes.html',
   styleUrl: './notes.css',
 })

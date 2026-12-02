@@ -170,7 +170,9 @@
             [style.background]="
               viewMode() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'
             "
-            [style.color]="viewMode() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'"
+            [style.color]="
+              viewMode() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'
+            "
           >
             {{ option.label }}
           </button>

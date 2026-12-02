@@ -4,7 +4,11 @@
       <h1 class="text-4xl font-bold">Shared Canvas</h1>
     } @else {
       <p style="color: var(--color-muted)">
-        Boards gather notes from several books of the Bible around one subject.
+        @if (workspace() === 'library') {
+          Boards gather notes from several books around one subject.
+        } @else {
+          Boards gather notes from several books of the Bible around one subject.
+        }
       </p>
     }
     @if (!creating()) {

@@ -1,32 +1,7 @@
 <div class="space-y-6">
   <h1 class="text-4xl font-bold">Notes</h1>
 
-  <nav class="mode-switch" aria-label="Notes">
-    <a routerLink="/library/notes">Notes</a>
-    <a routerLink="/library/notes/canvases" class="on" aria-current="page">Canvases</a>
-  </nav>
-
-  <div class="flex gap-1 text-sm" role="tablist" aria-label="Library boards">
-    @for (
-      option of [
-        { value: 'books', label: 'By book' },
-        { value: 'boards', label: 'Boards' },
-      ];
-      track option.value
-    ) {
-      <button
-        type="button"
-        role="tab"
-        [attr.aria-selected]="tab() === option.value"
-        (click)="setTab($any(option.value))"
-        class="rounded-lg px-3 py-1.5"
-        [style.background]="tab() === option.value ? 'var(--color-accent)' : 'var(--color-surface)'"
-        [style.color]="tab() === option.value ? 'var(--color-on-accent)' : 'var(--color-text)'"
-      >
-        {{ option.label }}
-      </button>
-    }
-  </div>
+  <app-notes-switch [current]="tab() === 'books' ? 'canvases' : 'boards'" />
 
   @if (tab() === 'books') {
     <p style="color: var(--color-muted)">
@@ -55,6 +30,7 @@
           <app-book-cover
             class="w-10 h-14"
             [coverId]="item.book?.coverId ?? null"
+            [url]="item.book?.coverUrl ?? null"
             [title]="item.board.name"
             size="S"
           />

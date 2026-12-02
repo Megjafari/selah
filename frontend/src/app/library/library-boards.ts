@@ -1,27 +1,19 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { Board, NotesApi, boardPath } from '../notes/notes-api';
 import { Boards } from '../boards/boards';
 import { LibraryApi, LibraryBook } from './library-api';
 import { BookCover } from './book-cover';
+import { NotesSwitch } from './notes-switch';
 
 type Tab = 'books' | 'boards';
-const TAB_KEY = 'libraryBoardsTab';
 
-function readTab(): Tab {
-  try {
-    return localStorage.getItem(TAB_KEY) === 'boards' ? 'boards' : 'books';
-  } catch {
-    return 'books';
-  }
-}
-
-// Library > Notes > Canvases: a canvas per book, and the user's Library
-// boards that mix books.
+// Library > Notes > Book canvases (one per book) or Boards (the user's
+// Library boards that mix books); which one comes from the route.
 @Component({
   selector: 'app-library-boards',
-  imports: [RouterLink, Boards, BookCover],
+  imports: [RouterLink, Boards, BookCover, NotesSwitch],
   templateUrl: './library-boards.html',
 })
 export class LibraryBoards implements OnInit {
@@ -29,7 +21,9 @@ export class LibraryBoards implements OnInit {
   private api = inject(LibraryApi);
 
   readonly boardPath = boardPath;
-  tab = signal<Tab>(readTab());
+  readonly tab = signal<Tab>(
+    inject(ActivatedRoute).snapshot.data['tab'] === 'boards' ? 'boards' : 'books',
+  ).asReadonly();
   bookBoards = signal<Board[]>([]);
   books = signal<LibraryBook[]>([]);
   loading = signal(true);
@@ -61,14 +55,5 @@ export class LibraryBoards implements OnInit {
         this.loading.set(false);
       },
     });
-  }
-
-  setTab(tab: Tab) {
-    this.tab.set(tab);
-    try {
-      localStorage.setItem(TAB_KEY, tab);
-    } catch {
-      // Remembering the tab is a convenience only.
-    }
   }
 }
