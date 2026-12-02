@@ -114,6 +114,7 @@ describe('LibraryBookPage', () => {
       bio: 'Clive Staples Lewis was a British writer.',
       photoUrl: 'https://upload.wikimedia.org/lewis.jpg',
       sourceUrl: 'https://en.wikipedia.org/wiki/C._S._Lewis',
+      biography: 'Clive Staples Lewis was a British writer.\n\nHe was a friend of Tolkien.',
     });
     fixture.detectChanges();
 
@@ -127,6 +128,14 @@ describe('LibraryBookPage', () => {
     expect(author.querySelector('a')?.getAttribute('href')).toBe(
       'https://en.wikipedia.org/wiki/C._S._Lewis',
     );
+
+    // The short biography is behind Read more.
+    expect(author.textContent).not.toContain('friend of Tolkien');
+    [...author.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Read more'))!
+      .click();
+    fixture.detectChanges();
+    expect(author.textContent).toContain('He was a friend of Tolkien.');
   });
 
   it('looks up the description for a book saved without one', () => {

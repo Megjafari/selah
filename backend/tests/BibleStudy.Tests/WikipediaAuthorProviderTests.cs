@@ -39,6 +39,45 @@ public class WikipediaAuthorProviderTests
     }
 
     [Fact]
+    public async Task FindAsync_AddsAShortBiography_FromTheArticleIntroduction()
+    {
+        var (provider, _) = Create(new()
+        {
+            ["/api/rest_v1/page/summary/C._S._Lewis"] =
+                (HttpStatusCode.OK, Summary("standard", "C. S. Lewis", "British writer and lay theologian")),
+            ["/w/api.php"] = (HttpStatusCode.OK, """
+                {"query":{"pages":[{"title":"C. S. Lewis","extract":"C. S. Lewis was a writer.\nHe was a close friend of J. R. R. Tolkien and wrote more than thirty books.\n\nHis faith shaped his work."}]}}
+                """),
+        });
+
+        var author = await provider.FindAsync("C. S. Lewis");
+
+        Assert.NotNull(author);
+        Assert.Equal("C. S. Lewis was a writer.", author.Bio);
+        Assert.Equal(
+            "C. S. Lewis was a writer.\n\nHe was a close friend of J. R. R. Tolkien and wrote more than thirty books.\n\nHis faith shaped his work.",
+            author.Biography);
+    }
+
+    [Fact]
+    public async Task FindAsync_LeavesOutTheBiography_WhenItSaysNoMore()
+    {
+        var (provider, _) = Create(new()
+        {
+            ["/api/rest_v1/page/summary/Jane_Austen"] =
+                (HttpStatusCode.OK, Summary("standard", "Jane Austen", "English novelist")),
+            ["/w/api.php"] = (HttpStatusCode.OK, """
+                {"query":{"pages":[{"title":"Jane Austen","extract":"Jane Austen was a writer."}]}}
+                """),
+        });
+
+        var author = await provider.FindAsync("Jane Austen");
+
+        Assert.NotNull(author);
+        Assert.Null(author.Biography);
+    }
+
+    [Fact]
     public async Task FindAsync_SearchesPastADisambiguationPage_KeepingTheSameSurname()
     {
         var (provider, _) = Create(new()

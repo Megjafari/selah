@@ -83,6 +83,10 @@ public record UpdateLibraryBookDto(
     decimal? Rating);
 
 // About an author, from Wikipedia: a one-line description ("British writer
-// and lay theologian"), the opening of the article, and a photo if there is one.
+// and lay theologian"), the article's first paragraph (Bio), a short
+// biography (the article's introduction, a few paragraphs) when it says
+// more, and a photo if there is one.
 // SourceUrl is the article, credited under the text (CC BY-SA).
-public record AuthorInfoDto(string Name, string? Description, string Bio, string? PhotoUrl, string SourceUrl);
+public record AuthorInfoDto(
+    string Name, string? Description, string Bio, string? PhotoUrl, string SourceUrl,
+    string? Biography = null);

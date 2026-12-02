@@ -237,14 +237,17 @@
                       {{ author.description }}
                     </p>
                   }
-                  <p
-                    class="text-sm leading-relaxed pt-1"
-                    [class.line-clamp-4]="!openBios().has(author.sourceUrl)"
-                  >
-                    {{ author.bio }}
-                  </p>
+                  @if (openBios().has(author.sourceUrl)) {
+                    <!-- textContent: no stray line breaks around the paragraphs -->
+                    <div
+                      class="text-sm leading-relaxed pt-1 whitespace-pre-line"
+                      [textContent]="author.biography || author.bio"
+                    ></div>
+                  } @else {
+                    <p class="text-sm leading-relaxed pt-1 line-clamp-4">{{ author.bio }}</p>
+                  }
                   <p class="flex flex-wrap gap-x-3 text-xs" style="color: var(--color-muted)">
-                    @if (author.bio.length > 280) {
+                    @if (author.biography || author.bio.length > 280) {
                       <button
                         type="button"
                         class="underline"

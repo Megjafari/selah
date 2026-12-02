@@ -98,6 +98,8 @@ export interface AuthorInfo {
   bio: string;
   photoUrl: string | null;
   sourceUrl: string;
+  // A few paragraphs from the article's introduction, behind Read more.
+  biography?: string | null;
 }
 
 // "C. S. Lewis, Walter Hooper" -> the first two names.

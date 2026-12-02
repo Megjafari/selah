@@ -14,6 +14,7 @@ namespace BibleStudy.Infrastructure.Library;
 public partial class WikipediaAuthorProvider : IAuthorInfoProvider
 {
     public const int MaxNameLength = 120;
+    public const int MaxBiographyLength = 3000;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromDays(7);
 
     private readonly HttpClient _httpClient;
@@ -49,7 +50,7 @@ public partial class WikipediaAuthorProvider : IAuthorInfoProvider
     {
         var direct = await SummaryAsync(name.Replace(' ', '_'));
         if (direct is not null)
-            return direct;
+            return await WithBiographyAsync(direct);
 
         var surname = Surname(name);
         foreach (var title in await SearchAsync($"{name} author"))
@@ -58,7 +59,7 @@ public partial class WikipediaAuthorProvider : IAuthorInfoProvider
                 continue;
             var page = await SummaryAsync(title);
             if (page is not null)
-                return page;
+                return await WithBiographyAsync(page);
         }
         return null;
     }
@@ -99,6 +100,50 @@ public partial class WikipediaAuthorProvider : IAuthorInfoProvider
         // "John Piper (theologian)" is shown as John Piper.
         var name = Regex.Replace(Text(root, "title") ?? title.Replace('_', ' '), @"\s*\(.*\)$", "");
         return new AuthorInfoDto(name, description, bio.Trim(), photo, url);
+    }
+
+    // The article's introduction as plain text, when it says more than the
+    // first paragraph; cut at a paragraph so it stays short. Without it the
+    // author is still shown.
+    private async Task<AuthorInfoDto> WithBiographyAsync(AuthorInfoDto author)
+    {
+        try
+        {
+            var title = Uri.UnescapeDataString(author.SourceUrl["https://en.wikipedia.org/wiki/".Length..]);
+            using var response = await _httpClient.GetAsync(
+                "w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1"
+                + $"&format=json&formatversion=2&titles={Uri.EscapeDataString(title)}");
+            if (!response.IsSuccessStatusCode)
+                return author;
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (!doc.RootElement.TryGetProperty("query", out var query)
+                || !query.TryGetProperty("pages", out var pages)
+                || pages.GetArrayLength() == 0)
+                return author;
+            var text = Text(pages[0], "extract");
+            if (string.IsNullOrWhiteSpace(text))
+                return author;
+
+            var paragraphs = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var kept = new List<string>();
+            var length = 0;
+            foreach (var paragraph in paragraphs)
+            {
+                if (kept.Count > 0 && length + paragraph.Length > MaxBiographyLength)
+                    break;
+                kept.Add(paragraph);
+                length += paragraph.Length;
+            }
+            var biography = string.Join("\n\n", kept);
+            if (biography.Length > MaxBiographyLength)
+                biography = biography[..MaxBiographyLength].TrimEnd() + "…";
+            // Only worth showing when it says more than the first paragraph.
+            return biography.Length > author.Bio.Length + 40 ? author with { Biography = biography } : author;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return author;
+        }
     }
 
     private async Task<IReadOnlyList<string>> SearchAsync(string query)
