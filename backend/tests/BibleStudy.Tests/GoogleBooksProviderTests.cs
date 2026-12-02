@@ -21,6 +21,7 @@ public class GoogleBooksProviderTests
           {"id":"oxford1QBAJ","volumeInfo":{"title":"Crime and Punishment","authors":["Fyodor Dostoevsky"],
             "publisher":"Oxford University Press","publishedDate":"2017"}},
           {"id":"bad id!","volumeInfo":{"title":"Not a valid id"}},
+          {"id":"noauthorQBAJ","volumeInfo":{"title":"Bibeln","publishedDate":"1920"}},
           {"id":"notitleQBAJ","volumeInfo":{"authors":["Nobody"]}}
         ]}
         """;
@@ -42,7 +43,8 @@ public class GoogleBooksProviderTests
 
         var results = await provider.SearchAsync("crime and punishment penguin");
 
-        // One per edition: the second Penguin listing is a duplicate.
+        // One per edition: the second Penguin listing is a duplicate, and a
+        // listing with no author or cover is left out.
         Assert.Equal(["SNh4DwAAQBAJ", "oxford1QBAJ"], results.Select(r => r.Key));
         var penguin = results[0];
         Assert.Equal("SNh4DwAAQBAJ", penguin.GoogleBooksId);
@@ -94,7 +96,7 @@ public class GoogleBooksProviderTests
         var results = await provider.BrowseAsync(DiscoverCategories.Find("classics")!);
 
         Assert.Equal(["SNh4DwAAQBAJ"], results.Select(r => r.Key));
-        Assert.Contains("subject%3Afiction", handler.LastUri!.Query);
+        Assert.Contains("subject:\"Fiction / Classics\"", Uri.UnescapeDataString(handler.LastUri!.Query));
     }
 
     [Fact]

@@ -47,7 +47,10 @@ public partial class GoogleBooksProvider : IBookSearchProvider
             // A bare ISBN finds the exact edition.
             var digits = normalized.Replace("-", "").Replace(" ", "");
             var q = IsbnPattern().IsMatch(digits) ? $"isbn:{digits}" : normalized;
-            var results = Parse(await GetAsync(q, SearchLimit));
+            // Listings with neither an author nor a cover are mostly noise.
+            var results = Parse(await GetAsync(q, SearchLimit))
+                .Where(r => r.Authors.Count > 0 || r.CoverUrl is not null)
+                .ToList();
             return Distinct(results, byPublisher: true);
         });
     }
