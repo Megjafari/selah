@@ -48,8 +48,9 @@ export class LibraryBrowse implements OnInit {
 
   private request: Subscription | undefined;
   private startCount = 0;
-  // Arrived here from another page in the app (so Back can go there).
-  private cameFromApp = !!this.router.lastSuccessfulNavigation()?.previousNavigation;
+  // Opened through View all in Discover: show a way back there. Read once,
+  // since changing a filter replaces the history entry and its state.
+  readonly fromDiscover = !!(history.state as { fromDiscover?: boolean } | null)?.fromDiscover;
 
   readonly resultKey = resultKey;
   readonly skeletons = Array.from({ length: 12 }, (_, i) => i);
@@ -79,8 +80,7 @@ export class LibraryBrowse implements OnInit {
   }
 
   back() {
-    if (this.cameFromApp) this.location.back();
-    else this.router.navigate(['/library/discover']);
+    this.location.back();
   }
 
   // ---- Filters (kept in the URL) ----

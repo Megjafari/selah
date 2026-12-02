@@ -1,21 +1,23 @@
 <div class="space-y-6">
   <div class="space-y-3">
-    <button type="button" (click)="back()" class="back-btn text-sm">
-      <svg
-        viewBox="0 0 24 24"
-        width="16"
-        height="16"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M15 5l-7 7 7 7" />
-      </svg>
-      Back
-    </button>
+    @if (fromDiscover) {
+      <button type="button" (click)="back()" class="back-btn text-sm" aria-label="Back to Discover">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+        Discover
+      </button>
+    }
     <div>
       <h1 class="text-4xl font-bold">Browse</h1>
       <p class="mt-1" style="color: var(--color-muted)">

@@ -109,6 +109,7 @@
           <a
             routerLink="/library/browse"
             [queryParams]="{ category: row.category.id }"
+            [state]="{ fromDiscover: true }"
             class="view-all-link text-sm"
             [attr.aria-label]="'View all ' + row.category.label"
             >View all →</a
@@ -186,6 +187,7 @@
               <a
                 routerLink="/library/browse"
                 [queryParams]="{ category: row.category.id }"
+                [state]="{ fromDiscover: true }"
                 class="view-all-tile"
                 [attr.aria-label]="'View all ' + row.category.label"
               >
