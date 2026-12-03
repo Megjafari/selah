@@ -327,6 +327,28 @@ button.glass:hover,
   }
 }
 
+/* A book in an app-shelf row (Discover, recommendations on a book page). */
+.shelf-item {
+  min-width: 0;
+}
+
+.shelf-book {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+  transition: transform 160ms ease;
+}
+
+.shelf-book:hover {
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-book {
+    transition: none;
+  }
+}
+
 /* ---- Verse highlights ----
    Soft enough to read through, and tuned for each theme. The solid
    versions are for the colour buttons. */

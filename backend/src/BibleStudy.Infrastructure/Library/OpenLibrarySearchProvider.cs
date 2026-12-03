@@ -95,6 +95,19 @@ public class OpenLibrarySearchProvider : IBookSearchProvider
     public Task<BookDetails?> FindDetailsAsync(string title, string? authors)
         => Task.FromResult<BookDetails?>(null);
 
+    public Task<IReadOnlyList<BookSearchResultDto>> SameThemeAsync(string googleBooksId, string title)
+        => Task.FromResult<IReadOnlyList<BookSearchResultDto>>([]);
+
+    public async Task<IReadOnlyList<BookSearchResultDto>> ByAuthorAsync(string author, string title)
+    {
+        var self = LibraryService.NormalizeTitle(title);
+        return (await SearchAsync(author))
+            .Where(r => r.CoverId is not null && LibraryService.NormalizeTitle(r.Title) != self)
+            .GroupBy(r => LibraryService.NormalizeTitle(r.Title))
+            .Select(g => g.First())
+            .ToList();
+    }
+
     public static IReadOnlyList<BookSearchResultDto> ParseSubject(string json)
     {
         using var doc = JsonDocument.Parse(json);

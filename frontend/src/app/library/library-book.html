@@ -332,6 +332,62 @@
       </div>
     </section>
 
+    @if (similar()?.length !== 0) {
+      <section aria-labelledby="similar-books" class="space-y-3 pt-6 similar">
+        <h2 id="similar-books" class="text-lg font-semibold" style="color: var(--color-muted)">
+          You might also like
+        </h2>
+        @if (similar(); as books) {
+          <app-shelf label="You might also like">
+            @for (book of books; track resultKey(book)) {
+              <li class="shelf-item">
+                <button
+                  type="button"
+                  class="shelf-book"
+                  (click)="similarOpen.set(book)"
+                  [attr.aria-label]="book.title + ' by ' + bookAuthors(book)"
+                >
+                  <app-book-cover
+                    class="w-full aspect-[2/3] drop-shadow-sm"
+                    [coverId]="book.coverId"
+                    [url]="book.coverUrl"
+                    [title]="book.title"
+                  />
+                  <span class="block mt-2 text-sm font-medium leading-snug line-clamp-2 text-left">
+                    {{ book.title }}
+                  </span>
+                  <span class="block text-xs truncate text-left" style="color: var(--color-muted)">
+                    {{ bookAuthors(book) }}
+                  </span>
+                  @if (similarAdded().has(resultKey(book))) {
+                    <span class="added-badge">In your library</span>
+                  }
+                </button>
+              </li>
+            }
+          </app-shelf>
+        } @else {
+          <div class="similar-loading" aria-hidden="true">
+            @for (s of skeletons; track s) {
+              <div class="shelf-item">
+                <div class="skeleton aspect-[2/3] rounded-md"></div>
+                <div class="skeleton h-3 rounded mt-2 w-4/5"></div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (similarOpen(); as pick) {
+      <app-book-sheet
+        [book]="pick"
+        [mine]="similarAdded().get(resultKey(pick)) ?? null"
+        (closed)="similarOpen.set(null)"
+        (added)="onSimilarAdded(pick, $event)"
+      />
+    }
+
     <ng-template #ratingNote>
       @if (b.rating) {
         <span class="text-xs" style="color: var(--color-muted)">{{ b.rating }} / 5</span>

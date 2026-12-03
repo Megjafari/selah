@@ -21,7 +21,7 @@ public partial class GoogleBooksProvider : IBookSearchProvider
     private static readonly TimeSpan BrowseCacheDuration = TimeSpan.FromHours(24);
 
     private const string Fields =
-        "items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,pageCount,categories,imageLinks/thumbnail))";
+        "items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,pageCount,categories,language,imageLinks/thumbnail))";
 
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
@@ -102,6 +102,119 @@ public partial class GoogleBooksProvider : IBookSearchProvider
                 match.Publisher,
                 match.Categories is { Count: > 0 } c ? string.Join(", ", c) : null,
                 match.CoverUrl);
+    }
+
+    public async Task<IReadOnlyList<BookSearchResultDto>> ByAuthorAsync(string author, string title)
+    {
+        var name = author.Replace("\"", "").Trim();
+        var self = LibraryService.NormalizeTitle(title);
+        return await CachedAsync($"googlebooks:author:{name.ToLowerInvariant()}:{self}", BrowseCacheDuration, async () =>
+        {
+            var json = await GetAsync($"inauthor:\"{name}\"", 40);
+            var languages = Languages(json);
+            var results = Parse(json).Where(r => r.CoverUrl is not null && r.Authors.Count > 0).ToList();
+
+            // Google lists translations too: keep the language of the book's own
+            // listing, or English when it is not among the results.
+            var own = results.FirstOrDefault(r => LibraryService.NormalizeTitle(r.Title) == self);
+            var language = own is not null && languages.GetValueOrDefault(own.Key) is { } l ? l : "en";
+            return results
+                .Where(r => languages.GetValueOrDefault(r.Key, language) == language
+                    && LibraryService.NormalizeTitle(r.Title) != self)
+                .GroupBy(r => LibraryService.NormalizeTitle(r.Title))
+                .Select(g => g.First())
+                .ToList();
+        });
+    }
+
+    public async Task<IReadOnlyList<BookSearchResultDto>> SameThemeAsync(string googleBooksId, string title)
+    {
+        if (!LibraryService.IsValidGoogleBooksId(googleBooksId))
+            return [];
+        var self = LibraryService.NormalizeTitle(title);
+        return await CachedAsync($"googlebooks:theme:{googleBooksId}", BrowseCacheDuration, async () =>
+        {
+            // Search results only say "Fiction"; the volume itself lists the
+            // bookshop categories, e.g. "Fiction / Psychological".
+            using var volume = JsonDocument.Parse(await GetVolumeAsync(googleBooksId, "volumeInfo(categories,language)"));
+            if (!volume.RootElement.TryGetProperty("volumeInfo", out var info))
+                return [];
+            var language = GetString(info, "language") ?? "en";
+            var lists = new List<List<BookSearchResultDto>>();
+            foreach (var subject in ThemeSubjects(Strings(info, "categories").ToList()))
+            {
+                var json = await GetAsync($"subject:\"{subject.Replace("\"", "")}\"", 20);
+                var languages = Languages(json);
+                lists.Add(Parse(json)
+                    .Where(r => r.CoverUrl is not null && r.Authors.Count > 0 && r.Description is not null
+                        && languages.GetValueOrDefault(r.Key, language) == language
+                        && LibraryService.NormalizeTitle(r.Title) != self)
+                    .ToList());
+            }
+
+            // Take turns between the subjects, one edition of each book.
+            return Interleave(lists)
+                .GroupBy(r => LibraryService.NormalizeTitle(r.Title))
+                .Select(g => g.First())
+                .ToList();
+        });
+    }
+
+    // Broad shelves that many books share; used only when nothing narrower is listed.
+    private static readonly HashSet<string> BroadSubjects = ["classics", "literary", "general"];
+
+    // The two narrowest of a volume's categories: the most parts first
+    // ("X / Y / General" counts as "X / Y"), broad shelves last, otherwise
+    // in Google's order.
+    public static IReadOnlyList<string> ThemeSubjects(IReadOnlyList<string> categories)
+        => categories
+            .Select(c => c.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList())
+            .Select(parts => parts.Count > 1 && parts[^1].Equals("General", StringComparison.OrdinalIgnoreCase)
+                ? parts[..^1]
+                : parts)
+            .Where(parts => parts.Count > 1)
+            .Select((parts, index) => (Subject: string.Join(" / ", parts), Depth: parts.Count,
+                Broad: BroadSubjects.Contains(parts[^1].ToLowerInvariant()), Index: index))
+            .DistinctBy(c => c.Subject)
+            .OrderBy(c => c.Broad)
+            .ThenByDescending(c => c.Depth)
+            .ThenBy(c => c.Index)
+            .Take(2)
+            .Select(c => c.Subject)
+            .ToList();
+
+    private static IEnumerable<T> Interleave<T>(IReadOnlyList<List<T>> lists)
+    {
+        for (var i = 0; lists.Any(l => i < l.Count); i++)
+            foreach (var list in lists.Where(l => i < l.Count))
+                yield return list[i];
+    }
+
+    private async Task<string> GetVolumeAsync(string id, string fields)
+    {
+        var url = $"volumes/{id}?fields={Uri.EscapeDataString(fields)}&key={Uri.EscapeDataString(_apiKey)}";
+        var response = await _httpClient.GetAsync(url);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(
+                $"Google Books request failed: {(int)response.StatusCode} {response.StatusCode}",
+                null, response.StatusCode);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    // Volume id → language code ("en", "pt-BR") for the listings that have one.
+    private static Dictionary<string, string> Languages(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var languages = new Dictionary<string, string>();
+        if (!doc.RootElement.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+            return languages;
+        foreach (var item in items.EnumerateArray())
+        {
+            if (GetString(item, "id") is { } id && item.TryGetProperty("volumeInfo", out var info)
+                && GetString(info, "language") is { } language)
+                languages[id] = language;
+        }
+        return languages;
     }
 
     private async Task<string> GetAsync(string q, int max, int start = 0, string orderBy = "relevance")

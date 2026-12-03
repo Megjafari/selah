@@ -47,10 +47,11 @@ describe('LibraryBookPage', () => {
 
   afterEach(() => http.verify());
 
-  function create(served: object = book, keepAuthors = false) {
+  function create(served: object = book, keepAuthors = false, similar: object[] = []) {
     const fixture = TestBed.createComponent(LibraryBookPage);
     fixture.detectChanges();
     http.expectOne(`${base}/api/library/books/5`).flush(served);
+    http.expectOne(`${base}/api/library/books/5/similar`).flush(similar);
     // About the author: nothing found, unless a test answers it itself.
     if (!keepAuthors) {
       for (const r of http.match((r) => r.url === `${base}/api/library/authors`)) {
@@ -89,6 +90,29 @@ describe('LibraryBookPage', () => {
     expect(facts).toEqual(['Published 1952', 'Publisher HarperOne', 'Category Religion']);
     expect(text).toContain('About this book');
     expect(text).toContain('On what Christians have always believed.');
+  });
+
+  it('recommends books like this one, and opens one to add it', () => {
+    const fixture = create(book, false, [
+      { key: 'gd1', title: 'The Great Divorce', authors: ['C.S. Lewis'], googleBooksId: 'gd1' },
+      { key: 'kg1', title: 'Knowing God', authors: ['J.I. Packer'], googleBooksId: 'kg1' },
+    ]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('You might also like');
+    const picks = [...el.querySelectorAll<HTMLButtonElement>('.similar .shelf-book')];
+    expect(picks.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'The Great Divorce by C.S. Lewis',
+      'Knowing God by J.I. Packer',
+    ]);
+
+    picks[1].click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-book-sheet')?.textContent).toContain('Knowing God');
+  });
+
+  it('leaves out the recommendations when there are none', () => {
+    const el = create().nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('You might also like');
   });
 
   it('lets only a book added by hand be edited', () => {

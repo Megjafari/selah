@@ -3,7 +3,9 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AuthorInfo,
+  BookSearchResult,
   LibraryApi,
+  resultKey,
   authorNames,
   LibraryBook as Book,
   LibraryBookUpdate,
@@ -18,6 +20,8 @@ import { NoteEditor } from '../notes/note-editor';
 import { BookCover } from './book-cover';
 import { StarRating } from './star-rating';
 import { Chevron } from '../layout/chevron';
+import { BookSheet } from './book-sheet';
+import { Shelf } from './shelf';
 
 // One book in the library: status, rating, its notes and a way to its canvas.
 // Pages that open a book and want Back to return to them; anything else
@@ -42,6 +46,8 @@ export function backLink(state: unknown): { link: string; label: string } {
     BookCover,
     StarRating,
     Chevron,
+    BookSheet,
+    Shelf,
   ],
   templateUrl: './library-book.html',
   styleUrl: './library-book.css',
@@ -85,6 +91,15 @@ export class LibraryBookPage implements OnInit {
   openBios = signal<Set<string>>(new Set());
   private authorsFor = '';
 
+  // "You might also like": more by the author and on the same subject.
+  // Null while loading; hidden when there is nothing (or the lookup fails).
+  readonly resultKey = resultKey;
+  similar = signal<BookSearchResult[] | null>(null);
+  similarOpen = signal<BookSearchResult | null>(null);
+  // Books added from the recommendations, by result key.
+  similarAdded = signal<Map<string, Book>>(new Map());
+  readonly skeletons = [1, 2, 3, 4, 5, 6];
+
   // The description is long; shown clamped until opened.
   descriptionOpen = signal(false);
   private detailsAskedFor = 0;
@@ -96,7 +111,9 @@ export class LibraryBookPage implements OnInit {
       this.creating.set(false);
       this.editingNoteId.set(null);
       this.descriptionOpen.set(false);
+      this.similarOpen.set(null);
       this.load();
+      this.loadSimilar();
     });
   }
 
@@ -128,6 +145,28 @@ export class LibraryBookPage implements OnInit {
         // Without a description the page works as before.
       },
     });
+  }
+
+  private loadSimilar() {
+    const id = this.bookId();
+    this.similar.set(null);
+    this.similarAdded.set(new Map());
+    this.api.similar(id).subscribe({
+      next: (books) => {
+        if (this.bookId() === id) this.similar.set(books);
+      },
+      error: () => {
+        if (this.bookId() === id) this.similar.set([]);
+      },
+    });
+  }
+
+  onSimilarAdded(result: BookSearchResult, book: Book) {
+    this.similarAdded.update((added) => new Map(added).set(resultKey(result), book));
+  }
+
+  bookAuthors(book: BookSearchResult): string {
+    return book.authors.join(', ') || 'Unknown author';
   }
 
   private loadAuthors(authors: string | null) {
