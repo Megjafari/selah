@@ -108,6 +108,35 @@ describe('LibraryBooks', () => {
     expect(page.books().map((b) => b.title)).toEqual(['The Great Divorce', 'Mere Christianity']);
   });
 
+  it('shows what tells editions apart and opens a result to read about it', () => {
+    const fixture = create();
+    const page = fixture.componentInstance;
+
+    page.onQuery('bobok');
+    vi.advanceTimersByTime(250);
+    http
+      .expectOne((r) => r.url === `${base}/search`)
+      .flush([
+        {
+          ...result('g1', 'Bobok'),
+          publisher: 'Penguin UK',
+          pageCount: 96,
+          categories: ['Fiction', 'Russia'],
+          description: 'A man hears the dead talking in a cemetery.',
+        },
+      ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const text = (el.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('Penguin UK · 96 pages · Fiction');
+    expect(text).toContain('A man hears the dead talking in a cemetery.');
+
+    el.querySelector<HTMLButtonElement>('.result-open')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-book-sheet')?.textContent).toContain('Bobok');
+  });
+
   it('does not search for fewer than 2 characters', () => {
     const page = create().componentInstance;
     page.onQuery('a');

@@ -15,13 +15,14 @@ import {
 import { errorMessage } from '../notes/notes-api';
 import { BookCover } from './book-cover';
 import { StarRating } from './star-rating';
+import { BookSheet } from './book-sheet';
 
 type Filter = ReadingStatus | 'all';
 
 // Library > Books: find books on Open Library, add them, and browse your own.
 @Component({
   selector: 'app-library-books',
-  imports: [RouterLink, BookCover, StarRating],
+  imports: [RouterLink, BookCover, BookSheet, StarRating],
   templateUrl: './library-books.html',
   styleUrl: './library-books.css',
 })
@@ -48,6 +49,8 @@ export class LibraryBooks implements OnInit, OnDestroy {
   searching = signal(false);
   searchError = signal('');
   addingKey = signal<string | null>(null);
+  // A result opened to read about it before adding.
+  open = signal<BookSearchResult | null>(null);
 
   manual = signal(false);
   manualTitle = signal('');
@@ -150,6 +153,17 @@ export class LibraryBooks implements OnInit, OnDestroy {
 
   clearSearch() {
     this.onQuery('');
+  }
+
+  // Publisher, pages and category: what tells editions apart.
+  facts(result: BookSearchResult): string {
+    return [
+      result.publisher,
+      result.pageCount ? `${result.pageCount} pages` : null,
+      result.categories?.[0],
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   authors(result: BookSearchResult): string {

@@ -90,3 +90,38 @@
     transition: none;
   }
 }
+
+/* A search result: cover and details open the listing. */
+.result-open {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border-radius: 0.5rem;
+}
+
+.result-cover {
+  display: block;
+  flex: none;
+  width: 4rem;
+  aspect-ratio: 2 / 3;
+  transition: transform 160ms ease;
+}
+
+@media (min-width: 640px) {
+  .result-cover {
+    width: 5rem;
+  }
+}
+
+.result-open:hover .result-cover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-cover {
+    transition: none;
+  }
+}
