@@ -1,8 +1,20 @@
-import { ApplicationRef, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterEveryRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Chevron } from '../layout/chevron';
 import { BookCover } from './book-cover';
 import { LibraryBook, ReadingStatus } from './library-api';
+import { PlantKind, ShelfPlant } from './shelf-plant';
 import { ShelfTransition } from './shelf-transition';
 import { SpineColors, inkOn, spineAuthor, spineHeight, spineTitle, spineWidth } from './spine';
 
@@ -16,6 +28,8 @@ interface ShelfDef {
   title: string;
   empty: string;
   seeAll: boolean;
+  // A house plant at the end of the shelf, where there is room for it.
+  plant?: PlantKind;
 }
 
 interface Press {
@@ -27,9 +41,21 @@ interface Press {
 }
 
 const SHELVES: ShelfDef[] = [
-  { status: 'reading', title: 'Reading now', empty: 'Nothing in progress.', seeAll: false },
+  {
+    status: 'reading',
+    title: 'Reading now',
+    empty: 'Nothing in progress.',
+    seeAll: false,
+    plant: 'pot',
+  },
   { status: 'wantToRead', title: 'Up next', empty: 'Nothing waiting.', seeAll: true },
-  { status: 'finished', title: 'Finished', empty: 'No finished books yet.', seeAll: true },
+  {
+    status: 'finished',
+    title: 'Finished',
+    empty: 'No finished books yet.',
+    seeAll: true,
+    plant: 'trailing',
+  },
 ];
 
 // How long the book takes to turn its cover to you before the page opens.
@@ -42,7 +68,7 @@ const COVER_WAIT_MS = 900;
 // can be dragged to another shelf to change its status.
 @Component({
   selector: 'app-bookshelf',
-  imports: [RouterLink, BookCover, Chevron],
+  imports: [RouterLink, BookCover, Chevron, ShelfPlant],
   templateUrl: './bookshelf.html',
   styleUrl: './bookshelf.css',
 })
@@ -56,6 +82,32 @@ export class Bookshelf {
   private appRef = inject(ApplicationRef);
   private transition = inject(ShelfTransition);
   private colors = inject(SpineColors);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Plants stand at the end of a shelf's last row only when the books
+    // leave room for them; check after every change and when the page
+    // is resized.
+    afterEveryRender(() => this.placePlants());
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => this.placePlants());
+      observer.observe(this.host.nativeElement);
+      inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+  }
+
+  private placePlants() {
+    for (const plant of this.host.nativeElement.querySelectorAll<HTMLElement>('.plant')) {
+      const rows = plant.parentElement!;
+      const items = [...rows.children].filter((el) => el !== plant);
+      const last = items[items.length - 1];
+      const end = last ? last.getBoundingClientRect().right : rows.getBoundingClientRect().left;
+      const room = rows.getBoundingClientRect().right - end;
+      // The plant, its margin from the side, and some air next to the books.
+      const needed = plant.offsetWidth + plant.offsetWidth * 0.6;
+      plant.classList.toggle('no-room', room < needed);
+    }
+  }
 
   readonly shelves = SHELVES;
   // Books whose cover is drawn (behind the spine): hovered or focused once.

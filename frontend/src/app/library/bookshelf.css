@@ -154,6 +154,30 @@
   border-radius: 0.2em;
 }
 
+/* A plant at the end of the last row, standing on its plank. Out of the
+   flow, so it never moves a book; hidden when the books need the room. */
+.rows {
+  position: relative;
+}
+
+.plant {
+  position: absolute;
+  right: calc(var(--pad) + 0.8em);
+  bottom: var(--plank);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.plant.no-room {
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .plant {
+    display: none;
+  }
+}
+
 .slot {
   display: flex;
   align-items: flex-end;

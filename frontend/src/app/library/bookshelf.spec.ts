@@ -83,6 +83,16 @@ describe('Bookshelf', () => {
     );
   });
 
+  it('puts a plant on the Reading and Finished shelves, hidden from screen readers', () => {
+    const { shelf } = create([book(1, 'Orthodoxy', 'finished')]);
+
+    const plant = (status: string) => shelf(status).querySelector('app-shelf-plant');
+    expect(plant('reading')!.getAttribute('data-kind')).toBe('pot');
+    expect(plant('finished')!.getAttribute('data-kind')).toBe('trailing');
+    expect(plant('wantToRead')).toBeNull();
+    expect(shelf('reading').querySelector('li.plant')!.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('opens the book when its spine is clicked', () => {
     const { root } = create([book(7, 'Orthodoxy', 'reading')]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

@@ -71,6 +71,11 @@
               {{ shelf.empty }} <span class="drag-hint">Drag a book here.</span>
             </li>
           }
+          @if (shelf.plant) {
+            <li class="plant" aria-hidden="true">
+              <app-shelf-plant [kind]="shelf.plant" />
+            </li>
+          }
         </ul>
         <h2 class="plaque" [id]="'shelf-' + shelf.status">
           @if (shelf.seeAll && booksOn(shelf.status).length > 0) {
