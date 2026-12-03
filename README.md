@@ -1,89 +1,90 @@
 <p align="center">
-  <img src="frontend/public/favicon.svg" alt="Selahs logga: ett pausmärke där ena stapeln är ett svärd" width="96" height="96">
+  <img src="frontend/public/favicon.svg" alt="Selah's logo: a pause mark where one bar is a sword" width="96" height="96">
 </p>
 
 <h1 align="center">Selah</h1>
 
-<p align="center"><i>Paus och vila i Guds närvaro. Och Guds ord, Andens svärd.</i></p>
+<p align="center"><i>Pause and rest in God's presence. And God's word, the sword of the Spirit.</i></p>
 
-Personlig app för bibelstudier och läsning. Läs Skriften och håll ordning på dina böcker. Samla tankarna i anteckningar och på tavlor där du ritar fritt. Flera användare, inloggning med användarnamn och lösenord eller med Google.
+A personal app for Bible study and reading. Read Scripture and keep track of your books. Gather your thoughts in notes and on boards where you can draw freely. Several users, with sign-in by username and password or with Google.
 
-## Funktioner
+## Features
 
-**Bibel**
-- Läs Skriften på flera översättningar.
-- Markera verser och skriv anteckningar till dem.
-- Läshistorik med statistik och aktivitetsgraf.
+**Bible**
+- Read Scripture in several translations.
+- Highlight verses and write notes on them.
+- Reading history with statistics and an activity graph.
 
-**Bibliotek**
-- Sök böcker via Google Books eller Open Library och lägg till dem i ditt bibliotek. Böcker kan också läggas till för hand.
-- Läsläge: vill läsa, läser och läst. Betyg i halva stjärnor.
-- Boksidan visar beskrivning och fakta, och om författaren från Wikipedia (bild, kort beskrivning och biografi).
-- *Discover* ger rader med böcker från kategorier du gillar. *Browse* filtrerar på kategori, förlag och år.
+**Library**
+- Find books through Google Books or Open Library and add them to your library, or add them by hand. Search results show the cover, publisher, pages and description, so the right edition is easy to pick.
+- The overview is a bookcase: Reading, Want to read and Finished each have a shelf of spines in the colours of their covers. Open a book from its spine, or drag it to another shelf on a computer.
+- Reading status: want to read, reading and finished. Ratings in half stars.
+- The book page shows the description and facts, the author from Wikipedia (photo, short description and biography), and books you might also like: more by the author and on the same subjects.
+- *Discover* has rows of books from categories you like. *Browse* filters by category, publisher and year.
 
-**Anteckningar och tavlor**
-- Anteckningar och citat, kopplade till en bibelvers, en bok eller fristående.
-- Tavlor med en lista eller en fri canvas: lägg ut anteckningskort, rita former och text, och rita med penna i olika färger och tjocklekar.
-- Ångra och gör om, och allt sparas automatiskt.
-- En egen canvas för varje bibelbok och varje bok i biblioteket.
+**Notes and boards**
+- Notes and quotes, tied to a Bible verse, a book or on their own.
+- Boards as a list or a free canvas: lay out note cards, draw shapes and text, and draw with a pen in different colours and thicknesses.
+- Undo and redo, and everything is saved automatically.
+- A canvas of its own for every book of the Bible and every book in the library.
 
-Appen är en PWA och fungerar på mobil och dator, med ljust och mörkt tema.
+The app is a PWA and works on phones and computers, with a light and a dark theme.
 
-| Mapp | Innehåll |
+| Folder | Contents |
 | --- | --- |
-| [`backend/`](backend) | ASP.NET Core 10 API (Clean Architecture, EF Core, PostgreSQL, xUnit-tester) |
-| [`frontend/`](frontend) | Angular 21 PWA med Tailwind |
-| [`docker-compose.yml`](docker-compose.yml) | Deploy på Coolify (Postgres + backend + frontend) |
+| [`backend/`](backend) | ASP.NET Core 10 API (Clean Architecture, EF Core, PostgreSQL, xUnit tests) |
+| [`frontend/`](frontend) | Angular 21 PWA with Tailwind |
+| [`docker-compose.yml`](docker-compose.yml) | Deploying on Coolify (Postgres + backend + frontend) |
 
-## Köra lokalt
+## Running locally
 
 ```bash
-# Backend (Swagger via OpenAPI i Development)
+# Backend (Swagger via OpenAPI in Development)
 cd backend/src/BibleStudy.Api
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=selah;Username=postgres;Password=..."
-dotnet user-secrets set "Jwt:Secret" "<minst 32 slumpade tecken>"
-dotnet user-secrets set "BibleApi:ApiKey" "<nyckel från scripture.api.bible>"
-dotnet user-secrets set "Google:ClientId" "<valfritt: OAuth-klient-id för Google-inloggning>"
-dotnet user-secrets set "GoogleBooks:ApiKey" "<valfritt: nyckel till Google Books API>"
+dotnet user-secrets set "Jwt:Secret" "<at least 32 random characters>"
+dotnet user-secrets set "BibleApi:ApiKey" "<key from scripture.api.bible>"
+dotnet user-secrets set "Google:ClientId" "<optional: OAuth client ID for Google sign-in>"
+dotnet user-secrets set "GoogleBooks:ApiKey" "<optional: Google Books API key>"
 dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:4200"
 dotnet run
 
-# Frontend (http://localhost:4200) – peka src/environments/environment.development.ts mot backend
+# Frontend (http://localhost:4200) – point src/environments/environment.development.ts at the backend
 cd frontend && npm ci && npm start
 ```
 
-Migreringar körs automatiskt vid uppstart.
+Migrations run automatically on startup.
 
-## Deploy på Coolify
+## Deploying on Coolify
 
-1. **New Resource → Docker Compose**, peka på detta repo, compose-fil `docker-compose.yml`.
-2. Sätt variablerna från [`.env.example`](.env.example):
+1. **New Resource → Docker Compose**, point it at this repo, compose file `docker-compose.yml`.
+2. Set the variables from [`.env.example`](.env.example):
 
-   | Variabel | Beskrivning |
+   | Variable | Description |
    | --- | --- |
-   | `FRONTEND_URL` / `BACKEND_URL` | De publika domänerna (CORS och API-adress) |
-   | `POSTGRES_PASSWORD` | Lösenord till den medföljande Postgres-containern |
-   | `JWT_SECRET` | Minst 32 slumpade tecken (`openssl rand -base64 48`). Appen startar inte utan |
-   | `BIBLE_API_KEY` | Nyckel till scripture.api.bible |
-   | `GOOGLE_BOOKS_API_KEY` | Valfri. Nyckel till Google Books API (boksökning, beskrivningar, Discover). Utan den används Open Library |
-   | `GOOGLE_CLIENT_ID` | Valfri. OAuth-klient-id för Google-inloggning, se nedan |
+   | `FRONTEND_URL` / `BACKEND_URL` | The public domains (CORS and the API address) |
+   | `POSTGRES_PASSWORD` | Password for the bundled Postgres container |
+   | `JWT_SECRET` | At least 32 random characters (`openssl rand -base64 48`). The app does not start without it |
+   | `BIBLE_API_KEY` | Key for scripture.api.bible |
+   | `GOOGLE_BOOKS_API_KEY` | Optional. Google Books API key (book search, descriptions, Discover, recommendations). Without it Open Library is used |
+   | `GOOGLE_CLIENT_ID` | Optional. OAuth client ID for Google sign-in, see below |
 
-3. Koppla en domän per tjänst: `frontend` → port `8080`, `backend` → port `8080`.
-4. Hälsokontroll: `GET <BACKEND_URL>/health`.
+3. Attach a domain to each service: `frontend` → port `8080`, `backend` → port `8080`.
+4. Health check: `GET <BACKEND_URL>/health`.
 
-Open Library och Wikipedia behöver ingen nyckel.
+Open Library and Wikipedia need no key.
 
-> `BACKEND_URL` bakas in i frontend vid **build** – ändras den måste frontend byggas om (Redeploy).
-> Migreringar körs när backend startar. Deploya backend före frontend när en ändring har en migrering.
+> `BACKEND_URL` is baked into the frontend at **build** time – if it changes, the frontend must be rebuilt (Redeploy).
+> Migrations run when the backend starts. Deploy the backend before the frontend when a change has a migration.
 
-## Google-inloggning
+## Google sign-in
 
-Valfri. Utan klient-id döljs knappen "Continue with Google" och `POST /api/auth/google` svarar 503.
+Optional. Without a client ID the "Continue with Google" button is hidden and `POST /api/auth/google` answers 503.
 
-1. Google Cloud Console → APIs & Services → Credentials → *OAuth client ID*, typ *Web application*.
-2. *Authorized JavaScript origins*: frontendens adress(er), t.ex. `https://selah.meghdadjafari.dev` och `http://localhost:4200`. Inga redirect-URI:er behövs.
-3. Sätt samma klient-id på båda ställena:
-   - Backend: `Google__ClientId` (lokalt `Google:ClientId` i user-secrets).
-   - Frontend: byggvariabeln `GOOGLE_CLIENT_ID` (lokalt `googleClientId` i `environment.development.ts`).
+1. Google Cloud Console → APIs & Services → Credentials → *OAuth client ID*, type *Web application*.
+2. *Authorized JavaScript origins*: the frontend's address(es), e.g. `https://selah.meghdadjafari.dev` and `http://localhost:4200`. No redirect URIs are needed.
+3. Set the same client ID in both places:
+   - Backend: `Google__ClientId` (locally `Google:ClientId` in user-secrets).
+   - Frontend: the build variable `GOOGLE_CLIENT_ID` (locally `googleClientId` in `environment.development.ts`).
 
-Klient-id:t är inte hemligt. Backenden verifierar varje ID-token mot Google (signatur, utfärdare, giltighetstid och att den är utfärdad för klient-id:t). Ett befintligt konto kopplas till Google bara om Google har verifierat samma e-postadress.
+The client ID is not secret. The backend verifies every ID token with Google (signature, issuer, expiry and that it was issued for the client ID). An existing account is linked to Google only if Google has verified the same email address.
