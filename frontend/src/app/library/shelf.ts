@@ -84,7 +84,10 @@ import {
       --wood: color-mix(in srgb, #8b6a47 84%, var(--color-bg));
       --wood-light: color-mix(in srgb, #b8956d 84%, var(--color-bg));
       --wood-dark: color-mix(in srgb, #5e432b 86%, var(--color-bg));
-      --plank: 0.7rem;
+      --wood-top: color-mix(in srgb, #d9bb92 80%, var(--color-bg));
+      --plank: 0.95rem;
+      /* The plank's top, seen from a little above: the covers stand on it. */
+      --lip: 0.4rem;
 
       position: relative;
     }
@@ -95,13 +98,18 @@ import {
       position: absolute;
       left: 0;
       right: 0;
-      top: calc(var(--shelf-col) * 1.5);
+      top: calc(var(--shelf-col) * 1.5 - var(--lip) * 0.6);
       height: var(--plank);
       border-radius: 2px;
+      /* Its top going back into the shade, a lit front edge, the front */
       background: linear-gradient(
         to bottom,
-        var(--wood-light),
-        var(--wood) 3px,
+        var(--wood-dark),
+        var(--wood) calc(var(--lip) * 0.6),
+        var(--wood-light) var(--lip),
+        var(--wood-top) var(--lip),
+        var(--wood-top) calc(var(--lip) + 1px),
+        var(--wood) calc(var(--lip) + 3px),
         var(--wood) calc(100% - 3px),
         var(--wood-dark)
       );
@@ -119,6 +127,10 @@ import {
       grid-auto-columns: var(--shelf-col);
       gap: var(--shelf-gap);
       overflow-x: auto;
+      /* A row that scrolls sideways also clips above it; this room keeps
+         the top of a cover lifted on hover in view. */
+      margin-top: -0.75rem;
+      padding-top: 0.75rem;
       padding-bottom: 0.25rem;
       scrollbar-width: none;
     }
