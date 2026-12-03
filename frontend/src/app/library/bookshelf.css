@@ -2,7 +2,7 @@
   display: block;
   /* Every size in the bookcase is in em, so it all grows with this unit
      on big screens. */
-  font-size: var(--shelf-unit, 1rem);
+  font-size: var(--page-unit, 1rem);
 }
 
 /* ---- One bookcase: cornice, shelves inside a wooden frame, plinth ---- */
