@@ -90,6 +90,9 @@ import {
       --lip: 0.4rem;
 
       position: relative;
+      /* Keeps the row's negative top margin inside, so the plank and the
+         arrows stay lined up with the covers. */
+      display: flow-root;
     }
 
     /* The covers stand on a wooden plank, like the overview's shelves */
@@ -129,8 +132,11 @@ import {
       overflow-x: auto;
       /* A row that scrolls sideways also clips above it; this room keeps
          the top of a cover lifted on hover in view. */
-      margin-top: -0.75rem;
-      padding-top: 0.75rem;
+      margin-top: -1rem;
+      padding-top: 1rem;
+      /* That room lies over the heading above; clicks pass through it to
+         the heading, and only the books take them (see .shelf-item). */
+      pointer-events: none;
       padding-bottom: 0.25rem;
       scrollbar-width: none;
     }

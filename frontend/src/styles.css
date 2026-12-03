@@ -338,6 +338,7 @@ button.glass:hover,
 /* A book in an app-shelf row (Discover, recommendations on a book page). */
 .shelf-item {
   min-width: 0;
+  pointer-events: auto;
 }
 
 /* Covers standing on a shelf (see app-shelf): a hardback's corners, a
@@ -377,9 +378,10 @@ button.glass:hover,
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.06),
     4px 1px 6px -1px rgb(0 0 0 / 0.3);
+  transform-origin: 50% 100%;
   transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
+    transform 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .shelf-book > app-book-cover > * {
@@ -407,10 +409,12 @@ button.glass:hover,
 
 .shelf-book:hover > app-book-cover,
 .shelf-book:focus-visible > app-book-cover {
-  transform: translateY(-5px);
+  /* Up off the plank and a little towards you: the whole cover rises,
+     its top most of all. */
+  transform: translateY(-6px) scale(1.015);
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.06),
-    4px 10px 14px -2px rgb(0 0 0 / 0.3);
+    4px 7px 10px -2px rgb(0 0 0 / 0.28);
 }
 
 .shelf-book:hover::before,
