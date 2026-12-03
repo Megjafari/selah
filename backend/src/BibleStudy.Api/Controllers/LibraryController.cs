@@ -96,6 +96,12 @@ public class LibraryController : ControllerBase
     public Task<ActionResult<LibraryBookDto>> LoadDetails(int id)
         => HandleLookup<LibraryBookDto>(async () => Ok(await _library.LoadDetailsAsync(id)));
 
+    // Recommendations: more by the author and on the same subject.
+    [HttpGet("books/{id}/similar")]
+    [EnableRateLimiting("library-search")]
+    public Task<ActionResult<IReadOnlyList<BookSearchResultDto>>> Similar(int id)
+        => HandleLookup<IReadOnlyList<BookSearchResultDto>>(async () => Ok(await _library.SimilarAsync(id)));
+
     // Discover: the categories to choose from and the user's choice.
     [HttpGet("discover/categories")]
     public async Task<ActionResult<DiscoverCategoriesDto>> GetCategories()

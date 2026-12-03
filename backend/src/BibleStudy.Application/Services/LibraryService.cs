@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
@@ -226,7 +228,80 @@ public partial class LibraryService : ILibraryService
     {
         var category = DiscoverCategories.Find(categoryId)
             ?? throw new NotFoundException($"Unknown category: {categoryId}.");
-        var books = await _search.BrowseAsync(category);
+        return await WithoutOwnedAsync(await _search.BrowseAsync(category));
+    }
+
+    public const int SimilarLimit = 12;
+
+    // Recommendations for one of the user's books: more by the same author,
+    // taking turns with books on the book's own narrow subjects. Without
+    // those, the Discover category it falls under (one the user follows, if
+    // any), from a point that differs per book. Books already in the library
+    // are left out.
+    public async Task<IReadOnlyList<BookSearchResultDto>> SimilarAsync(int id)
+    {
+        var book = await GetOwnedBookAsync(id);
+        var author = book.Authors?.Split(',')[0].Trim();
+        IReadOnlyList<BookSearchResultDto> byAuthor = string.IsNullOrEmpty(author)
+            ? []
+            : await _search.ByAuthorAsync(author, book.Title);
+        IReadOnlyList<BookSearchResultDto> onTopic = book.GoogleBooksId is { } googleId
+            ? await _search.SameThemeAsync(googleId, book.Title)
+            : [];
+        if (onTopic.Count == 0 && await SimilarCategoryAsync(book.Categories) is { } category)
+        {
+            var all = await _search.BrowseAsync(category);
+            var start = all.Count == 0 ? 0 : book.Id % all.Count;
+            onTopic = all.Skip(start).Concat(all.Take(start)).ToList();
+        }
+
+        var owned = await _repository.GetOwnedKeysAsync(_currentUser.UserId);
+        var ownedWorks = owned.Titles.Select(WorkKey).Append(WorkKey(book.Title)).ToHashSet();
+        return Alternate(byAuthor, onTopic)
+            .Where(b => !(b.GoogleBooksId is { } g && owned.GoogleBooksIds.Contains(g))
+                && !owned.OpenLibraryKeys.Contains(b.Key)
+                && !ownedWorks.Contains(WorkKey(b.Title)))
+            .GroupBy(b => WorkKey(b.Title))
+            .Select(g => g.First())
+            .Take(SimilarLimit)
+            .ToList();
+    }
+
+    // One key for every edition of a work: "Les Misérables: A Novel",
+    // "LES MISERABLES PAR VICTOR HUGO" and "Miserables" are all "miserables";
+    // "The Hobbit, Or, There and Back Again (Deluxe)" is "hobbit".
+    public static string WorkKey(string title)
+    {
+        var text = EditionTail().Split(title.ToLowerInvariant())[0].Normalize(NormalizationForm.FormD);
+        var plain = string.Concat(text.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
+        return string.Join(' ', NonWord().Split(plain).Where(w => w.Length > 0 && !Articles.Contains(w)));
+    }
+
+    private static readonly HashSet<string> Articles = ["the", "a", "an", "le", "la", "les"];
+
+    private static IEnumerable<T> Alternate<T>(IReadOnlyList<T> first, IReadOnlyList<T> second)
+    {
+        for (var i = 0; i < Math.Max(first.Count, second.Count); i++)
+        {
+            if (i < first.Count)
+                yield return first[i];
+            if (i < second.Count)
+                yield return second[i];
+        }
+    }
+
+    private async Task<DiscoverCategory?> SimilarCategoryAsync(string? bookCategories)
+    {
+        var matches = DiscoverCategories.Matching(bookCategories);
+        if (matches.Count == 0)
+            return null;
+        var user = await GetUserAsync();
+        return user.DiscoverCategories.Select(DiscoverCategories.Find).FirstOrDefault(c => c is not null && matches.Contains(c))
+            ?? matches[0];
+    }
+
+    private async Task<IReadOnlyList<BookSearchResultDto>> WithoutOwnedAsync(IReadOnlyList<BookSearchResultDto> books)
+    {
         var owned = await _repository.GetOwnedKeysAsync(_currentUser.UserId);
         return books
             .Where(b => !(b.GoogleBooksId is { } g && owned.GoogleBooksIds.Contains(g))
@@ -275,6 +350,13 @@ public partial class LibraryService : ILibraryService
             throw new NotFoundException($"Book with id {id} was not found.");
         return book;
     }
+
+    // Where the work's name ends and the edition's begins.
+    [GeneratedRegex(@":|\(|\[|,\s*or\b| by | par | - ")]
+    private static partial Regex EditionTail();
+
+    [GeneratedRegex(@"[^\p{L}\p{N}]+")]
+    private static partial Regex NonWord();
 
     public static bool IsValidOpenLibraryKey(string key) => OpenLibraryKeyPattern().IsMatch(key);
 

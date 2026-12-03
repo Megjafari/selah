@@ -352,6 +352,103 @@ public class LibraryServiceTests
         Assert.Equal(["new1"], books.Select(b => b.Key));
     }
 
+    private static BookSearchResultDto Result(string id, string title, string author = "C.S. Lewis")
+        => new(id, title, [author], null, null, null, GoogleBooksId: id);
+
+    [Fact]
+    public async Task SimilarAsync_TakesTurnsBetweenTheAuthorAndTheBooksOwnTheme()
+    {
+        var book = OwnedBook();
+        book.Authors = "C.S. Lewis, Someone Else";
+        book.GoogleBooksId = "mere1";
+        _repository.GetOwnedKeysAsync(TestUserId).Returns(new OwnedBookKeys(
+            new HashSet<string> { "owned1" }, new HashSet<string>(), new HashSet<string> { "the screwtape letters" }));
+        _search.ByAuthorAsync("C.S. Lewis", book.Title).Returns(
+        [
+            Result("owned1", "Miracles"),
+            Result("gd1", "The Great Divorce"),
+            Result("sl1", "Screwtape Letters by C.S. Lewis"),
+            Result("fl1", "The Four Loves"),
+        ]);
+        _search.SameThemeAsync("mere1", book.Title).Returns(
+        [
+            Result("rg1", "The Reason for God", "Timothy Keller"),
+            Result("gd2", "The Great Divorce (Deluxe)"),
+            Result("or1", "Orthodoxy", "G.K. Chesterton"),
+        ]);
+
+        var books = await _service.SimilarAsync(book.Id);
+
+        Assert.Equal(["rg1", "gd1", "or1", "fl1"], books.Select(b => b.Key));
+        await _search.DidNotReceive().BrowseAsync(Arg.Any<DiscoverCategory>());
+    }
+
+    [Fact]
+    public async Task SimilarAsync_FallsBackToACategoryTheUserFollows_FromAPointPerBook()
+    {
+        var book = OwnedBook();
+        book.Authors = "C.S. Lewis";
+        book.Categories = "Religion";
+        _user.DiscoverCategories = ["fantasy", "prayer"];
+        _repository.GetOwnedKeysAsync(TestUserId).Returns(new OwnedBookKeys(
+            new HashSet<string>(), new HashSet<string>(), new HashSet<string>()));
+        _search.ByAuthorAsync("C.S. Lewis", book.Title).Returns([Result("gd1", "The Great Divorce")]);
+        // "Religion" matches every faith category; the user follows Prayer.
+        // Book 5 of three books starts at the third.
+        _search.BrowseAsync(Arg.Is<DiscoverCategory>(c => c.Id == "prayer")).Returns(
+            [Result("p1", "Prayer", "Timothy Keller"), Result("p2", "Praying", "J.I. Packer"), Result("p3", "With Christ in the School of Prayer", "Andrew Murray")]);
+
+        var books = await _service.SimilarAsync(book.Id);
+
+        Assert.Equal(["gd1", "p3", "p1", "p2"], books.Select(b => b.Key));
+    }
+
+    [Fact]
+    public async Task SimilarAsync_UsesOnlyTheAuthor_WhenNoCategoryMatches()
+    {
+        var book = OwnedBook();
+        book.Authors = "C.S. Lewis";
+        book.Categories = "Brothers";
+        _repository.GetOwnedKeysAsync(TestUserId).Returns(new OwnedBookKeys(
+            new HashSet<string>(), new HashSet<string>(), new HashSet<string>()));
+        _search.ByAuthorAsync("C.S. Lewis", book.Title).Returns(
+            [new BookSearchResultDto("gd1", "The Great Divorce", ["C.S. Lewis"], 1945, null, null, GoogleBooksId: "gd1")]);
+
+        var books = await _service.SimilarAsync(book.Id);
+
+        Assert.Equal(["gd1"], books.Select(b => b.Key));
+        await _search.DidNotReceive().BrowseAsync(Arg.Any<DiscoverCategory>());
+    }
+
+    [Theory]
+    [InlineData("Les Misérables: A Novel", "miserables")]
+    [InlineData("LES MISERABLES PAR VICTOR HUGO", "miserables")]
+    [InlineData("The Hobbit, Or, There and Back Again (Deluxe)", "hobbit")]
+    [InlineData("Crime and Punishment by Fyodor Dostoevsky", "crime and punishment")]
+    [InlineData("Notes from the Underground", "notes from underground")]
+    [InlineData("The Lion, the Witch and the Wardrobe", "lion witch and wardrobe")]
+    public void WorkKey_IsTheSameForEveryEdition(string title, string key)
+    {
+        Assert.Equal(key, LibraryService.WorkKey(title));
+    }
+
+    [Fact]
+    public void DiscoverCategories_Matching_UsesTheTopLevelOfEachCategory()
+    {
+        Assert.Contains(DiscoverCategories.Matching("Fiction"), c => c.Id == "classics");
+        Assert.Contains(DiscoverCategories.Matching("History, Philosophy"), c => c.Id == "philosophy");
+        Assert.All(DiscoverCategories.Matching("Religion / Christian Life"), c => Assert.Equal(DiscoverCategories.Faith, c.Group));
+        Assert.Empty(DiscoverCategories.Matching(null));
+    }
+
+    [Fact]
+    public async Task SimilarAsync_Throws_ForSomeoneElsesBook()
+    {
+        _repository.GetByIdAsync(5).Returns(new LibraryBook { Id = 5, UserId = 2, Title = "x" });
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.SimilarAsync(5));
+    }
+
     [Fact]
     public async Task DiscoverAsync_Throws_ForUnknownCategory()
     {

@@ -131,6 +131,72 @@ public class GoogleBooksProviderTests
     }
 
     [Fact]
+    public async Task ByAuthorAsync_KeepsOtherBooksInTheBooksLanguage()
+    {
+        const string json = """
+            {"items":[
+              {"id":"divorcePTBR","volumeInfo":{"title":"O grande divórcio","authors":["C.S. Lewis"],"language":"pt-BR",
+                "imageLinks":{"thumbnail":"http://books.google.com/books/content?id=divorcePTBR&img=1"}}},
+              {"id":"mereXAAQBAJ","volumeInfo":{"title":"Mere Christianity","authors":["C.S. Lewis"],"language":"en",
+                "imageLinks":{"thumbnail":"http://books.google.com/books/content?id=mereXAAQBAJ&img=1"}}},
+              {"id":"loves1AAQBAJ","volumeInfo":{"title":"The Four Loves","authors":["C.S. Lewis"],"language":"en",
+                "imageLinks":{"thumbnail":"http://books.google.com/books/content?id=loves1AAQBAJ&img=1"}}},
+              {"id":"loves2AAQBAJ","volumeInfo":{"title":"The Four Loves: Anniversary","authors":["C.S. Lewis"],"language":"en",
+                "imageLinks":{"thumbnail":"http://books.google.com/books/content?id=loves2AAQBAJ&img=1"}}},
+              {"id":"nocoverQBAJ","volumeInfo":{"title":"Miracles","authors":["C.S. Lewis"],"language":"en"}}
+            ]}
+            """;
+        var (provider, handler) = Create(body: json);
+
+        var results = await provider.ByAuthorAsync("C.S. Lewis", "Mere Christianity");
+
+        // Not the book itself, the translation, a second edition or a listing without a cover.
+        Assert.Equal(["loves1AAQBAJ"], results.Select(r => r.Key));
+        Assert.Contains("inauthor:\"C.S. Lewis\"", Uri.UnescapeDataString(handler.LastUri!.Query));
+
+        await provider.ByAuthorAsync("C.S. Lewis", "Mere Christianity");
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public void ThemeSubjects_PicksTheNarrowestCategories()
+    {
+        Assert.Equal(
+            ["Fiction / Fantasy / Epic", "Fiction / Fantasy"],
+            GoogleBooksProvider.ThemeSubjects(["Fiction / Classics", "Fiction / Fantasy / General", "Fiction / Fantasy / Epic"]));
+        Assert.Equal(
+            ["Fiction / Psychological", "Fiction / Classics"],
+            GoogleBooksProvider.ThemeSubjects(["Fiction / Classics", "Fiction / Literary", "Fiction / Psychological"]));
+        Assert.Empty(GoogleBooksProvider.ThemeSubjects(["Fiction", "Religion / General"]));
+    }
+
+    [Fact]
+    public async Task SameThemeAsync_SearchesTheVolumesNarrowestSubject()
+    {
+        const string json = """
+            {"volumeInfo":{"categories":["Fiction / Classics","Fiction / Psychological"],"language":"en"},
+             "items":[
+              {"id":"crimeXAAQBAJ","volumeInfo":{"title":"Crime and Punishment","authors":["Fyodor Dostoevsky"],"language":"en",
+                "description":"x","imageLinks":{"thumbnail":"http://books.google.com/books/content?id=crimeXAAQBAJ&img=1"}}},
+              {"id":"strangerQBAJ","volumeInfo":{"title":"The Stranger","authors":["Albert Camus"],"language":"en",
+                "description":"x","imageLinks":{"thumbnail":"http://books.google.com/books/content?id=strangerQBAJ&img=1"}}},
+              {"id":"etrangerQBAJ","volumeInfo":{"title":"L'Étranger","authors":["Albert Camus"],"language":"fr",
+                "description":"x","imageLinks":{"thumbnail":"http://books.google.com/books/content?id=etrangerQBAJ&img=1"}}},
+              {"id":"nodescQBAJA","volumeInfo":{"title":"Hunger","authors":["Knut Hamsun"],"language":"en",
+                "imageLinks":{"thumbnail":"http://books.google.com/books/content?id=nodescQBAJA&img=1"}}}
+            ]}
+            """;
+        var (provider, handler) = Create(body: json);
+
+        var results = await provider.SameThemeAsync("crimeXAAQBAJ", "Crime and Punishment");
+
+        // The volume, then one search per subject (the same answer here).
+        Assert.Equal(["strangerQBAJ"], results.Select(r => r.Key));
+        Assert.Equal(3, handler.Calls);
+        Assert.Contains("subject:\"Fiction / Classics\"", Uri.UnescapeDataString(handler.LastUri!.Query));
+    }
+
+    [Fact]
     public async Task Parse_ReturnsEmpty_WhenNothingFound()
     {
         Assert.Empty(GoogleBooksProvider.Parse("{\"totalItems\":0}"));

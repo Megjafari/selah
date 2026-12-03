@@ -42,21 +42,6 @@
   }
 }
 
-.shelf-item {
-  min-width: 0;
-}
-
-.shelf-book {
-  display: block;
-  width: 100%;
-  border-radius: 0.5rem;
-  transition: transform 160ms ease;
-}
-
-.shelf-book:hover {
-  transform: translateY(-3px);
-}
-
 .owned-badge {
   display: inline-block;
   margin-top: 0.25rem;
@@ -108,7 +93,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .chip,
-  .shelf-book,
   .view-all-tile,
   .view-all-circle {
     transition: none;

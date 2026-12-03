@@ -308,6 +308,11 @@ export class LibraryApi {
     return this.http.put<DiscoverCategories>(`${this.base}/discover/categories`, { ids });
   }
 
+  // Books like this one, without the ones already in the library.
+  similar(id: number): Observable<BookSearchResult[]> {
+    return this.http.get<BookSearchResult[]>(`${this.base}/books/${id}/similar`);
+  }
+
   discover(categoryId: string): Observable<BookSearchResult[]> {
     return this.http.get<BookSearchResult[]>(
       `${this.base}/discover/${encodeURIComponent(categoryId)}`,

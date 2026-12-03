@@ -38,4 +38,25 @@ public static class DiscoverCategories
     ];
 
     public static DiscoverCategory? Find(string id) => All.FirstOrDefault(c => c.Id == id);
+
+    // The categories a book's own categories ("Religion, Fiction / Classics")
+    // fall under, by the first part of each: "Religion" matches every
+    // "Religion / …" category.
+    public static IReadOnlyList<DiscoverCategory> Matching(string? bookCategories)
+    {
+        var tops = (bookCategories ?? "").Split(',')
+            .Select(TopLevel)
+            .Where(t => t.Length > 0)
+            .ToHashSet();
+        return All.Where(c => tops.Contains(TopLevel(Subject(c.GoogleQuery)))).ToList();
+    }
+
+    // subject:"Fiction / Classics" → Fiction / Classics; subject:philosophy → philosophy.
+    private static string Subject(string query)
+    {
+        var rest = query[(query.IndexOf("subject:", StringComparison.Ordinal) + "subject:".Length)..];
+        return rest.StartsWith('"') ? rest[1..rest.IndexOf('"', 1)] : rest.Split(' ')[0];
+    }
+
+    private static string TopLevel(string category) => category.Split('/')[0].Trim().ToLowerInvariant();
 }

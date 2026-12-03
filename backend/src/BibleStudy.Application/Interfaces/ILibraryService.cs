@@ -16,6 +16,7 @@ public interface ILibraryService
     Task<DiscoverCategoriesDto> GetDiscoverCategoriesAsync();
     Task<DiscoverCategoriesDto> SetDiscoverCategoriesAsync(SetDiscoverCategoriesDto dto);
     Task<IReadOnlyList<BookSearchResultDto>> DiscoverAsync(string categoryId);
+    Task<IReadOnlyList<BookSearchResultDto>> SimilarAsync(int id);
     Task<DiscoverPageDto> DiscoverAllAsync(
         string categoryId, int page, string? publisher, int? fromYear, int? toYear, bool newest);
 }
