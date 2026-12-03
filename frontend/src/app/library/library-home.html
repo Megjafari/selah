@@ -24,7 +24,12 @@
       @if (moveError()) {
         <p role="alert" style="color: #b3412e">{{ moveError() }}</p>
       }
-      <app-bookshelf [books]="books()" [summary]="summary()" (moved)="move($event)" />
+      <app-bookshelf
+        [books]="books()"
+        [summary]="summary()"
+        (moved)="move($event)"
+        (reordered)="reorder($event)"
+      />
 
       <section class="space-y-3">
         <div class="flex items-baseline justify-between gap-3">

@@ -202,6 +202,49 @@ public class LibraryServiceTests
             () => _service.UpdateAsync(5, new UpdateLibraryBookDto("x", null, (ReadingStatus)42, null)));
     }
 
+    [Fact]
+    public async Task UpdateAsync_ClearsShelfPosition_OnlyWhenMovingToAnotherShelf()
+    {
+        var book = OwnedBook(status: ReadingStatus.Reading);
+        book.ShelfPosition = 3;
+
+        await _service.UpdateAsync(5, new UpdateLibraryBookDto("Mere Christianity", null, ReadingStatus.Reading, 4));
+        Assert.Equal(3, book.ShelfPosition);
+
+        await _service.UpdateAsync(5, new UpdateLibraryBookDto("Mere Christianity", null, ReadingStatus.Finished, 4));
+        Assert.Null(book.ShelfPosition);
+    }
+
+    // ---- Shelf order ----
+
+    [Fact]
+    public async Task ReorderShelfAsync_PlacesTheBooksInTheOrderGiven()
+    {
+        var a = new LibraryBook { Id = 1, UserId = TestUserId, Status = ReadingStatus.Finished };
+        var b = new LibraryBook { Id = 2, UserId = TestUserId, Status = ReadingStatus.Finished };
+        var c = new LibraryBook { Id = 3, UserId = TestUserId, Status = ReadingStatus.Finished, ShelfPosition = 0 };
+        _repository.GetOnShelfAsync(TestUserId, ReadingStatus.Finished).Returns([a, b, c]);
+
+        // 99 is not on the shelf (moved meanwhile, or someone else's): skipped.
+        await _service.ReorderShelfAsync(new ShelfOrderDto(ReadingStatus.Finished, [2, 99, 1]));
+
+        Assert.Equal(0, b.ShelfPosition);
+        Assert.Equal(2, a.ShelfPosition);
+        // Left out of the list: back to the default place.
+        Assert.Null(c.ShelfPosition);
+        await _repository.Received(1).SaveAsync();
+    }
+
+    [Fact]
+    public async Task ReorderShelfAsync_Throws_OnARepeatedBookOrUnknownShelf()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.ReorderShelfAsync(new ShelfOrderDto(ReadingStatus.Reading, [1, 1])));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => _service.ReorderShelfAsync(new ShelfOrderDto((ReadingStatus)42, [1])));
+        await _repository.DidNotReceive().SaveAsync();
+    }
+
     // ---- Delete and canvas ----
 
     [Fact]

@@ -10,6 +10,7 @@ public interface ILibraryService
     Task<LibraryBookDto> GetByIdAsync(int id);
     Task<LibraryBookDto> CreateAsync(CreateLibraryBookDto dto);
     Task UpdateAsync(int id, UpdateLibraryBookDto dto);
+    Task ReorderShelfAsync(ShelfOrderDto dto);
     Task DeleteAsync(int id);
     Task<BoardDto> GetBookBoardAsync(int id);
     Task<LibraryBookDto> LoadDetailsAsync(int id);

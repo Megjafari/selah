@@ -36,7 +36,8 @@ public record LibraryBookDto(
     int NoteCount,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
-    DateTime? FinishedAt);
+    DateTime? FinishedAt,
+    int? ShelfPosition = null);
 
 // Usually filled from a search result. The ids are optional so books that
 // cannot be found can be added by hand. Status defaults to WantToRead.
@@ -70,6 +71,9 @@ public record SetDiscoverCategoriesDto(IReadOnlyList<string> Ids);
 public record BrowseQuery(int Page = 0, string? Publisher = null, bool Newest = false);
 
 public record DiscoverPageDto(IReadOnlyList<BookSearchResultDto> Books, bool HasMore);
+
+// The order of the books on one shelf of the overview, first to last.
+public record ShelfOrderDto(ReadingStatus Status, IReadOnlyList<int> BookIds);
 
 // Titles are normalized with LibraryService.NormalizeTitle.
 public record OwnedBookKeys(

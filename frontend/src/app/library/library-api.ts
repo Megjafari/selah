@@ -67,6 +67,8 @@ export interface LibraryBook {
   createdAt: string;
   updatedAt: string | null;
   finishedAt: string | null;
+  // Where the user put the book on its shelf (0 = first), or null.
+  shelfPosition?: number | null;
 }
 
 export interface NewLibraryBook {
@@ -164,6 +166,19 @@ export function toUpdate(
   };
 }
 
+// The books after the ones on `status` are put in the order of `bookIds`;
+// books on that shelf left out go back to the default place.
+export function placeOnShelf(
+  books: LibraryBook[],
+  status: ReadingStatus,
+  bookIds: number[],
+): LibraryBook[] {
+  const at = new Map(bookIds.map((id, i) => [id, i]));
+  return books.map((b) =>
+    b.status === status ? { ...b, shelfPosition: at.get(b.id) ?? null } : b,
+  );
+}
+
 // The user's books are kept in localStorage so library pages open instantly;
 // every read still asks the server and replaces the copy. Cleared on login
 // and logout (see auth.ts).
@@ -248,9 +263,26 @@ export class LibraryApi {
   }
 
   updateBook(id: number, update: LibraryBookUpdate): Observable<void> {
-    return this.http
-      .put<void>(`${this.base}/books/${id}`, update)
-      .pipe(tap(() => this.patchCache(id, (b) => ({ ...b, ...update }))));
+    return this.http.put<void>(`${this.base}/books/${id}`, update).pipe(
+      tap(() =>
+        this.patchCache(id, (b) => ({
+          ...b,
+          ...update,
+          // On another shelf it takes the default place.
+          shelfPosition: update.status !== b.status ? null : b.shelfPosition,
+        })),
+      ),
+    );
+  }
+
+  // The order of the books on one shelf of the overview, first to last.
+  reorderShelf(status: ReadingStatus, bookIds: number[]): Observable<void> {
+    return this.http.put<void>(`${this.base}/shelves/order`, { status, bookIds }).pipe(
+      tap(() => {
+        const cached = readCachedBooks();
+        if (cached) writeCachedBooks(placeOnShelf(cached, status, bookIds));
+      }),
+    );
   }
 
   // A small copy of the cover, to read its colours (for the bookshelf).

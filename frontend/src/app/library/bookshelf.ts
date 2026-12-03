@@ -24,6 +24,20 @@ export interface ShelfMove {
   status: ReadingStatus;
 }
 
+// A shelf's books in a new order, first to last.
+export interface ShelfOrder {
+  status: ReadingStatus;
+  bookIds: number[];
+}
+
+// Where a book dragged along its own shelf would go: before one book, or
+// after the last one of a row.
+interface InsertAt {
+  before?: number;
+  after?: number;
+  index: number;
+}
+
 interface ShelfDef {
   status: ReadingStatus;
   title: string;
@@ -78,7 +92,8 @@ const COVER_WAIT_MS = 900;
 // The Library overview as a bookcase: one shelf per reading status, books
 // standing with their spines out. Hovering pulls a book out a little,
 // clicking turns it to show the cover and opens it, and with a mouse a book
-// can be dragged to another shelf to change its status. A right-click takes
+// can be dragged to another shelf to change its status, or along its own
+// shelf to put it somewhere else. A right-click takes
 // a book off the shelf and shows its cover, to open it or put it back.
 @Component({
   selector: 'app-bookshelf',
@@ -91,6 +106,7 @@ export class Bookshelf {
   // A line for the plaque on top, e.g. "10 books · 4 finished this year".
   summary = input('');
   moved = output<ShelfMove>();
+  reordered = output<ShelfOrder>();
 
   private router = inject(Router);
   private appRef = inject(ApplicationRef);
@@ -130,6 +146,7 @@ export class Bookshelf {
   openingId = signal<number | null>(null);
   draggingId = signal<number | null>(null);
   dropTarget = signal<ReadingStatus | null>(null);
+  insertAt = signal<InsertAt | null>(null);
   // Books are named for a view transition only while one is dropped.
   settling = signal(false);
 
@@ -142,7 +159,17 @@ export class Bookshelf {
   private byShelf = computed(() => {
     const map = new Map<ReadingStatus, LibraryBook[]>(SHELVES.map((s) => [s.status, []]));
     for (const book of this.books()) map.get(book.status)?.push(book);
+    // Books the user has not placed first (newest first; the newest
+    // finished first on Finished), then the placed ones in their order.
     map.get('finished')!.sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? ''));
+    for (const books of map.values()) {
+      books.sort((a, b) => {
+        const pa = a.shelfPosition ?? null;
+        const pb = b.shelfPosition ?? null;
+        if (pa === null || pb === null) return (pa === null ? 0 : 1) - (pb === null ? 0 : 1);
+        return pa - pb;
+      });
+    }
     return map;
   });
 
@@ -309,7 +336,44 @@ export class Bookshelf {
       this.draggingId.set(p.book.id);
     }
     p.el.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.max(-8, Math.min(8, dx / 30))}deg)`;
-    this.dropTarget.set(shelfAt(event.clientX, event.clientY, p.el));
+    const target = shelfAt(event.clientX, event.clientY, p.el);
+    // Along its own shelf it goes to another place there; elsewhere it
+    // goes to that shelf.
+    this.dropTarget.set(target === p.book.status ? null : target);
+    this.insertAt.set(
+      target === p.book.status ? this.placeAt(p.book, event.clientX, event.clientY) : null,
+    );
+  }
+
+  // Where on its own shelf a dragged book would go: before the first book
+  // of the row under the pointer whose middle is right of the pointer, or
+  // after the row's last book.
+  private placeAt(book: LibraryBook, x: number, y: number): InsertAt | null {
+    const shelf = this.host.nativeElement.querySelector(`[data-shelf="${book.status}"]`);
+    const slots = [...(shelf?.querySelectorAll<HTMLElement>('.slot') ?? [])].filter(
+      (s) => Number(s.dataset['id']) !== book.id,
+    );
+    if (slots.length === 0) return null;
+    // The row nearest the pointer, by height.
+    const rows = new Map<number, HTMLElement[]>();
+    for (const s of slots) {
+      const top = Math.round(s.getBoundingClientRect().top);
+      rows.set(top, [...(rows.get(top) ?? []), s]);
+    }
+    const [, row] = [...rows.entries()].reduce((best, entry) => {
+      const r = entry[1][0].getBoundingClientRect();
+      const b = best[1][0].getBoundingClientRect();
+      const d = (rect: DOMRect) => Math.abs(y - (rect.top + rect.height / 2));
+      return d(r) < d(b) ? entry : best;
+    });
+    const next = row.find((s) => {
+      const r = s.getBoundingClientRect();
+      return r.left + r.width / 2 > x;
+    });
+    const id = (s: HTMLElement) => Number(s.dataset['id']);
+    if (next) return { before: id(next), index: slots.indexOf(next) };
+    const last = row[row.length - 1];
+    return { after: id(last), index: slots.indexOf(last) + 1 };
   }
 
   onPointerUp(event: PointerEvent) {
@@ -320,9 +384,22 @@ export class Bookshelf {
     // A click follows only when the pointer comes up over the book itself.
     setTimeout(() => (this.swallowClick = false), 0);
     const target = shelfAt(event.clientX, event.clientY, p.el);
+    const insert = this.insertAt();
     this.dropTarget.set(null);
+    this.insertAt.set(null);
 
-    if (!target || target === p.book.status) {
+    // Along its own shelf: the new order, unless it is the same.
+    let order: number[] | null = null;
+    if (target === p.book.status && insert) {
+      const others = this.booksOn(target)
+        .map((b) => b.id)
+        .filter((id) => id !== p.book.id);
+      const ids = [...others.slice(0, insert.index), p.book.id, ...others.slice(insert.index)];
+      const now = this.booksOn(target).map((b) => b.id);
+      if (ids.some((id, i) => id !== now[i])) order = ids;
+    }
+
+    if (!target || (target === p.book.status && !order)) {
       p.el.style.transition = 'transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)';
       p.el.style.transform = '';
       setTimeout(() => {
@@ -335,7 +412,8 @@ export class Bookshelf {
     const settle = () => {
       p.el.style.transform = '';
       this.draggingId.set(null);
-      this.moved.emit({ book: p.book, status: target });
+      if (order) this.reordered.emit({ status: target, bookIds: order });
+      else this.moved.emit({ book: p.book, status: target });
       this.appRef.tick();
     };
     if (reducedMotion() || typeof document.startViewTransition !== 'function') {

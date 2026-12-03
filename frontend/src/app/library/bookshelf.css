@@ -90,6 +90,33 @@
       0 0 / 100% var(--row) repeat-y;
 }
 
+/* Where a book dragged along its own shelf would go: a mark in the gap */
+.slot {
+  position: relative;
+}
+
+.slot.insert-before::before,
+.slot.insert-after::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  bottom: var(--plank);
+  width: 3px;
+  height: calc(var(--avail) * 0.92);
+  border-radius: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-bg) 70%, transparent);
+  pointer-events: none;
+}
+
+.slot.insert-before::before {
+  left: -3px;
+}
+
+.slot.insert-after::after {
+  right: -3px;
+}
+
 /* The shelf a dragged book would land on */
 .case.drop-here {
   box-shadow: inset 0 0 0 2px var(--color-accent);

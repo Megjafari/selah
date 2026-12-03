@@ -15,7 +15,9 @@ public class LibraryBookRepository : GenericRepository<LibraryBook>, ILibraryBoo
     {
     }
 
-    // Currently reading first, then want to read, then finished; newest first within each.
+    // Currently reading first, then want to read, then finished. Within each:
+    // books the user has not placed, newest first, then the placed ones in
+    // the order the user put them.
     public async Task<IEnumerable<LibraryBookDto>> GetAllByUserAsync(int userId, ReadingStatus? status)
     {
         var books = Context.LibraryBooks.Where(b => b.UserId == userId);
@@ -30,9 +32,16 @@ public class LibraryBookRepository : GenericRepository<LibraryBook>, ILibraryBoo
                 ReadingStatus.WantToRead => 1,
                 _ => 2
             })
+            .ThenBy(b => b.ShelfPosition is not null)
+            .ThenBy(b => b.ShelfPosition)
             .ThenByDescending(b => b.Status == ReadingStatus.Finished ? b.FinishedAt : b.CreatedAt)
             .ToList();
     }
+
+    public async Task<List<LibraryBook>> GetOnShelfAsync(int userId, ReadingStatus status)
+        => await Context.LibraryBooks.Where(b => b.UserId == userId && b.Status == status).ToListAsync();
+
+    public Task SaveAsync() => Context.SaveChangesAsync();
 
     public Task<LibraryBookDto?> GetDtoAsync(int id)
         => Context.LibraryBooks.Where(b => b.Id == id).Select(ToDto).FirstOrDefaultAsync();
@@ -88,5 +97,5 @@ public class LibraryBookRepository : GenericRepository<LibraryBook>, ILibraryBoo
 
     private static readonly System.Linq.Expressions.Expression<Func<LibraryBook, LibraryBookDto>> ToDto = b =>
         new LibraryBookDto(b.Id, b.OpenLibraryKey, b.GoogleBooksId, b.Title, b.Authors, b.CoverId, b.CoverUrl,
-            b.Publisher, b.Description, b.Categories, b.FirstPublishYear, b.PageCount, b.Status, b.Rating, b.Notes.Count, b.CreatedAt, b.UpdatedAt, b.FinishedAt);
+            b.Publisher, b.Description, b.Categories, b.FirstPublishYear, b.PageCount, b.Status, b.Rating, b.Notes.Count, b.CreatedAt, b.UpdatedAt, b.FinishedAt, b.ShelfPosition);
 }

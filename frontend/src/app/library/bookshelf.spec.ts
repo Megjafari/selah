@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Bookshelf, ShelfMove } from './bookshelf';
+import { Bookshelf, ShelfMove, ShelfOrder } from './bookshelf';
 import { LibraryBook, ReadingStatus } from './library-api';
 
 const book = (id: number, title: string, status: ReadingStatus, finishedAt: string | null = null) =>
@@ -163,6 +163,57 @@ describe('Bookshelf', () => {
 
     expect(moves.map((m) => [m.book.id, m.status])).toEqual([[7, 'finished']]);
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('puts a book dragged along its own shelf in another place there', () => {
+    const { fixture, shelf, titles } = create([
+      book(1, 'Alpha', 'reading'),
+      book(2, 'Beta', 'reading'),
+      book(3, 'Gamma', 'reading'),
+    ]);
+    const orders: ShelfOrder[] = [];
+    const moves: ShelfMove[] = [];
+    fixture.componentInstance.reordered.subscribe((o) => orders.push(o));
+    fixture.componentInstance.moved.subscribe((m) => moves.push(m));
+    const reading = shelf('reading');
+    document.elementsFromPoint = () => [reading];
+    // Three books side by side, 20px wide, in one row.
+    [...reading.querySelectorAll<HTMLElement>('.slot')].forEach((slot, i) => {
+      slot.getBoundingClientRect = () =>
+        ({
+          left: i * 20,
+          right: i * 20 + 20,
+          width: 20,
+          top: 0,
+          bottom: 100,
+          height: 100,
+        }) as DOMRect;
+    });
+
+    const gamma = reading.querySelectorAll<HTMLElement>('.book')[2];
+    const pointer = (type: string, x: number) =>
+      gamma.dispatchEvent(
+        new PointerEvent(type, { clientX: x, clientY: 50, pointerId: 1, pointerType: 'mouse' }),
+      );
+    pointer('pointerdown', 50);
+    pointer('pointermove', 5);
+    fixture.detectChanges();
+    // Marked before Alpha, and its own shelf is not lit up as a drop target.
+    expect(reading.querySelector('[data-id="1"]')!.classList).toContain('insert-before');
+    expect(reading.classList).not.toContain('drop-here');
+    pointer('pointerup', 5);
+
+    expect(orders).toEqual([{ status: 'reading', bookIds: [3, 1, 2] }]);
+    expect(moves).toEqual([]);
+
+    // The shelf shows placed books in their order, after the unplaced ones.
+    fixture.componentRef.setInput('books', [
+      { ...book(1, 'Alpha', 'reading'), shelfPosition: 1 },
+      { ...book(2, 'Beta', 'reading'), shelfPosition: 0 },
+      book(4, 'Delta', 'reading'),
+    ]);
+    fixture.detectChanges();
+    expect(titles('reading')).toEqual(['Delta', 'Beta', 'Alpha']);
   });
 
   it('does not drag with touch, and a short press is still a click', () => {

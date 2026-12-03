@@ -13,7 +13,12 @@
         <ul class="rows">
           @for (book of booksOn(shelf.status); track book.id) {
             @let s = spine(book);
-            <li class="slot">
+            <li
+              class="slot"
+              [attr.data-id]="book.id"
+              [class.insert-before]="insertAt()?.before === book.id"
+              [class.insert-after]="insertAt()?.after === book.id"
+            >
               <a
                 class="book"
                 [attr.href]="'/library/books/' + book.id"
