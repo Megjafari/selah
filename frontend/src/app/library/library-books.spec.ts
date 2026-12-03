@@ -106,6 +106,20 @@ describe('LibraryBooks', () => {
     });
 
     expect(page.books().map((b) => b.title)).toEqual(['The Great Divorce', 'Mere Christianity']);
+
+    // Added: Remove takes its place and undoes it.
+    fixture.detectChanges();
+    const removeButtons = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.remove-result',
+      ),
+    ];
+    expect(removeButtons.map((b) => b.textContent?.trim())).toEqual(['Remove', 'Remove']);
+    removeButtons[1].click();
+    const del = http.expectOne(`${base}/books/2`);
+    expect(del.request.method).toBe('DELETE');
+    del.flush(null);
+    expect(page.books().map((b) => b.title)).toEqual(['Mere Christianity']);
   });
 
   it('shows what tells editions apart and opens a result to read about it', () => {

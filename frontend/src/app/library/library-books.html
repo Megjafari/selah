@@ -96,12 +96,24 @@
               </span>
             </button>
             @if (owned().get(resultKey(result)); as book) {
-              <a
-                [routerLink]="['/library/books', book.id]"
-                class="shrink-0 rounded-lg px-3 py-1.5 text-sm"
-                style="background: var(--color-bg)"
-                >In your library</a
-              >
+              <!-- Added: undo right here, no need to open the book -->
+              <div class="shrink-0 flex flex-col items-end gap-1">
+                <button
+                  type="button"
+                  (click)="remove(book)"
+                  [disabled]="removingId() !== null"
+                  class="remove-result rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+                  [attr.aria-label]="'Remove ' + book.title + ' from your library'"
+                >
+                  {{ removingId() === book.id ? 'Removing…' : 'Remove' }}
+                </button>
+                <a
+                  [routerLink]="['/library/books', book.id]"
+                  class="text-xs hover:underline"
+                  style="color: var(--color-muted)"
+                  >✓ In your library</a
+                >
+              </div>
             } @else {
               <button
                 type="button"

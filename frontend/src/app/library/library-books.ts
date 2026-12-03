@@ -49,6 +49,7 @@ export class LibraryBooks implements OnInit, OnDestroy {
   searching = signal(false);
   searchError = signal('');
   addingKey = signal<string | null>(null);
+  removingId = signal<number | null>(null);
   // A result opened to read about it before adding.
   open = signal<BookSearchResult | null>(null);
 
@@ -181,6 +182,30 @@ export class LibraryBooks implements OnInit, OnDestroy {
       error: (err) => {
         this.addingKey.set(null);
         this.searchError.set(errorMessage(err, 'Could not add the book.'));
+      },
+    });
+  }
+
+  // Undo an Add from the results. Notes are kept, so only a book with notes asks first.
+  remove(book: LibraryBook) {
+    if (
+      book.noteCount > 0 &&
+      !confirm(
+        `Remove "${book.title}" from your library? Its notes are kept under Library > Notes.`,
+      )
+    ) {
+      return;
+    }
+    this.removingId.set(book.id);
+    this.searchError.set('');
+    this.api.deleteBook(book.id).subscribe({
+      next: () => {
+        this.removingId.set(null);
+        this.books.update((books) => books.filter((b) => b.id !== book.id));
+      },
+      error: (err) => {
+        this.removingId.set(null);
+        this.searchError.set(errorMessage(err, 'Could not remove the book.'));
       },
     });
   }
