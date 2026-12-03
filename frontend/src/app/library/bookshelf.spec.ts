@@ -1,0 +1,136 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router, provideRouter } from '@angular/router';
+import { Bookshelf, ShelfMove } from './bookshelf';
+import { LibraryBook, ReadingStatus } from './library-api';
+
+const book = (id: number, title: string, status: ReadingStatus, finishedAt: string | null = null) =>
+  ({
+    id,
+    openLibraryKey: null,
+    googleBooksId: null,
+    title,
+    authors: 'Some Author',
+    coverId: null,
+    coverUrl: null,
+    publisher: null,
+    description: null,
+    categories: null,
+    firstPublishYear: null,
+    pageCount: 300,
+    status,
+    rating: null,
+    noteCount: 0,
+    createdAt: '',
+    updatedAt: null,
+    finishedAt,
+  }) as LibraryBook;
+
+describe('Bookshelf', () => {
+  const elementsFromPoint = document.elementsFromPoint;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [Bookshelf],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    vi.restoreAllMocks();
+    document.elementsFromPoint = elementsFromPoint;
+  });
+
+  function create(books: LibraryBook[]) {
+    const fixture = TestBed.createComponent(Bookshelf);
+    fixture.componentRef.setInput('books', books);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const shelf = (status: string) => root.querySelector(`[data-shelf="${status}"]`)!;
+    const titles = (status: string) =>
+      [...shelf(status).querySelectorAll('.spine-title')].map((t) => t.textContent!.trim());
+    return { fixture, root, shelf, titles };
+  }
+
+  it('puts each book on the shelf for its status, newest finished first', () => {
+    const { titles, shelf } = create([
+      book(1, 'Orthodoxy', 'finished', '2026-01-01'),
+      book(2, 'Knowing God: A Classic', 'reading'),
+      book(3, 'The Confessions', 'finished', '2026-06-01'),
+    ]);
+
+    expect(titles('reading')).toEqual(['Knowing God']);
+    expect(titles('finished')).toEqual(['The Confessions', 'Orthodoxy']);
+    expect(shelf('wantToRead').textContent).toContain('Nothing waiting.');
+  });
+
+  it('names each shelf on a plaque, with See all where it helps, and the totals on top', () => {
+    const { fixture, root, shelf } = create([
+      book(1, 'Orthodoxy', 'finished'),
+      book(2, 'Knowing God', 'reading'),
+    ]);
+    fixture.componentRef.setInput('summary', '2 books · 1 finished this year · 0 notes');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.plaque-top')!.textContent).toContain('2 books · 1 finished');
+    expect(shelf('reading').querySelector('.plaque')!.textContent!.trim()).toBe('Reading now · 1');
+    expect(shelf('reading').querySelector('.plaque a')).toBeNull();
+    expect(shelf('finished').querySelector('.plaque a')!.getAttribute('href')).toBe(
+      '/library/books?status=finished',
+    );
+  });
+
+  it('opens the book when its spine is clicked', () => {
+    const { root } = create([book(7, 'Orthodoxy', 'reading')]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    (root.querySelector('.book') as HTMLElement).click();
+
+    expect(navigate).toHaveBeenCalledWith(['/library/books', 7], { state: { from: 'overview' } });
+  });
+
+  it('moves a book dragged with the mouse to another shelf, without opening it', () => {
+    const { fixture, root, shelf } = create([book(7, 'Orthodoxy', 'reading')]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const moves: ShelfMove[] = [];
+    fixture.componentInstance.moved.subscribe((m) => moves.push(m));
+    const finished = shelf('finished');
+    document.elementsFromPoint = () => [finished];
+
+    const el = root.querySelector('.book') as HTMLElement;
+    const pointer = (type: string, x: number, y: number) =>
+      el.dispatchEvent(
+        new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }),
+      );
+    pointer('pointerdown', 10, 10);
+    pointer('pointermove', 60, 200);
+    fixture.detectChanges();
+    expect(finished.classList).toContain('drop-here');
+    pointer('pointerup', 60, 200);
+    el.click();
+
+    expect(moves.map((m) => [m.book.id, m.status])).toEqual([[7, 'finished']]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not drag with touch, and a short press is still a click', () => {
+    const { fixture, root } = create([book(7, 'Orthodoxy', 'reading')]);
+    const moves: ShelfMove[] = [];
+    fixture.componentInstance.moved.subscribe((m) => moves.push(m));
+    document.elementsFromPoint = () => [];
+
+    const el = root.querySelector('.book') as HTMLElement;
+    el.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerType: 'touch', clientX: 0, clientY: 0 }),
+    );
+    el.dispatchEvent(
+      new PointerEvent('pointermove', { pointerType: 'touch', clientX: 90, clientY: 90 }),
+    );
+
+    expect(fixture.componentInstance.draggingId()).toBeNull();
+    expect(moves).toEqual([]);
+  });
+});

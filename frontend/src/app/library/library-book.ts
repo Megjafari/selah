@@ -20,6 +20,17 @@ import { StarRating } from './star-rating';
 import { Chevron } from '../layout/chevron';
 
 // One book in the library: status, rating, its notes and a way to its canvas.
+// Pages that open a book and want Back to return to them; anything else
+// goes back to Books.
+const BACK_TO: Record<string, { link: string; label: string }> = {
+  overview: { link: '/library', label: 'Overview' },
+};
+
+export function backLink(state: unknown): { link: string; label: string } {
+  const from = (state as { from?: unknown } | null)?.from;
+  return (typeof from === 'string' && BACK_TO[from]) || { link: '/library/books', label: 'Books' };
+}
+
 @Component({
   selector: 'app-library-book',
   imports: [
@@ -40,6 +51,11 @@ export class LibraryBookPage implements OnInit {
   private notesApi = inject(NotesApi);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  // Back goes to the page the book was opened from, when it said so.
+  readonly back = backLink(
+    this.router.currentNavigation()?.extras.state ??
+      (typeof history !== 'undefined' ? history.state : null),
+  );
 
   readonly STATUSES = STATUSES;
   readonly STATUS_LABEL = STATUS_LABEL;

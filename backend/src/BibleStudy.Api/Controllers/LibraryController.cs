@@ -17,13 +17,16 @@ public class LibraryController : ControllerBase
 {
     private readonly ILibraryService _library;
     private readonly IAuthorInfoProvider _authors;
+    private readonly ICoverImageSource _covers;
     private readonly ILogger<LibraryController> _logger;
 
     public LibraryController(
-        ILibraryService library, IAuthorInfoProvider authors, ILogger<LibraryController> logger)
+        ILibraryService library, IAuthorInfoProvider authors, ICoverImageSource covers,
+        ILogger<LibraryController> logger)
     {
         _library = library;
         _authors = authors;
+        _covers = covers;
         _logger = logger;
     }
 
@@ -117,6 +120,33 @@ public class LibraryController : ControllerBase
         [FromQuery] int? from = null, [FromQuery] int? to = null, [FromQuery] string? sort = null)
         => HandleLookup<DiscoverPageDto>(async () => Ok(await _library.DiscoverAllAsync(
             categoryId, page, publisher, from, to, string.Equals(sort, "newest", StringComparison.OrdinalIgnoreCase))));
+
+    // A small copy of the book's cover, so the bookshelf can colour its spine.
+    // 404 when the book has no cover.
+    [HttpGet("books/{id}/cover-thumbnail")]
+    [ResponseCache(Duration = 7 * 24 * 3600, Location = ResponseCacheLocation.Client)]
+    public async Task<IActionResult> CoverThumbnail(int id)
+    {
+        LibraryBookDto book;
+        try
+        {
+            book = await _library.GetByIdAsync(id);
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        try
+        {
+            var image = await _covers.GetThumbnailAsync(book.CoverUrl, book.CoverId);
+            return image is null ? NotFound() : File(image.Bytes, image.ContentType);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Cover thumbnail failed");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
 
     // About an author: ?name=C. S. Lewis. 404 when Wikipedia has no writer by that name.
     [HttpGet("authors")]

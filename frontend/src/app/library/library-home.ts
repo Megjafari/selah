@@ -4,17 +4,13 @@ import { catchError, combineLatest, of } from 'rxjs';
 import { Note, NotesApi } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
 import { LibraryApi, LibraryBook } from './library-api';
-import { BookCover } from './book-cover';
-import { Shelf } from './shelf';
-import { StarRating } from './star-rating';
-import { Chevron } from '../layout/chevron';
+import { Bookshelf, ShelfMove } from './bookshelf';
 
-// Library > Overview: what you are reading now, and your latest thoughts.
+// Library > Overview: your books on a bookshelf, and your latest thoughts.
 @Component({
   selector: 'app-library-home',
-  imports: [RouterLink, NoteCard, BookCover, Shelf, StarRating, Chevron],
+  imports: [RouterLink, NoteCard, Bookshelf],
   templateUrl: './library-home.html',
-  styleUrl: './library-home.css',
 })
 export class LibraryHome implements OnInit {
   private api = inject(LibraryApi);
@@ -24,21 +20,44 @@ export class LibraryHome implements OnInit {
   notes = signal<Note[]>([]);
   loading = signal(true);
   error = signal('');
+  moveError = signal('');
 
-  reading = computed(() => this.books().filter((b) => b.status === 'reading'));
-  // Every book, in rows that move sideways: nothing is cut off.
-  upNext = computed(() => this.books().filter((b) => b.status === 'wantToRead'));
-  finished = computed(() =>
-    this.books()
-      .filter((b) => b.status === 'finished')
-      .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? '')),
-  );
   finishedThisYear = computed(() => {
     const year = new Date().getFullYear();
     return this.books().filter((b) => b.finishedAt && new Date(b.finishedAt).getFullYear() === year)
       .length;
   });
+  // On the plaque on top of the bookcase.
+  summary = computed(() => {
+    const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    return [
+      count(this.books().length, 'book', 'books'),
+      `${this.finishedThisYear()} finished this year`,
+      count(this.notes().length, 'note', 'notes'),
+    ].join(' · ');
+  });
   recentNotes = computed(() => this.notes().slice(0, 5));
+
+  // A book dragged to another shelf: moved at once, put back if saving fails.
+  move({ book, status }: ShelfMove) {
+    const before = this.books();
+    const finishedAt = status === 'finished' ? new Date().toISOString() : null;
+    this.books.set(before.map((b) => (b.id === book.id ? { ...b, status, finishedAt } : b)));
+    this.moveError.set('');
+    this.api
+      .updateBook(book.id, {
+        title: book.title,
+        authors: book.authors,
+        status,
+        rating: book.rating,
+      })
+      .subscribe({
+        error: () => {
+          this.books.set(before);
+          this.moveError.set(`Could not move "${book.title}". Try again.`);
+        },
+      });
+  }
 
   ngOnInit() {
     combineLatest({

@@ -64,6 +64,7 @@ builder.Services.AddControllers()
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<IBibleTextProvider, BibleApiTextProvider>();
 builder.Services.AddHttpClient<IAuthorInfoProvider, WikipediaAuthorProvider>();
+builder.Services.AddHttpClient<ICoverImageSource, CoverImageSource>();
 // Google Books when GoogleBooks__ApiKey is set; Open Library otherwise.
 if (GoogleBooksProvider.IsConfigured(builder.Configuration))
     builder.Services.AddHttpClient<IBookSearchProvider, GoogleBooksProvider>();
