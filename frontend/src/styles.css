@@ -327,24 +327,104 @@ button.glass:hover,
   }
 }
 
+/* Pages grow on big screens. Their width (72 units) and the overview's
+   bookcase are measured in this unit: 1rem on laptops and phones, up to
+   1.65rem on a large monitor, by whichever of the screen's height and
+   width is smaller. Reading text keeps its own narrower measure. */
+:root {
+  --page-unit: clamp(1rem, min(2vh, 0.75vw), 1.65rem);
+}
+
 /* A book in an app-shelf row (Discover, recommendations on a book page). */
 .shelf-item {
   min-width: 0;
+  pointer-events: auto;
 }
 
+/* Covers standing on a shelf (see app-shelf): a hardback's corners, a
+   shadow on the wall behind and on the plank under it. */
 .shelf-book {
+  position: relative;
   display: block;
   width: 100%;
   border-radius: 0.5rem;
-  transition: transform 160ms ease;
 }
 
-.shelf-book:hover {
-  transform: translateY(-3px);
+/* Its shadow on the plank, staying put when the book is lifted. */
+.shelf-book::before {
+  content: '';
+  position: absolute;
+  left: 3%;
+  right: -5%;
+  top: calc(var(--shelf-col, 10rem) * 1.5 - 0.3rem);
+  height: 0.6rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.4), transparent);
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+/* Room for the plank the covers stand on. On hover only the cover lifts
+   off the plank, as if taken from the shelf; the title under it stays in
+   line with the others. */
+.shelf-book > app-book-cover {
+  position: relative;
+  display: block;
+  /* The plank, and some air between it and the title (the title's own
+     top margin collapses into this one) */
+  margin-bottom: 1.35rem;
+  border-radius: 2px 4px 4px 2px;
+  filter: none;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    4px 1px 6px -1px rgb(0 0 0 / 0.3);
+  transform-origin: 50% 100%;
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.shelf-book > app-book-cover > * {
+  border-radius: inherit;
+}
+
+/* The hinge along the left edge, and light from above */
+.shelf-book > app-book-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.22),
+      rgb(255 255 255 / 0.14) 2.5%,
+      transparent 6%,
+      rgb(0 0 0 / 0.1) 7%,
+      transparent 9.5%
+    ),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.08), transparent 35%, rgb(0 0 0 / 0.06));
+  pointer-events: none;
+}
+
+.shelf-book:hover > app-book-cover,
+.shelf-book:focus-visible > app-book-cover {
+  /* Up off the plank and a little towards you: the whole cover rises,
+     its top most of all. */
+  transform: translateY(-6px) scale(1.015);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    4px 7px 10px -2px rgb(0 0 0 / 0.28);
+}
+
+.shelf-book:hover::before,
+.shelf-book:focus-visible::before {
+  opacity: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shelf-book {
+  .shelf-book > app-book-cover,
+  .shelf-book::before {
     transition: none;
   }
 }

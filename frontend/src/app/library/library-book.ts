@@ -29,7 +29,7 @@ import { Confirm } from '../layout/confirm';
 // Pages that open a book and want Back to return to them; anything else
 // goes back to Books.
 const BACK_TO: Record<string, { link: string; label: string }> = {
-  overview: { link: '/library', label: 'Overview' },
+  overview: { link: '/library', label: 'My bookshelf' },
 };
 
 export function backLink(state: unknown): { link: string; label: string } {

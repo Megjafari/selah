@@ -281,6 +281,9 @@ namespace BibleStudy.Infrastructure.Migrations
                         .HasPrecision(2, 1)
                         .HasColumnType("numeric(2,1)");
 
+                    b.Property<int?>("ShelfPosition")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

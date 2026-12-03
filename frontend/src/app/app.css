@@ -347,6 +347,11 @@
 /* Space above the page follows the screen's height: little on a laptop, so
    the page fits without scrolling, more on a tall monitor, where content
    near the top makes the page feel empty. */
+/* As wide as 72rem on a laptop, wider on a big monitor (see --page-unit). */
+.page-top {
+  max-width: calc(var(--page-unit, 1rem) * 72);
+}
+
 @media (min-width: 640px) {
   .page-top {
     padding-top: clamp(2rem, 14vh - 5rem, 8rem);

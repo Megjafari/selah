@@ -145,6 +145,9 @@ public partial class LibraryService : ILibraryService
             book.FinishedAt = null;
 
         var renamed = book.Title != title;
+        // On another shelf the book takes the default place there.
+        if (book.Status != dto.Status)
+            book.ShelfPosition = null;
         book.Title = title;
         book.Authors = authors;
         book.Status = dto.Status;
@@ -415,7 +418,28 @@ public partial class LibraryService : ILibraryService
             throw new ArgumentException("Rating must be between 0.5 and 5, in half stars.");
     }
 
+    public const int MaxShelfOrder = 2000;
+
+    // Puts the books on a shelf in the order given. Ids of books that are not
+    // (or no longer) on that shelf are skipped; books on the shelf left out
+    // of the list go back to the default place.
+    public async Task ReorderShelfAsync(ShelfOrderDto dto)
+    {
+        if (!Enum.IsDefined(dto.Status))
+            throw new ArgumentException("Unknown status.");
+        if (dto.BookIds is null || dto.BookIds.Count > MaxShelfOrder)
+            throw new ArgumentException($"Send at most {MaxShelfOrder} books.");
+        if (dto.BookIds.Distinct().Count() != dto.BookIds.Count)
+            throw new ArgumentException("A book can be on the list only once.");
+
+        var shelf = await _repository.GetOnShelfAsync(_currentUser.UserId, dto.Status);
+        var position = dto.BookIds.Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
+        foreach (var book in shelf)
+            book.ShelfPosition = position.TryGetValue(book.Id, out var at) ? at : null;
+        await _repository.SaveAsync();
+    }
+
     private static LibraryBookDto ToDto(LibraryBook b, int noteCount)
         => new(b.Id, b.OpenLibraryKey, b.GoogleBooksId, b.Title, b.Authors, b.CoverId, b.CoverUrl,
-               b.Publisher, b.Description, b.Categories, b.FirstPublishYear, b.PageCount, b.Status, b.Rating, noteCount, b.CreatedAt, b.UpdatedAt, b.FinishedAt);
+               b.Publisher, b.Description, b.Categories, b.FirstPublishYear, b.PageCount, b.Status, b.Rating, noteCount, b.CreatedAt, b.UpdatedAt, b.FinishedAt, b.ShelfPosition);
 }

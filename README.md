@@ -17,7 +17,7 @@ A personal app for Bible study and reading. Read Scripture and keep track of you
 
 **Library**
 - Find books through Google Books or Open Library and add them to your library, or add them by hand. Search results show the cover, publisher, pages and description, so the right edition is easy to pick.
-- The overview is a bookcase: Reading, Want to read and Finished each have a shelf of spines in the colours of their covers. Open a book from its spine, or drag it to another shelf on a computer.
+- *My bookshelf* is a bookcase: Reading, Want to read and Finished each have a shelf of spines in the colours of their covers. Open a book from its spine, or right-click it to take it off the shelf. On a computer, drag a book to another shelf, or along its own to change the order.
 - Reading status: want to read, reading and finished. Ratings in half stars.
 - The book page shows the description and facts, the author from Wikipedia (photo, short description and biography), and books you might also like: more by the author and on the same subjects.
 - *Discover* has rows of books from categories you like. *Browse* filters by category, publisher and year.

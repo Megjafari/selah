@@ -50,6 +50,11 @@ public class LibraryBook
     // Set when the status first becomes Finished; cleared if it moves back.
     public DateTime? FinishedAt { get; set; }
 
+    // Where the user put the book on its shelf (0 = first), or null for
+    // the default place: before the placed books, newest first. Cleared
+    // when the book moves to another shelf.
+    public int? ShelfPosition { get; set; }
+
     public int UserId { get; set; }
     public User User { get; set; } = null!;
 

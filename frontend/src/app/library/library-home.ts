@@ -3,10 +3,10 @@ import { RouterLink } from '@angular/router';
 import { catchError, combineLatest, of } from 'rxjs';
 import { Note, NotesApi } from '../notes/notes-api';
 import { NoteCard } from '../notes/note-card';
-import { LibraryApi, LibraryBook } from './library-api';
-import { Bookshelf, ShelfMove } from './bookshelf';
+import { LibraryApi, LibraryBook, placeOnShelf } from './library-api';
+import { Bookshelf, ShelfMove, ShelfOrder } from './bookshelf';
 
-// Library > Overview: your books on a bookshelf, and your latest thoughts.
+// Library > My bookshelf: your books on a bookshelf, and your latest thoughts.
 @Component({
   selector: 'app-library-home',
   imports: [RouterLink, NoteCard, Bookshelf],
@@ -42,7 +42,10 @@ export class LibraryHome implements OnInit {
   move({ book, status }: ShelfMove) {
     const before = this.books();
     const finishedAt = status === 'finished' ? new Date().toISOString() : null;
-    this.books.set(before.map((b) => (b.id === book.id ? { ...b, status, finishedAt } : b)));
+    // On another shelf it takes the default place, first.
+    this.books.set(
+      before.map((b) => (b.id === book.id ? { ...b, status, finishedAt, shelfPosition: null } : b)),
+    );
     this.moveError.set('');
     this.api
       .updateBook(book.id, {
@@ -57,6 +60,18 @@ export class LibraryHome implements OnInit {
           this.moveError.set(`Could not move "${book.title}". Try again.`);
         },
       });
+  }
+
+  reorder({ status, bookIds }: ShelfOrder) {
+    const before = this.books();
+    this.books.set(placeOnShelf(before, status, bookIds));
+    this.moveError.set('');
+    this.api.reorderShelf(status, bookIds).subscribe({
+      error: () => {
+        this.books.set(before);
+        this.moveError.set('Could not save the order of the shelf. Try again.');
+      },
+    });
   }
 
   ngOnInit() {

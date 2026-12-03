@@ -22,7 +22,8 @@ export type NavIconName =
   | 'chevrons'
   | 'check'
   | 'grid'
-  | 'discover';
+  | 'discover'
+  | 'bookshelf';
 
 // Line icons used in the sidebar and the mobile dock.
 @Component({
@@ -99,6 +100,12 @@ export type NavIconName =
         @case ('highlight') {
           <path d="m9 11-6 6v3h9l3-3" />
           <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+        }
+        @case ('bookshelf') {
+          <path d="M3 20.5h18" />
+          <rect x="4.5" y="6" width="3.5" height="14.5" rx="0.6" />
+          <rect x="9.5" y="9" width="3.5" height="11.5" rx="0.6" />
+          <path d="m14.6 20.5 2.6-12.2 3.4.7-2.6 11.5" />
         }
         @case ('books') {
           <path d="M4 19.5V4.5A1.5 1.5 0 0 1 5.5 3H8v18H5.5A1.5 1.5 0 0 1 4 19.5z" />

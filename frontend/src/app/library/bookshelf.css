@@ -1,99 +1,54 @@
 :host {
   display: block;
+  /* Every size in the bookcase is in em, so it all grows with this unit
+     on big screens. */
+  font-size: var(--page-unit, 1rem);
 }
 
-/* ---- One bookcase: cornice, shelves inside a wooden frame, plinth ---- */
+/* ---- Built-in shelves: wooden planks across the page, the page itself
+   as the wall behind them ---- */
 .cabinet {
   --wood: color-mix(in srgb, #8b6a47 84%, var(--color-bg));
   --wood-light: color-mix(in srgb, #b8956d 84%, var(--color-bg));
   --wood-dark: color-mix(in srgb, #5e432b 86%, var(--color-bg));
-  --side: 0.9rem;
+  --wood-top: color-mix(in srgb, #d9bb92 80%, var(--color-bg));
 
   position: relative;
-  padding: 0 var(--side);
-  border-radius: 0.5rem 0.5rem 0.25rem 0.25rem;
-  /* The sides: a little light along the front edges. */
-  background: linear-gradient(
-    90deg,
-    var(--wood-dark),
-    var(--wood) 0.25rem,
-    var(--wood-light) 0.45rem,
-    var(--wood) var(--side),
-    var(--wood) calc(100% - var(--side)),
-    var(--wood-light) calc(100% - 0.45rem),
-    var(--wood) calc(100% - 0.25rem),
-    var(--wood-dark)
-  );
-  box-shadow: 0 18px 30px -18px rgb(0 0 0 / 0.45);
 }
 
-@media (min-width: 640px) {
-  .cabinet {
-    --side: 1.25rem;
-  }
+/* The year's summary, above the shelves */
+.summary {
+  margin-bottom: 0.75em;
+  font-size: 0.875em;
+  color: var(--color-muted);
 }
 
-.cornice {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 2.75rem;
-  margin: 0 calc(var(--side) * -1 - 0.5rem);
-  border-radius: 0.4rem;
+/* A board along the top, so the first shelf has a plank above it too */
+.cabinet-inner::before {
+  content: '';
+  display: block;
+  height: 0.7em;
+  border-radius: 2px;
   background: linear-gradient(
     to bottom,
     var(--wood-light),
-    var(--wood) 30%,
-    var(--wood) 78%,
+    var(--wood) 3px,
+    var(--wood) calc(100% - 3px),
     var(--wood-dark)
   );
-  box-shadow: 0 4px 8px -4px rgb(0 0 0 / 0.4);
-}
-
-.plinth {
-  height: 1.4rem;
-  margin: 0 calc(var(--side) * -1 + 0.4rem);
-  border-radius: 0 0 0.3rem 0.3rem;
-  background: linear-gradient(to bottom, var(--wood-dark), var(--wood) 35%, var(--wood-dark));
-}
-
-/* The back panel: the same wood, darker, in upright boards, in shadow
-   under the cornice and along the sides. */
-.cabinet-inner {
-  --wood-back: color-mix(in srgb, #5c4129 90%, var(--color-bg));
-
-  background:
-    /* Joins between the boards */
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 calc(7.5rem - 2px),
-      rgb(0 0 0 / 0.22) calc(7.5rem - 2px) calc(7.5rem - 1px),
-      rgb(255 255 255 / 0.05) calc(7.5rem - 1px) 7.5rem
-    ),
-    /* A faint grain */
-    repeating-linear-gradient(
-        90deg,
-        rgb(255 255 255 / 0.025) 0 1px,
-        transparent 1px 7px,
-        rgb(0 0 0 / 0.03) 7px 9px,
-        transparent 9px 13px
-      ),
-    var(--wood-back);
-  box-shadow:
-    inset 0 14px 24px -14px rgb(0 0 0 / 0.5),
-    inset 10px 0 18px -14px rgb(0 0 0 / 0.35),
-    inset -10px 0 18px -14px rgb(0 0 0 / 0.35);
+  box-shadow: 0 6px 10px -6px rgb(0 0 0 / 0.35);
 }
 
 /* ---- A shelf: rows of books, each row standing on a plank ---- */
 .case {
-  --row: 11rem;
-  --plank: 1.1rem;
+  --row: 11em;
+  --plank: 1.1em;
+  /* The plank's top, seen from a little above: the books stand on it. */
+  --lip: 0.45em;
   /* Just a sliver of air above the tallest book; a hovered book lifts
      over the plank above. */
-  --pad: 0.3rem;
-  --avail: calc(var(--row) - var(--plank) - 0.35rem);
+  --pad: 0.3em;
+  --avail: calc(var(--row) - var(--plank) - 0.35em);
 
   position: relative;
   transition: box-shadow 160ms ease;
@@ -101,7 +56,7 @@
 
 @media (min-width: 640px) {
   .case {
-    --row: 12.5rem;
+    --row: 12.5em;
   }
 }
 
@@ -116,17 +71,136 @@
   min-height: var(--row);
   perspective: 1400px;
   background:
-    /* The shadow the plank above casts on the back panel */
-    linear-gradient(to bottom, rgb(0 0 0 / 0.3), transparent 1.1rem) 0 0 / 100% var(--row) repeat-y,
+    /* The shadow the plank above casts on the wall */
+    linear-gradient(to bottom, rgb(0 0 0 / 0.14), transparent 0.9em) 0 0 / 100% var(--row) repeat-y,
+    /* The plank: its top going back into the shade, a lit front edge,
+       then the front face */
     linear-gradient(
         to bottom,
         transparent calc(var(--row) - var(--plank)),
-        var(--wood-light) calc(var(--row) - var(--plank)),
-        var(--wood) calc(var(--row) - var(--plank) + 3px),
+        var(--wood-dark) calc(var(--row) - var(--plank)),
+        var(--wood) calc(var(--row) - var(--plank) + var(--lip) * 0.6),
+        var(--wood-light) calc(var(--row) - var(--plank) + var(--lip)),
+        var(--wood-top) calc(var(--row) - var(--plank) + var(--lip)),
+        var(--wood-top) calc(var(--row) - var(--plank) + var(--lip) + 1px),
+        var(--wood) calc(var(--row) - var(--plank) + var(--lip) + 3px),
         var(--wood) calc(var(--row) - 4px),
         var(--wood-dark) var(--row)
       )
       0 0 / 100% var(--row) repeat-y;
+}
+
+/* ---- Not too neat ---- */
+/* Leaning back against its neighbour: it turns on its bottom right corner
+   and slides over so its top rests on the neighbour's. */
+.book.leaning {
+  transform-origin: right bottom;
+  transform: translateX(calc(var(--bh) * sin(var(--lean) * -1))) rotate(var(--lean));
+}
+
+/* A little crooked in a full row */
+.book.crooked {
+  transform-origin: center bottom;
+  transform: rotate(var(--lean));
+}
+
+.book.leaning,
+.book.crooked {
+  transition: transform 250ms ease;
+}
+
+/* Straight while it is pointed at, carried or opened */
+@media (hover: hover) {
+  .book.leaning:hover,
+  .book.crooked:hover {
+    transform: none;
+  }
+}
+
+.book.dragging,
+.book.opening {
+  transition: none;
+}
+
+.book.leaning.opening,
+.book.crooked.opening {
+  transform: none;
+}
+
+/* A few books laid flat at the end of a full shelf */
+.pile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  height: var(--row);
+  margin-left: 0.5em;
+  padding-bottom: calc(var(--plank) - var(--lip) * 0.55);
+}
+
+.flat {
+  --bh: calc(var(--avail) * var(--h, 0.92));
+
+  position: relative;
+  width: var(--bh);
+  height: calc(var(--w) * 0.0625em);
+  margin-left: var(--nudge, 0);
+}
+
+/* The book lies on its side, its spine towards you, head to the left */
+.flat .book {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: left top;
+  transform: translateY(calc(var(--w) * 0.0625em)) rotate(-90deg);
+}
+
+/* Its shadow lies along the plank under it, not under a standing book */
+.flat .book::before {
+  display: none;
+}
+
+.flat:first-child {
+  filter: drop-shadow(0 0.2em 0.15em rgb(0 0 0 / 0.25));
+}
+
+/* Pointed at, it slides out a little towards you instead of lifting */
+@media (hover: hover) {
+  .flat .book:not(.opening):hover .book-body {
+    transform: translateX(0.25em);
+  }
+}
+
+.flat .book:not(.opening):focus-visible .book-body {
+  transform: translateX(0.25em);
+}
+
+/* Where a book dragged along its own shelf would go: a mark in the gap */
+.slot {
+  position: relative;
+}
+
+.slot.insert-before::before,
+.slot.insert-after::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  bottom: var(--plank);
+  width: 3px;
+  height: calc(var(--avail) * 0.92);
+  border-radius: 2px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-bg) 70%, transparent);
+  pointer-events: none;
+}
+
+.slot.insert-before::before {
+  left: -3px;
+}
+
+.slot.insert-after::after {
+  right: -3px;
 }
 
 /* The shelf a dragged book would land on */
@@ -139,11 +213,11 @@
 .plaque {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  padding: 0 0.7rem;
-  border-radius: 0.2rem;
+  gap: 0.2em;
+  padding: 0 0.7em;
+  border-radius: 0.2em;
   font-family: var(--font-serif);
-  font-size: 0.7rem;
+  font-size: 0.7em;
   font-weight: 600;
   font-variant: small-caps;
   letter-spacing: 0.06em;
@@ -151,9 +225,9 @@
   white-space: nowrap;
   color: #3b2b14;
   background:
-    radial-gradient(circle at 0.32rem 50%, rgb(0 0 0 / 0.35) 0 1.2px, transparent 1.6px),
+    radial-gradient(circle at 0.32em 50%, rgb(0 0 0 / 0.35) 0 1.2px, transparent 1.6px),
     radial-gradient(
-      circle at calc(100% - 0.32rem) 50%,
+      circle at calc(100% - 0.32em) 50%,
       rgb(0 0 0 / 0.35) 0 1.2px,
       transparent 1.6px
     ),
@@ -168,22 +242,16 @@
 /* On the front edge of the shelf's last plank, within its height */
 .case > .plaque {
   position: absolute;
-  left: 1.25rem;
-  bottom: 0.1rem;
-  height: calc(var(--plank) - 0.2rem);
+  left: 1.25em;
+  bottom: 0.1em;
+  height: calc(var(--plank) - 0.2em);
   z-index: 3;
-}
-
-.plaque-top {
-  font-size: 0.78rem;
-  line-height: 1.3;
-  padding: 0.2rem 1rem;
 }
 
 .plaque-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.2em;
   color: inherit;
 }
 
@@ -205,14 +273,38 @@
 .plaque-link:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
-  border-radius: 0.2rem;
+  border-radius: 0.2em;
+}
+
+/* A plant at the end of the last row, standing on its plank. Out of the
+   flow, so it never moves a book; hidden when the books need the room. */
+.rows {
+  position: relative;
+}
+
+.plant {
+  position: absolute;
+  right: calc(var(--pad) + 0.8em);
+  bottom: calc(var(--plank) - var(--lip) * 0.6);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.plant.no-room {
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .plant {
+    display: none;
+  }
 }
 
 .slot {
   display: flex;
   align-items: flex-end;
   height: var(--row);
-  padding-bottom: var(--plank);
+  padding-bottom: calc(var(--plank) - var(--lip) * 0.55);
 }
 
 .shelf-empty {
@@ -220,13 +312,13 @@
   align-items: center;
   height: var(--row);
   padding-bottom: var(--plank);
-  font-size: 0.9rem;
+  font-size: 0.9em;
   font-style: italic;
-  color: color-mix(in srgb, #f3e8d6 72%, transparent);
+  color: var(--color-muted);
 }
 
 .drag-hint {
-  margin-left: 0.35rem;
+  margin-left: 0.35em;
 }
 
 @media (hover: none) {
@@ -236,13 +328,27 @@
 }
 
 /* ---- A book ---- */
+/* Its shadow on the plank, staying put when the book is pulled out. */
+.book::before {
+  content: '';
+  position: absolute;
+  left: -0.15em;
+  right: -0.35em;
+  bottom: -0.2em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.4), transparent);
+  pointer-events: none;
+}
+
 .book {
   /* Height of this book. */
   --bh: calc(var(--avail) * var(--h, 0.92));
 
   position: relative;
   display: block;
-  width: var(--w);
+  /* --w is the spine's width in pixels at the base size. */
+  width: calc(var(--w) * 0.0625em);
   height: var(--bh);
   border-radius: 2px;
   outline: none;
@@ -267,23 +373,35 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.45rem 0;
+  padding: 0.45em 0;
   overflow: hidden;
   border-radius: 2px 3px 3px 2px;
   color: var(--ink);
   background-color: var(--spine);
   /* Rounded spine: darker at the edges, a soft highlight off-centre. */
-  background-image: linear-gradient(
-    90deg,
-    rgb(0 0 0 / 0.3),
-    rgb(255 255 255 / 0.14) 20%,
-    rgb(255 255 255 / 0) 42%,
-    rgb(0 0 0 / 0.06) 78%,
-    rgb(0 0 0 / 0.32)
-  );
+  background-image:
+    /* Light from above: the head a little brighter, the foot in shade */
+    linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.1),
+      transparent 12%,
+      transparent 88%,
+      rgb(0 0 0 / 0.14)
+    ),
+    /* Rounded spine: darker at the edges, a soft highlight off-centre */
+    linear-gradient(
+        90deg,
+        rgb(0 0 0 / 0.38),
+        rgb(0 0 0 / 0.08) 9%,
+        rgb(255 255 255 / 0.2) 24%,
+        rgb(255 255 255 / 0) 46%,
+        rgb(0 0 0 / 0.08) 76%,
+        rgb(0 0 0 / 0.4)
+      );
   box-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.1),
-    0 2px 3px rgb(0 0 0 / 0.18);
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    /* On the wall behind, to the right of the book */ 3px 0 4px -1px rgb(0 0 0 / 0.28);
   backface-visibility: hidden;
   transition:
     background-color 400ms ease,
@@ -298,11 +416,11 @@
 }
 
 .band.top {
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.55em;
 }
 
 .band.bottom {
-  margin-top: 0.55rem;
+  margin-top: 0.55em;
 }
 
 .spine-title,
@@ -319,7 +437,7 @@
   min-height: 0;
   font-family: var(--font-serif);
   font-weight: 500;
-  font-size: clamp(0.68rem, calc(var(--w) * 0.3), 0.92rem);
+  font-size: clamp(0.68em, calc(var(--w) * 0.01875em), 0.92em);
   letter-spacing: 0.01em;
 }
 
@@ -328,8 +446,8 @@
   min-height: 0;
   max-height: 40%;
   margin-top: auto;
-  padding-top: 0.5rem;
-  font-size: 0.62rem;
+  padding-top: 0.5em;
+  font-size: 0.62em;
   opacity: 0.78;
 }
 
@@ -360,7 +478,7 @@
   }
 
   .book:hover .book-body {
-    transform: translateY(-0.6rem) rotateY(-16deg);
+    transform: translateY(-0.6em) rotateY(-16deg);
   }
 
   .book {
@@ -373,7 +491,7 @@
 }
 
 .book:focus-visible .book-body {
-  transform: translateY(-0.6rem) rotateY(-16deg);
+  transform: translateY(-0.6em) rotateY(-16deg);
 }
 
 .book:focus-visible .spine {
@@ -389,7 +507,7 @@
 
 .book.opening .book-body,
 .book.opening:hover .book-body {
-  transform: translate3d(0, -1rem, 10rem) rotateY(-90deg);
+  transform: translate3d(0, -1em, 10em) rotateY(-90deg);
   transition: transform 460ms cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
@@ -401,7 +519,7 @@
 
 .book.dragging .book-body,
 .book.dragging:hover .book-body {
-  transform: translateY(-0.4rem) rotateY(0deg);
+  transform: translateY(-0.4em) rotateY(0deg);
 }
 
 .book.dragging .spine {
@@ -419,6 +537,160 @@
   cursor: grabbing;
 }
 
+/* ---- Taken off the shelf (right-click) ---- */
+/* Its place on the shelf stays empty while it is out. */
+.book.lifted .book-body {
+  visibility: hidden;
+}
+
+.lift-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(0 0 0 / 0.4);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: lift-fade 450ms ease;
+}
+
+.lift {
+  position: fixed;
+  inset: 0;
+  z-index: 81;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem;
+  padding: 1.5rem;
+  pointer-events: none;
+}
+
+.lift-cover {
+  position: relative;
+  width: min(16em, 60vw, 38vh);
+  aspect-ratio: 2 / 3;
+  border-radius: 3px 6px 6px 3px;
+  overflow: visible;
+  background: var(--color-surface);
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 0.45),
+    0 4px 12px rgb(0 0 0 / 0.25);
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.lift-cover > app-book-cover {
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* The hinge along the left edge, like a hardback */
+.lift-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.25),
+    rgb(255 255 255 / 0.12) 3%,
+    transparent 7%,
+    rgb(0 0 0 / 0.08) 8%,
+    transparent 10%
+  );
+  pointer-events: none;
+}
+
+.lift-close {
+  position: absolute;
+  z-index: 1;
+  top: -0.9rem;
+  right: -0.9rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 4px 12px rgb(0 0 0 / 0.25);
+  transition: transform 150ms ease;
+}
+
+.lift-close:hover {
+  transform: scale(1.06);
+}
+
+.lift-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* About as wide as the cover, and quiet next to it */
+  max-width: min(19rem, 90vw);
+  padding: 0.55rem 0.9rem 0.7rem;
+  border-radius: 0.75rem;
+  text-align: center;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+
+.lift-title {
+  font-family: var(--font-serif);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.lift-author {
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.lift-open {
+  margin-top: 0.5rem;
+  height: 1.875rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  transition: filter 150ms ease;
+}
+
+.lift-open:hover {
+  filter: brightness(1.06);
+}
+
+.lift-open:focus-visible,
+.lift-close:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.lift.leaving .lift-info,
+.lift-backdrop.leaving {
+  opacity: 0;
+  transition: opacity 350ms ease;
+}
+
+@keyframes lift-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .book-body,
   .spine,
@@ -429,6 +701,6 @@
 
   .book:hover .book-body,
   .book:focus-visible .book-body {
-    transform: translateY(-0.4rem);
+    transform: translateY(-0.4em);
   }
 }

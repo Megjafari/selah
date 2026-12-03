@@ -239,7 +239,7 @@ describe('LibraryBookPage', () => {
 
 describe('backLink', () => {
   it('goes back to the overview when the book was opened from there', () => {
-    expect(backLink({ from: 'overview' })).toEqual({ link: '/library', label: 'Overview' });
+    expect(backLink({ from: 'overview' })).toEqual({ link: '/library', label: 'My bookshelf' });
   });
 
   it('goes back to Books otherwise', () => {

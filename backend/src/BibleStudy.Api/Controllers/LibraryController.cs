@@ -75,6 +75,15 @@ public class LibraryController : ControllerBase
             return NoContent();
         });
 
+    // The order of the books on one shelf of the overview.
+    [HttpPut("shelves/order")]
+    public Task<ActionResult<LibraryBookDto>> ReorderShelf(ShelfOrderDto dto)
+        => Handle<LibraryBookDto>(async () =>
+        {
+            await _library.ReorderShelfAsync(dto);
+            return NoContent();
+        });
+
     // Removes the book and its canvas. Its notes are kept as standalone Library notes.
     [HttpDelete("books/{id}")]
     public Task<ActionResult<LibraryBookDto>> Delete(int id)

@@ -1,9 +1,7 @@
 <div class="cabinet" [class.settling]="settling()" [class.is-dragging]="draggingId() !== null">
-  <div class="cornice">
-    @if (summary()) {
-      <p class="plaque plaque-top">{{ summary() }}</p>
-    }
-  </div>
+  @if (summary()) {
+    <p class="summary">{{ summary() }}</p>
+  }
   <div class="cabinet-inner">
     @for (shelf of shelves; track shelf.status) {
       <section
@@ -13,64 +11,40 @@
         [attr.aria-labelledby]="'shelf-' + shelf.status"
       >
         <ul class="rows">
-          @for (book of booksOn(shelf.status); track book.id) {
-            @let s = spine(book);
-            <li class="slot">
-              <a
-                class="book"
-                [attr.href]="'/library/books/' + book.id"
-                draggable="false"
-                [class.opening]="openingId() === book.id"
-                [class.dragging]="draggingId() === book.id"
-                [style.--w.px]="s.width"
-                [style.--h]="s.height / 100"
-                [style.--spine]="s.color"
-                [style.--ink]="s.ink"
-                [style.view-transition-name]="settling() ? 'spine-' + book.id : null"
-                [attr.aria-label]="book.title + (book.authors ? ' by ' + book.authors : '')"
-                [title]="book.title + (book.authors ? ' — ' + book.authors : '')"
-                (pointerenter)="peek(book)"
-                (focus)="peek(book)"
-                (pointerdown)="onPointerDown($event, book)"
-                (pointermove)="onPointerMove($event)"
-                (pointerup)="onPointerUp($event)"
-                (pointercancel)="onPointerUp($event)"
-                (dragstart)="onDragStart($event)"
-                (click)="open($event, book)"
-              >
-                <span class="book-body">
-                  <span class="spine" aria-hidden="true">
-                    <span class="band top"></span>
-                    <span class="spine-title">{{ s.title }}</span>
-                    @if (s.author) {
-                      <span class="spine-author">{{ s.author }}</span>
-                    }
-                    <span class="band bottom"></span>
-                  </span>
-                  <span
-                    class="cover"
-                    aria-hidden="true"
-                    [style.view-transition-name]="
-                      openingId() === book.id ? 'book-cover-' + book.id : null
-                    "
-                  >
-                    @if (peeked().has(book.id)) {
-                      <app-book-cover
-                        class="block w-full h-full"
-                        [coverId]="book.coverId"
-                        [url]="book.coverUrl"
-                        [title]="book.title"
-                        [width]="600"
-                        [priority]="true"
-                      />
-                    }
-                  </span>
-                </span>
-              </a>
+          @for (book of standingOn(shelf.status); track book.id) {
+            <li
+              class="slot"
+              [attr.data-id]="book.id"
+              [class.insert-before]="insertAt()?.before === book.id"
+              [class.insert-after]="insertAt()?.after === book.id"
+            >
+              <ng-container *ngTemplateOutlet="spineTpl; context: { $implicit: book }" />
             </li>
           } @empty {
             <li class="shelf-empty">
               {{ shelf.empty }} <span class="drag-hint">Drag a book here.</span>
+            </li>
+          }
+          @if (pileOn(shelf.status); as pile) {
+            @if (pile.length) {
+              <!-- A few books laid flat, the longest at the bottom -->
+              <li class="pile">
+                @for (book of pile; track book.id) {
+                  <div
+                    class="flat"
+                    [style.--w]="spine(book).width"
+                    [style.--h]="spine(book).height / 100"
+                    [style.--nudge]="nudge(book)"
+                  >
+                    <ng-container *ngTemplateOutlet="spineTpl; context: { $implicit: book }" />
+                  </div>
+                }
+              </li>
+            }
+          }
+          @if (shelf.plant) {
+            <li class="plant" aria-hidden="true">
+              <app-shelf-plant [kind]="shelf.plant" />
             </li>
           }
         </ul>
@@ -90,5 +64,107 @@
       </section>
     }
   </div>
-  <div class="plinth" aria-hidden="true"></div>
+
+  @if (lifted(); as l) {
+    <div class="lift-backdrop" (click)="putBack()" aria-hidden="true"></div>
+    <div
+      #lift
+      class="lift"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="l.book.title"
+      (keydown)="onLiftKey($event)"
+    >
+      <div
+        class="lift-cover"
+        [style.view-transition-name]="l.opening ? 'book-cover-' + l.book.id : null"
+      >
+        <app-book-cover
+          class="block w-full h-full"
+          [coverId]="l.book.coverId"
+          [url]="l.book.coverUrl"
+          [title]="l.book.title"
+          [width]="600"
+          [priority]="true"
+        />
+        <button type="button" class="lift-close" aria-label="Put it back" (click)="putBack()">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="lift-info">
+        <p class="lift-title">{{ l.book.title }}</p>
+        @if (l.book.authors) {
+          <p class="lift-author">{{ l.book.authors }}</p>
+        }
+        <button type="button" class="lift-open" (click)="openLifted()">Open book</button>
+      </div>
+    </div>
+  }
 </div>
+
+<!-- One book, standing on the shelf or lying in a pile -->
+<ng-template #spineTpl let-book>
+  @let s = spine(book);
+  <a
+    class="book"
+    [attr.href]="'/library/books/' + book.id"
+    draggable="false"
+    [class.opening]="openingId() === book.id"
+    [class.dragging]="draggingId() === book.id"
+    [class.lifted]="lifted()?.book?.id === book.id"
+    [style.--w]="s.width"
+    [style.--h]="s.height / 100"
+    [style.--spine]="s.color"
+    [style.--ink]="s.ink"
+    [style.view-transition-name]="settling() ? 'spine-' + book.id : null"
+    [attr.aria-label]="book.title + (book.authors ? ' by ' + book.authors : '')"
+    [title]="book.title + (book.authors ? ' — ' + book.authors : '')"
+    (pointerenter)="peek(book)"
+    (focus)="peek(book)"
+    (pointerdown)="onPointerDown($event, book)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerUp($event)"
+    (pointercancel)="onPointerUp($event)"
+    (dragstart)="onDragStart($event)"
+    (click)="open($event, book)"
+    (contextmenu)="lift($event, book)"
+  >
+    <span class="book-body">
+      <span class="spine" aria-hidden="true">
+        <span class="band top"></span>
+        <span class="spine-title">{{ s.title }}</span>
+        @if (s.author) {
+          <span class="spine-author">{{ s.author }}</span>
+        }
+        <span class="band bottom"></span>
+      </span>
+      <span
+        class="cover"
+        aria-hidden="true"
+        [style.view-transition-name]="openingId() === book.id ? 'book-cover-' + book.id : null"
+      >
+        @if (peeked().has(book.id)) {
+          <app-book-cover
+            class="block w-full h-full"
+            [coverId]="book.coverId"
+            [url]="book.coverUrl"
+            [title]="book.title"
+            [width]="600"
+            [priority]="true"
+          />
+        }
+      </span>
+    </span>
+  </a>
+</ng-template>
