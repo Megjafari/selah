@@ -6,7 +6,7 @@ import { NoteCard } from '../notes/note-card';
 import { LibraryApi, LibraryBook, placeOnShelf } from './library-api';
 import { Bookshelf, ShelfMove, ShelfOrder } from './bookshelf';
 
-// Library > Overview: your books on a bookshelf, and your latest thoughts.
+// Library > My bookshelf: your books on a bookshelf, and your latest thoughts.
 @Component({
   selector: 'app-library-home',
   imports: [RouterLink, NoteCard, Bookshelf],
