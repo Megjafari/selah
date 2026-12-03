@@ -17,6 +17,7 @@
       <div class="sm:row-span-2 space-y-3 sm:sticky sm:top-6">
         <app-book-cover
           class="block w-full aspect-[2/3] drop-shadow-md"
+          [style.view-transition-name]="'book-cover-' + b.id"
           [coverId]="b.coverId"
           [url]="b.coverUrl"
           [title]="b.title"

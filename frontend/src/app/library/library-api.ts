@@ -253,6 +253,11 @@ export class LibraryApi {
       .pipe(tap(() => this.patchCache(id, (b) => ({ ...b, ...update }))));
   }
 
+  // A small copy of the cover, to read its colours (for the bookshelf).
+  coverThumbnail(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/books/${id}/cover-thumbnail`, { responseType: 'blob' });
+  }
+
   deleteBook(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/books/${id}`).pipe(
       tap(() => {
