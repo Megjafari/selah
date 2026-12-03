@@ -327,6 +327,18 @@ button.glass:hover,
   }
 }
 
+/* The Library overview's bookcase grows on big screens: its sizes are in
+   this unit, 1rem on laptops and phones and up to 1.65rem on a large
+   monitor, by whichever of the screen's height and width is smaller. The
+   page around it widens to match. */
+:root {
+  --shelf-unit: clamp(1rem, min(2vh, 0.75vw), 1.65rem);
+}
+
+.page-top:has(> app-library-home) {
+  max-width: calc(var(--shelf-unit) * 72);
+}
+
 /* A book in an app-shelf row (Discover, recommendations on a book page). */
 .shelf-item {
   min-width: 0;
