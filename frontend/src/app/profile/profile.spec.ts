@@ -6,6 +6,7 @@ import { BehaviorSubject } from 'rxjs';
 import { Profile } from './profile';
 import { Account } from './account-api';
 import { environment } from '../../environments/environment';
+import { Confirm } from '../layout/confirm';
 
 describe('Profile settings', () => {
   let http: HttpTestingController;
@@ -92,9 +93,9 @@ describe('Profile settings', () => {
     expect(page.account()!.hasPassword).toBe(true);
   });
 
-  it('connects and disconnects Google', () => {
+  it('connects and disconnects Google', async () => {
     const { page } = create();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
 
     page.connectGoogle('google-id-token');
     const link = http.expectOne((r) => r.url === `${base}/google` && r.method === 'POST');
@@ -102,7 +103,7 @@ describe('Profile settings', () => {
     link.flush({ username: 'anna', email: 'a', name: '', hasPassword: true, googleLinked: true });
     expect(page.account()!.googleLinked).toBe(true);
 
-    page.disconnectGoogle();
+    await page.disconnectGoogle();
     http
       .expectOne((r) => r.url === `${base}/google` && r.method === 'DELETE')
       .flush({ username: 'anna', email: 'a', name: '', hasPassword: true, googleLinked: false });

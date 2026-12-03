@@ -1,22 +1,16 @@
 <div class="space-y-6">
   <!-- Filters -->
   <section class="filters" aria-label="Filters">
-    <label class="field">
-      <span class="field-label">Category</span>
-      <select
-        class="field-input"
+    <div class="field">
+      <span class="field-label" aria-hidden="true">Category</span>
+      <app-select
+        label="Category"
+        tone="bg"
+        [options]="categoryOptions()"
         [value]="filters().category"
-        (change)="setCategory($any($event.target).value)"
-      >
-        @for (group of groups(); track group.name) {
-          <optgroup [label]="group.name">
-            @for (c of group.items; track c.id) {
-              <option [value]="c.id" [selected]="c.id === filters().category">{{ c.label }}</option>
-            }
-          </optgroup>
-        }
-      </select>
-    </label>
+        (changed)="setCategory($event)"
+      />
+    </div>
 
     <label class="field grow">
       <span class="field-label">Publisher</span>

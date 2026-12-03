@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { SelectMenu, SelectOption } from '../layout/select-menu';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
@@ -20,7 +21,7 @@ const DEFAULT_CATEGORY = 'classics';
 // in the URL, so "View all" links and Back work.
 @Component({
   selector: 'app-library-browse',
-  imports: [BookCover, BookSheet],
+  imports: [BookCover, BookSheet, SelectMenu],
   templateUrl: './library-browse.html',
   styleUrl: './library-browse.css',
 })
@@ -59,6 +60,12 @@ export class LibraryBrowse implements OnInit {
     for (const c of this.categories()) byGroup.set(c.group, [...(byGroup.get(c.group) ?? []), c]);
     return [...byGroup.entries()].map(([name, items]) => ({ name, items }));
   });
+
+  categoryOptions = computed<SelectOption[]>(() =>
+    this.groups().flatMap((g) =>
+      g.items.map((c) => ({ value: c.id, label: c.label, group: g.name })),
+    ),
+  );
 
   category = computed(() => this.categories().find((c) => c.id === this.filters().category));
 

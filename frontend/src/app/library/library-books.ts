@@ -16,6 +16,7 @@ import { errorMessage } from '../notes/notes-api';
 import { BookCover } from './book-cover';
 import { StarRating } from './star-rating';
 import { BookSheet } from './book-sheet';
+import { Confirm } from '../layout/confirm';
 
 type Filter = ReadingStatus | 'all';
 
@@ -27,6 +28,7 @@ type Filter = ReadingStatus | 'all';
   styleUrl: './library-books.css',
 })
 export class LibraryBooks implements OnInit, OnDestroy {
+  private confirm = inject(Confirm);
   private api = inject(LibraryApi);
   private router = inject(Router);
 
@@ -187,12 +189,15 @@ export class LibraryBooks implements OnInit, OnDestroy {
   }
 
   // Undo an Add from the results. Notes are kept, so only a book with notes asks first.
-  remove(book: LibraryBook) {
+  async remove(book: LibraryBook) {
     if (
       book.noteCount > 0 &&
-      !confirm(
-        `Remove "${book.title}" from your library? Its notes are kept under Library > Notes.`,
-      )
+      !(await this.confirm.ask({
+        title: `Remove "${book.title}" from your library?`,
+        message: 'Its notes are kept under Library > Notes.',
+        confirmLabel: 'Remove',
+        danger: true,
+      }))
     ) {
       return;
     }

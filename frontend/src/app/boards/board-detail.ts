@@ -9,6 +9,7 @@ import { NoteEditor } from '../notes/note-editor';
 import { BoardCanvas } from './board-canvas';
 import { Layout } from '../layout/layout';
 import { Chevron } from '../layout/chevron';
+import { Confirm } from '../layout/confirm';
 
 export type BoardView = 'list' | 'canvas';
 const VIEW_KEY = 'boardView';
@@ -31,6 +32,7 @@ function readSavedView(): BoardView {
   },
 })
 export class BoardDetail implements OnInit, OnDestroy {
+  private confirm = inject(Confirm);
   private api = inject(NotesApi);
   private layout = inject(Layout);
   private route = inject(ActivatedRoute);
@@ -146,10 +148,16 @@ export class BoardDetail implements OnInit, OnDestroy {
     });
   }
 
-  deleteBoard() {
+  async deleteBoard() {
     const board = this.board();
     if (!board) return;
-    if (!confirm(`Delete the board "${board.name}"? Its notes are kept.`)) return;
+    const ok = await this.confirm.ask({
+      title: `Delete the board "${board.name}"?`,
+      message: 'Its notes are kept.',
+      confirmLabel: 'Delete board',
+      danger: true,
+    });
+    if (!ok) return;
 
     this.api.deleteBoard(board.id).subscribe({
       next: () => this.router.navigate([this.backLink().path]),
@@ -163,8 +171,16 @@ export class BoardDetail implements OnInit, OnDestroy {
     this.load();
   }
 
-  deleteNote(note: Note) {
-    if (!confirm('Delete this note everywhere? This cannot be undone.')) return;
+  async deleteNote(note: Note) {
+    if (
+      !(await this.confirm.ask({
+        title: 'Delete this note?',
+        message: 'It is deleted everywhere it appears. This cannot be undone.',
+        confirmLabel: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
 
     this.api.deleteNote(note.id).subscribe(() => this.load());
   }

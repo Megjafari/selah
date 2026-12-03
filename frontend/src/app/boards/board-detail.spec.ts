@@ -21,6 +21,7 @@ const boardRoutes = [
 }));
 import { BoardDetail } from './board-detail';
 import { environment } from '../../environments/environment';
+import { Confirm } from '../layout/confirm';
 
 describe('BoardDetail', () => {
   let http: HttpTestingController;
@@ -60,12 +61,12 @@ describe('BoardDetail', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Grace');
   });
 
-  it('deletes only the board after confirmation and goes back to the list', () => {
+  it('deletes only the board after confirmation and goes back to the list', async () => {
     const fixture = create();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
 
-    fixture.componentInstance.deleteBoard();
+    await fixture.componentInstance.deleteBoard();
 
     const req = http.expectOne(`${base}/api/boards/3`);
     expect(req.request.method).toBe('DELETE');
@@ -74,11 +75,11 @@ describe('BoardDetail', () => {
     http.expectNone((r) => r.method === 'DELETE' && r.url.includes('/api/notes'));
   });
 
-  it('does nothing when deletion is not confirmed', () => {
+  it('does nothing when deletion is not confirmed', async () => {
     const fixture = create();
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
 
-    fixture.componentInstance.deleteBoard();
+    await fixture.componentInstance.deleteBoard();
 
     http.expectNone((r) => r.method === 'DELETE');
   });

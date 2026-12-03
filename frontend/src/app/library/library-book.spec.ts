@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { LibraryBookPage, backLink } from './library-book';
 import { environment } from '../../environments/environment';
+import { Confirm } from '../layout/confirm';
 
 describe('LibraryBookPage', () => {
   let http: HttpTestingController;
@@ -71,7 +72,8 @@ describe('LibraryBookPage', () => {
   }
 
   it('shows the book', () => {
-    const el = create().nativeElement as HTMLElement;
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
     const text = (el.textContent ?? '').replace(/\s+/g, ' ');
     const facts = [...el.querySelectorAll('.facts > div')].map((d) =>
       [d.querySelector('dt')?.textContent?.trim(), d.querySelector('dd')?.textContent?.trim()].join(
@@ -80,13 +82,13 @@ describe('LibraryBookPage', () => {
     );
     expect(text).toContain('Mere Christianity');
     expect(text).toContain('C.S. Lewis');
-    const status = el.querySelector<HTMLSelectElement>('.status-select select')!;
-    expect(status.value).toBe('reading');
-    expect([...status.options].map((o) => o.text.trim())).toEqual([
-      'Reading',
-      'Want to read',
-      'Finished',
-    ]);
+    const status = el.querySelector<HTMLButtonElement>('.status-select .select-trigger')!;
+    expect(status.textContent?.trim()).toBe('Reading');
+    status.click();
+    fixture.detectChanges();
+    expect(
+      [...el.querySelectorAll('.status-select [role=option]')].map((o) => o.textContent?.trim()),
+    ).toEqual(['Reading', 'Want to read', 'Finished']);
     expect(facts).toEqual(['Published 1952', 'Publisher HarperOne', 'Category Religion']);
     expect(text).toContain('About this book');
     expect(text).toContain('On what Christians have always believed.');
@@ -218,12 +220,15 @@ describe('LibraryBookPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/library/boards', '40']);
   });
 
-  it('removes the book after confirmation', () => {
+  it('removes the book after confirmation', async () => {
     const page = create().componentInstance;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(true);
 
-    page.remove();
+    await page.remove();
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({ confirmLabel: 'Remove', danger: true }),
+    );
     const req = http.expectOne(`${base}/api/library/books/5`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null);

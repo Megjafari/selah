@@ -22,6 +22,8 @@ import { StarRating } from './star-rating';
 import { Chevron } from '../layout/chevron';
 import { BookSheet } from './book-sheet';
 import { Shelf } from './shelf';
+import { SelectMenu, SelectOption } from '../layout/select-menu';
+import { Confirm } from '../layout/confirm';
 
 // One book in the library: status, rating, its notes and a way to its canvas.
 // Pages that open a book and want Back to return to them; anything else
@@ -48,11 +50,13 @@ export function backLink(state: unknown): { link: string; label: string } {
     Chevron,
     BookSheet,
     Shelf,
+    SelectMenu,
   ],
   templateUrl: './library-book.html',
   styleUrl: './library-book.css',
 })
 export class LibraryBookPage implements OnInit {
+  private confirm = inject(Confirm);
   private api = inject(LibraryApi);
   private notesApi = inject(NotesApi);
   private route = inject(ActivatedRoute);
@@ -65,6 +69,10 @@ export class LibraryBookPage implements OnInit {
 
   readonly STATUSES = STATUSES;
   readonly STATUS_LABEL = STATUS_LABEL;
+  readonly statusOptions: SelectOption[] = STATUSES.map((s) => ({
+    value: s,
+    label: STATUS_LABEL[s],
+  }));
 
   bookId = signal(0);
   book = signal<Book | null>(null);
@@ -276,13 +284,17 @@ export class LibraryBookPage implements OnInit {
     });
   }
 
-  remove() {
+  async remove() {
     const book = this.book();
     if (!book) return;
     const notes = book.noteCount > 0 ? ' Its notes are kept and stay under Library > Notes.' : '';
-    if (!confirm(`Remove "${book.title}" from your library? Its canvas is deleted.${notes}`)) {
-      return;
-    }
+    const ok = await this.confirm.ask({
+      title: `Remove "${book.title}" from your library?`,
+      message: `Its canvas is deleted.${notes}`,
+      confirmLabel: 'Remove',
+      danger: true,
+    });
+    if (!ok) return;
 
     this.api.deleteBook(book.id).subscribe({
       next: () => this.router.navigate(['/library/books']),
@@ -297,8 +309,16 @@ export class LibraryBookPage implements OnInit {
     this.refreshCount();
   }
 
-  deleteNote(note: Note) {
-    if (!confirm('Delete this note everywhere? This cannot be undone.')) return;
+  async deleteNote(note: Note) {
+    if (
+      !(await this.confirm.ask({
+        title: 'Delete this note?',
+        message: 'It is deleted everywhere it appears. This cannot be undone.',
+        confirmLabel: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
     this.notesApi.deleteNote(note.id).subscribe(() => {
       this.loadNotes();
       this.refreshCount();

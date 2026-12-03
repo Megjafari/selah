@@ -16,10 +16,19 @@ import { NavIcon } from './layout/nav-icon';
 import { Logo } from './brand/logo';
 import { Theme } from './layout/theme';
 import { SETTINGS_ITEM, SPACE_ITEMS, WORKSPACES } from './layout/workspaces';
+import { ConfirmDialog } from './layout/confirm';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NavIcon, NgTemplateOutlet, Logo],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    NavIcon,
+    NgTemplateOutlet,
+    Logo,
+    ConfirmDialog,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

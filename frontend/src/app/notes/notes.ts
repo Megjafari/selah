@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal, computed } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { of, catchError } from 'rxjs';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -8,14 +8,17 @@ import { Board, Note, NoteKind, NoteQuery, NotesApi, boardsForNote } from './not
 import { LibraryApi, LibraryBook } from '../library/library-api';
 import { NoteCard } from './note-card';
 import { NoteEditor } from './note-editor';
+import { Confirm } from '../layout/confirm';
+import { SelectMenu, SelectOption } from '../layout/select-menu';
 
 @Component({
   selector: 'app-notes',
-  imports: [NoteCard, NoteEditor, RouterLink, NotesSwitch, EmptyState],
+  imports: [NoteCard, NoteEditor, RouterLink, NotesSwitch, EmptyState, SelectMenu],
   templateUrl: './notes.html',
   styleUrl: './notes.css',
 })
 export class Notes implements OnInit, OnDestroy {
+  private confirm = inject(Confirm);
   private api = inject(NotesApi);
   private library = inject(LibraryApi);
   private route = inject(ActivatedRoute);
@@ -34,6 +37,20 @@ export class Notes implements OnInit, OnDestroy {
   boardId = signal<number | null>(null);
   libraryBookId = signal<number | null>(null);
   libraryBooks = signal<LibraryBook[]>([]);
+
+  readonly kindOptions: SelectOption[] = [
+    { value: '', label: 'All types' },
+    { value: 'reflection', label: 'Reflections' },
+    { value: 'quote', label: 'Quotes' },
+  ];
+  bookOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All books' },
+    ...this.libraryBooks().map((b) => ({ value: String(b.id), label: b.title })),
+  ]);
+  boardOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All boards' },
+    ...this.boards().map((b) => ({ value: String(b.id), label: b.name })),
+  ]);
 
   creating = signal(false);
   editingId = signal<number | null>(null);
@@ -135,8 +152,16 @@ export class Notes implements OnInit, OnDestroy {
     this.loadBoards();
   }
 
-  deleteNote(note: Note) {
-    if (!confirm('Delete this note? This cannot be undone.')) return;
+  async deleteNote(note: Note) {
+    if (
+      !(await this.confirm.ask({
+        title: 'Delete this note?',
+        message: 'It is deleted everywhere it appears. This cannot be undone.',
+        confirmLabel: 'Delete',
+        danger: true,
+      }))
+    )
+      return;
 
     this.api.deleteNote(note.id).subscribe({
       next: () => this.notes.update((notes) => notes.filter((n) => n.id !== note.id)),
