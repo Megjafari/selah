@@ -132,6 +132,28 @@ describe('Bookshelf', () => {
     expect(navigate).toHaveBeenCalledWith(['/library/books', 7], { state: { from: 'overview' } });
   });
 
+  it('lays the last two or three books of a full shelf in a pile', () => {
+    const many = Array.from({ length: 14 }, (_, i) => book(i + 1, `Book ${i + 1}`, 'wantToRead'));
+    const { shelf } = create(many);
+
+    const up = shelf('wantToRead');
+    const standing = up.querySelectorAll('.slot .book').length;
+    const pile = [...up.querySelectorAll('.pile .book')].map((b) =>
+      b.getAttribute('aria-label')!.replace(' by Some Author', ''),
+    );
+    expect(pile.length === 2 || pile.length === 3).toBe(true);
+    expect(standing + pile.length).toBe(14);
+    expect(pile.sort()).toEqual(
+      many
+        .slice(-pile.length)
+        .map((b) => b.title)
+        .sort(),
+    );
+    expect(up.querySelector('.plaque')!.textContent).toContain('14');
+    // A short shelf has none.
+    expect(shelf('reading').querySelector('.pile')).toBeNull();
+  });
+
   it('opens the book when its spine is clicked', () => {
     const { root } = create([book(7, 'Orthodoxy', 'reading')]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

@@ -90,6 +90,92 @@
       0 0 / 100% var(--row) repeat-y;
 }
 
+/* ---- Not too neat ---- */
+/* Leaning back against its neighbour: it turns on its bottom right corner
+   and slides over so its top rests on the neighbour's. */
+.book.leaning {
+  transform-origin: right bottom;
+  transform: translateX(calc(var(--bh) * sin(var(--lean) * -1))) rotate(var(--lean));
+}
+
+/* A little crooked in a full row */
+.book.crooked {
+  transform-origin: center bottom;
+  transform: rotate(var(--lean));
+}
+
+.book.leaning,
+.book.crooked {
+  transition: transform 250ms ease;
+}
+
+/* Straight while it is pointed at, carried or opened */
+@media (hover: hover) {
+  .book.leaning:hover,
+  .book.crooked:hover {
+    transform: none;
+  }
+}
+
+.book.dragging,
+.book.opening {
+  transition: none;
+}
+
+.book.leaning.opening,
+.book.crooked.opening {
+  transform: none;
+}
+
+/* A few books laid flat at the end of a full shelf */
+.pile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  height: var(--row);
+  margin-left: 0.5em;
+  padding-bottom: calc(var(--plank) - var(--lip) * 0.55);
+}
+
+.flat {
+  --bh: calc(var(--avail) * var(--h, 0.92));
+
+  position: relative;
+  width: var(--bh);
+  height: calc(var(--w) * 0.0625em);
+  margin-left: var(--nudge, 0);
+}
+
+/* The book lies on its side, its spine towards you, head to the left */
+.flat .book {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: left top;
+  transform: translateY(calc(var(--w) * 0.0625em)) rotate(-90deg);
+}
+
+/* Its shadow lies along the plank under it, not under a standing book */
+.flat .book::before {
+  display: none;
+}
+
+.flat:first-child {
+  filter: drop-shadow(0 0.2em 0.15em rgb(0 0 0 / 0.25));
+}
+
+/* Pointed at, it slides out a little towards you instead of lifting */
+@media (hover: hover) {
+  .flat .book:not(.opening):hover .book-body {
+    transform: translateX(0.25em);
+  }
+}
+
+.flat .book:not(.opening):focus-visible .book-body {
+  transform: translateX(0.25em);
+}
+
 /* Where a book dragged along its own shelf would go: a mark in the gap */
 .slot {
   position: relative;

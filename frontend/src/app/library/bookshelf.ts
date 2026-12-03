@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { Chevron } from '../layout/chevron';
 import { BookCover } from './book-cover';
@@ -84,6 +85,9 @@ const SHELVES: ShelfDef[] = [
 
 // How long the book takes to turn its cover to you before the page opens.
 const OPEN_MS = 460;
+// A shelf with this many books has a few of its last ones laid flat in a pile.
+const PILE_FROM = 14;
+
 // Taking a book off the shelf and putting it back.
 const LIFT_MS = 750;
 const PUT_BACK_MS = 550;
@@ -97,7 +101,7 @@ const COVER_WAIT_MS = 900;
 // a book off the shelf and shows its cover, to open it or put it back.
 @Component({
   selector: 'app-bookshelf',
-  imports: [RouterLink, BookCover, Chevron, ShelfPlant],
+  imports: [RouterLink, NgTemplateOutlet, BookCover, Chevron, ShelfPlant],
   templateUrl: './bookshelf.html',
   styleUrl: './bookshelf.css',
 })
@@ -119,11 +123,51 @@ export class Bookshelf {
     // Plants stand at the end of a shelf's last row only when the books
     // leave room for them; check after every change and when the page
     // is resized.
-    afterEveryRender(() => this.placePlants());
+    afterEveryRender(() => this.arrange());
     if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => this.placePlants());
+      const observer = new ResizeObserver(() => this.arrange());
       observer.observe(this.host.nativeElement);
       inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+  }
+
+  private arrange() {
+    this.placePlants();
+    this.leanBooks();
+  }
+
+  // Not every book stands straight. Where a shelf's last row has room, its
+  // last book leans back against its neighbour; here and there a book in a
+  // full row stands a little crooked. Which ones and how much comes from the
+  // book's id, so a book leans the same way every time.
+  private leanBooks() {
+    for (const rows of this.host.nativeElement.querySelectorAll<HTMLElement>('.rows')) {
+      const slots = [...rows.querySelectorAll<HTMLElement>(':scope > .slot')];
+      const plant = rows.querySelector<HTMLElement>(':scope > .plant:not(.no-room)');
+      const hasPile = rows.querySelector(':scope > .pile') !== null;
+      const right = rows.getBoundingClientRect().right - (plant ? plant.offsetWidth * 1.8 : 0);
+      slots.forEach((slot, i) => {
+        const book = slot.querySelector<HTMLElement>('.book');
+        if (!book) return;
+        const id = Number(slot.dataset['id']);
+        const r = slot.getBoundingClientRect();
+        const next = slots[i + 1]?.getBoundingClientRect();
+        const prev = slots[i - 1]?.getBoundingClientRect();
+        const endOfRow = !next || next.top > r.top + 1;
+        const startOfRow = !prev || prev.top < r.top - 1;
+        let lean = 0;
+        if (endOfRow && i === slots.length - 1 && !hasPile && !startOfRow) {
+          // Leans left against its neighbour, if it has the room to.
+          const angle = 4 + (hash(id) % 4);
+          const needed = book.offsetHeight * Math.sin((angle * Math.PI) / 180) + 4;
+          if (hash(id) % 3 !== 0 && right - r.right >= needed) lean = -angle;
+        } else if (!endOfRow && !startOfRow && hash(id) % 9 === 0) {
+          lean = hash(id) % 2 ? 1.2 : -1.2;
+        }
+        book.classList.toggle('leaning', lean < -2);
+        book.classList.toggle('crooked', lean !== 0 && lean >= -2);
+        book.style.setProperty('--lean', `${lean}deg`);
+      });
     }
   }
 
@@ -175,6 +219,34 @@ export class Bookshelf {
 
   booksOn(status: ReadingStatus): LibraryBook[] {
     return this.byShelf().get(status) ?? [];
+  }
+
+  // On a full shelf its last two or three books lie in a pile at the end;
+  // the rest stand.
+  private piles = computed(() => {
+    const map = new Map<ReadingStatus, LibraryBook[]>();
+    for (const shelf of SHELVES) {
+      const books = this.booksOn(shelf.status);
+      const count = books.length >= PILE_FROM ? 2 + (hash(books.length) % 2) : 0;
+      map.set(shelf.status, count ? books.slice(-count) : []);
+    }
+    return map;
+  });
+
+  standingOn(status: ReadingStatus): LibraryBook[] {
+    const books = this.booksOn(status);
+    return books.slice(0, books.length - this.pileOn(status).length);
+  }
+
+  // Longest at the bottom of the pile.
+  pileOn(status: ReadingStatus): LibraryBook[] {
+    const pile = this.piles().get(status) ?? [];
+    return [...pile].sort((a, b) => spineHeight(a) - spineHeight(b));
+  }
+
+  // How far a book in the pile sticks out from the one under it.
+  nudge(book: LibraryBook): string {
+    return `${(hash(book.id) % 5) * 0.12}em`;
   }
 
   spine(book: LibraryBook) {
@@ -335,7 +407,11 @@ export class Bookshelf {
       p.dragging = true;
       this.draggingId.set(p.book.id);
     }
-    p.el.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.max(-8, Math.min(8, dx / 30))}deg)`;
+    // A book from the pile stays on its side while it is carried.
+    const flat = p.el.closest('.flat')
+      ? ' translateY(calc(var(--w) * 0.0625em)) rotate(-90deg)'
+      : '';
+    p.el.style.transform = `translate(${dx}px, ${dy}px)${flat} rotate(${Math.max(-8, Math.min(8, dx / 30))}deg)`;
     const target = shelfAt(event.clientX, event.clientY, p.el);
     // Along its own shelf it goes to another place there; elsewhere it
     // goes to that shelf.
@@ -452,6 +528,11 @@ function fromShelf(book: HTMLElement, cover: HTMLElement): string {
   const dy = a.top + a.height / 2 - (b.top + b.height / 2);
   const scale = a.height / b.height;
   return `translate(${dx}px, ${dy}px) scale(${scale}) perspective(60em) rotateY(-80deg)`;
+}
+
+// A small, stable number from an id, for choices that should look random.
+function hash(n: number): number {
+  return Math.imul(n ^ 0x5bd1e995, 2654435761) >>> 16;
 }
 
 function wait(ms: number): Promise<void> {
