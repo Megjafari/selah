@@ -29,6 +29,17 @@ const HEART =
 
 // Leaves over the pot's rim (the pot stands on the plank at y = 62).
 const CROWN: Leaf[] = [
+  // Back layer, standing up behind the others
+  { x: 34, y: 30, r: -50, s: 1.15, tone: 'dark' },
+  { x: 66, y: 30, r: 55, s: 1.15, tone: 'dark' },
+  { x: 42, y: 26, r: -20, s: 1.2, tone: 'mid' },
+  { x: 58, y: 26, r: 25, s: 1.2, tone: 'dark' },
+  { x: 50, y: 24, r: -3, s: 1.15, tone: 'mid' },
+  { x: 26, y: 36, r: -85, s: 1.05, tone: 'mid' },
+  { x: 74, y: 36, r: 88, s: 1.05, tone: 'mid' },
+  { x: 20, y: 42, r: -120, s: 0.9, tone: 'dark' },
+  { x: 80, y: 42, r: 125, s: 0.9, tone: 'dark' },
+  // Front
   { x: 30, y: 34, r: -70, s: 1.1, tone: 'dark' },
   { x: 70, y: 34, r: 70, s: 1.1, tone: 'dark' },
   { x: 38, y: 30, r: -35, s: 1.25, tone: 'mid' },
@@ -38,6 +49,12 @@ const CROWN: Leaf[] = [
   { x: 57, y: 31, r: 18, s: 1, tone: 'dark' },
   { x: 24, y: 40, r: -110, s: 0.95, tone: 'mid' },
   { x: 76, y: 40, r: 115, s: 0.95, tone: 'light' },
+  { x: 36, y: 33, r: -60, s: 0.95, tone: 'light' },
+  { x: 64, y: 33, r: 62, s: 0.95, tone: 'mid' },
+  { x: 47, y: 34, r: -28, s: 0.9, tone: 'dark' },
+  { x: 54, y: 34, r: 30, s: 0.9, tone: 'light' },
+  { x: 30, y: 40, r: -100, s: 0.85, tone: 'light' },
+  { x: 70, y: 40, r: 102, s: 0.85, tone: 'dark' },
 ];
 
 // Leaves along the vines that hang over the plank.
@@ -52,6 +69,23 @@ const HANGING: Leaf[] = [
   { x: 79, y: 102, r: 160, s: 0.75, tone: 'dark' },
   { x: 36, y: 76, r: -165, s: 0.75, tone: 'dark' },
   { x: 40, y: 94, r: 170, s: 0.7, tone: 'light' },
+  // More along the vines
+  { x: 26, y: 50, r: -120, s: 0.95, tone: 'dark' },
+  { x: 19, y: 68, r: -145, s: 0.85, tone: 'mid' },
+  { x: 21, y: 88, r: 155, s: 0.8, tone: 'light' },
+  { x: 15, y: 106, r: -155, s: 0.75, tone: 'dark' },
+  { x: 16, y: 124, r: 160, s: 0.7, tone: 'mid' },
+  { x: 74, y: 52, r: 120, s: 0.95, tone: 'dark' },
+  { x: 82, y: 70, r: 145, s: 0.85, tone: 'mid' },
+  { x: 85, y: 92, r: -155, s: 0.8, tone: 'light' },
+  { x: 80, y: 110, r: 165, s: 0.7, tone: 'mid' },
+  { x: 38, y: 64, r: -150, s: 0.8, tone: 'light' },
+  { x: 39, y: 86, r: 160, s: 0.7, tone: 'mid' },
+  // The fourth vine
+  { x: 60, y: 66, r: 150, s: 0.8, tone: 'mid' },
+  { x: 63, y: 82, r: -160, s: 0.75, tone: 'light' },
+  { x: 61, y: 98, r: 165, s: 0.7, tone: 'dark' },
+  { x: 64, y: 112, r: -170, s: 0.65, tone: 'mid' },
 ];
 
 // A house plant on a shelf of the overview's bookcase, only for looks.
@@ -111,6 +145,7 @@ const HANGING: Leaf[] = [
         <path class="vine" d="M30 52 C 20 62, 14 76, 18 92 C 21 106, 13 120, 16 140" />
         <path class="vine" d="M70 52 C 82 64, 86 78, 81 94 C 78 102, 80 108, 81 112" />
         <path class="vine" d="M42 58 C 36 70, 40 82, 38 98" />
+        <path class="vine" d="M58 58 C 64 70, 60 84, 63 98 C 65 106, 62 110, 64 114" />
         @for (leaf of hanging; track $index) {
           <g [attr.transform]="place(leaf)">
             <path [attr.d]="heart" [attr.fill]="url(leaf.tone)" />
