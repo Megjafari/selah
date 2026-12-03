@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { LibraryBookPage } from './library-book';
+import { LibraryBookPage, backLink } from './library-book';
 import { environment } from '../../environments/environment';
 
 describe('LibraryBookPage', () => {
@@ -205,5 +205,18 @@ describe('LibraryBookPage', () => {
     req.flush(null);
 
     expect(navigate).toHaveBeenCalledWith(['/library/books']);
+  });
+});
+
+describe('backLink', () => {
+  it('goes back to the overview when the book was opened from there', () => {
+    expect(backLink({ from: 'overview' })).toEqual({ link: '/library', label: 'Overview' });
+  });
+
+  it('goes back to Books otherwise', () => {
+    const books = { link: '/library/books', label: 'Books' };
+    expect(backLink(null)).toEqual(books);
+    expect(backLink({ navigationId: 3 })).toEqual(books);
+    expect(backLink({ from: 'https://example.com' })).toEqual(books);
   });
 });

@@ -1,6 +1,6 @@
 <div class="space-y-6">
   <div>
-    <a routerLink="/library/books" class="link-back"><app-chevron dir="left" />Books</a>
+    <a [routerLink]="back.link" class="link-back"><app-chevron dir="left" />{{ back.label }}</a>
   </div>
 
   @if (notFound()) {
