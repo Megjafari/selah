@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Chevron } from '../layout/chevron';
@@ -30,6 +31,15 @@ interface ShelfDef {
   seeAll: boolean;
   // A house plant at the end of the shelf, where there is room for it.
   plant?: PlantKind;
+}
+
+// A book taken off the shelf with a right-click, its cover turned to you.
+interface Lifted {
+  book: LibraryBook;
+  // The book on the shelf, where it flies from and back to.
+  el: HTMLElement;
+  // Named for the view transition into the book's page.
+  opening: boolean;
 }
 
 interface Press {
@@ -60,12 +70,16 @@ const SHELVES: ShelfDef[] = [
 
 // How long the book takes to turn its cover to you before the page opens.
 const OPEN_MS = 460;
+// Taking a book off the shelf and putting it back.
+const LIFT_MS = 750;
+const PUT_BACK_MS = 550;
 const COVER_WAIT_MS = 900;
 
 // The Library overview as a bookcase: one shelf per reading status, books
 // standing with their spines out. Hovering pulls a book out a little,
 // clicking turns it to show the cover and opens it, and with a mouse a book
-// can be dragged to another shelf to change its status.
+// can be dragged to another shelf to change its status. A right-click takes
+// a book off the shelf and shows its cover, to open it or put it back.
 @Component({
   selector: 'app-bookshelf',
   imports: [RouterLink, BookCover, Chevron, ShelfPlant],
@@ -83,6 +97,7 @@ export class Bookshelf {
   private transition = inject(ShelfTransition);
   private colors = inject(SpineColors);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private liftBox = viewChild<ElementRef<HTMLElement>>('lift');
 
   constructor() {
     // Plants stand at the end of a shelf's last row only when the books
@@ -117,6 +132,9 @@ export class Bookshelf {
   dropTarget = signal<ReadingStatus | null>(null);
   // Books are named for a view transition only while one is dropped.
   settling = signal(false);
+
+  lifted = signal<Lifted | null>(null);
+  private putting = false;
 
   private press: Press | null = null;
   private swallowClick = false;
@@ -178,6 +196,93 @@ export class Bookshelf {
       this.transition.expect();
       go();
     });
+  }
+
+  // ---- Taking a book off the shelf (right-click) ----
+
+  lift(event: MouseEvent, book: LibraryBook) {
+    event.preventDefault();
+    if (this.lifted() || this.openingId() !== null || this.draggingId() !== null) return;
+    const el = event.currentTarget as HTMLElement;
+    this.lifted.set({ book, el, opening: false });
+    this.appRef.tick();
+    const box = this.liftBox()?.nativeElement;
+    if (!box) return;
+    box.querySelector<HTMLElement>('.lift-open')?.focus();
+    if (reducedMotion() || typeof box.animate !== 'function') return;
+    // The cover comes out of the spine on the shelf and turns to you.
+    const cover = box.querySelector<HTMLElement>('.lift-cover')!;
+    cover.animate(
+      [
+        { transform: fromShelf(el, cover), opacity: 0.6 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: LIFT_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    );
+    box
+      .querySelector('.lift-info')
+      ?.animate([{ opacity: 0, transform: 'translateY(0.5rem)' }, { opacity: 1 }], {
+        duration: LIFT_MS,
+        delay: LIFT_MS * 0.5,
+        easing: 'ease-out',
+        fill: 'backwards',
+      });
+  }
+
+  putBack() {
+    const l = this.lifted();
+    if (!l || this.putting) return;
+    const done = () => {
+      if (this.lifted() !== l) return;
+      this.putting = false;
+      this.lifted.set(null);
+      l.el.focus({ preventScroll: true });
+    };
+    const box = this.liftBox()?.nativeElement;
+    const cover = box?.querySelector<HTMLElement>('.lift-cover');
+    if (!cover || reducedMotion() || typeof cover.animate !== 'function') return done();
+    this.putting = true;
+    box!.classList.add('leaving');
+    box!.previousElementSibling?.classList.add('leaving');
+    cover
+      .animate([{ transform: 'none' }, { transform: fromShelf(l.el, cover), opacity: 0.4 }], {
+        duration: PUT_BACK_MS,
+        easing: 'cubic-bezier(0.45, 0, 0.55, 1)',
+        fill: 'forwards',
+      })
+      .finished.then(done, done);
+    // In case the animation never runs (a page in the background).
+    setTimeout(done, PUT_BACK_MS + 150);
+  }
+
+  openLifted() {
+    const l = this.lifted();
+    if (!l || this.putting) return;
+    const go = () =>
+      this.router.navigate(['/library/books', l.book.id], { state: { from: 'overview' } });
+    if (reducedMotion() || typeof document.startViewTransition !== 'function') {
+      go();
+      return;
+    }
+    // The cover flies from here into its place on the book's page.
+    this.lifted.set({ ...l, opening: true });
+    this.appRef.tick();
+    this.transition.expect();
+    go();
+  }
+
+  onLiftKey(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.putBack();
+    } else if (event.key === 'Tab') {
+      // Keep Tab between Open and the X.
+      const buttons = [...(this.liftBox()?.nativeElement.querySelectorAll('button') ?? [])];
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const next = (at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+      event.preventDefault();
+      buttons[next]?.focus();
+    }
   }
 
   // ---- Dragging to another shelf (mouse only) ----
@@ -257,6 +362,18 @@ function shelfAt(x: number, y: number, dragged: HTMLElement): ReadingStatus | nu
     if (shelf) return shelf.getAttribute('data-shelf') as ReadingStatus;
   }
   return null;
+}
+
+// A transform that puts `cover` (where it rests) over the spine `book` on
+// the shelf, turned side-on, the way it was standing.
+function fromShelf(book: HTMLElement, cover: HTMLElement): string {
+  const a = book.getBoundingClientRect();
+  const b = cover.getBoundingClientRect();
+  if (!b.width || !b.height) return 'none';
+  const dx = a.left + a.width / 2 - (b.left + b.width / 2);
+  const dy = a.top + a.height / 2 - (b.top + b.height / 2);
+  const scale = a.height / b.height;
+  return `translate(${dx}px, ${dy}px) scale(${scale}) perspective(60em) rotateY(-80deg)`;
 }
 
 function wait(ms: number): Promise<void> {

@@ -11,6 +11,7 @@
   --wood: color-mix(in srgb, #8b6a47 84%, var(--color-bg));
   --wood-light: color-mix(in srgb, #b8956d 84%, var(--color-bg));
   --wood-dark: color-mix(in srgb, #5e432b 86%, var(--color-bg));
+  --wood-top: color-mix(in srgb, #d9bb92 80%, var(--color-bg));
 
   position: relative;
 }
@@ -42,6 +43,8 @@
 .case {
   --row: 11em;
   --plank: 1.1em;
+  /* The plank's top, seen from a little above: the books stand on it. */
+  --lip: 0.45em;
   /* Just a sliver of air above the tallest book; a hovered book lifts
      over the plank above. */
   --pad: 0.3em;
@@ -70,11 +73,17 @@
   background:
     /* The shadow the plank above casts on the wall */
     linear-gradient(to bottom, rgb(0 0 0 / 0.14), transparent 0.9em) 0 0 / 100% var(--row) repeat-y,
+    /* The plank: its top going back into the shade, a lit front edge,
+       then the front face */
     linear-gradient(
         to bottom,
         transparent calc(var(--row) - var(--plank)),
-        var(--wood-light) calc(var(--row) - var(--plank)),
-        var(--wood) calc(var(--row) - var(--plank) + 3px),
+        var(--wood-dark) calc(var(--row) - var(--plank)),
+        var(--wood) calc(var(--row) - var(--plank) + var(--lip) * 0.6),
+        var(--wood-light) calc(var(--row) - var(--plank) + var(--lip)),
+        var(--wood-top) calc(var(--row) - var(--plank) + var(--lip)),
+        var(--wood-top) calc(var(--row) - var(--plank) + var(--lip) + 1px),
+        var(--wood) calc(var(--row) - var(--plank) + var(--lip) + 3px),
         var(--wood) calc(var(--row) - 4px),
         var(--wood-dark) var(--row)
       )
@@ -163,7 +172,7 @@
 .plant {
   position: absolute;
   right: calc(var(--pad) + 0.8em);
-  bottom: var(--plank);
+  bottom: calc(var(--plank) - var(--lip) * 0.6);
   z-index: 2;
   pointer-events: none;
 }
@@ -182,7 +191,7 @@
   display: flex;
   align-items: flex-end;
   height: var(--row);
-  padding-bottom: var(--plank);
+  padding-bottom: calc(var(--plank) - var(--lip) * 0.55);
 }
 
 .shelf-empty {
@@ -206,6 +215,19 @@
 }
 
 /* ---- A book ---- */
+/* Its shadow on the plank, staying put when the book is pulled out. */
+.book::before {
+  content: '';
+  position: absolute;
+  left: -0.15em;
+  right: -0.35em;
+  bottom: -0.2em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.4), transparent);
+  pointer-events: none;
+}
+
 .book {
   /* Height of this book. */
   --bh: calc(var(--avail) * var(--h, 0.92));
@@ -244,17 +266,29 @@
   color: var(--ink);
   background-color: var(--spine);
   /* Rounded spine: darker at the edges, a soft highlight off-centre. */
-  background-image: linear-gradient(
-    90deg,
-    rgb(0 0 0 / 0.3),
-    rgb(255 255 255 / 0.14) 20%,
-    rgb(255 255 255 / 0) 42%,
-    rgb(0 0 0 / 0.06) 78%,
-    rgb(0 0 0 / 0.32)
-  );
+  background-image:
+    /* Light from above: the head a little brighter, the foot in shade */
+    linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.1),
+      transparent 12%,
+      transparent 88%,
+      rgb(0 0 0 / 0.14)
+    ),
+    /* Rounded spine: darker at the edges, a soft highlight off-centre */
+    linear-gradient(
+        90deg,
+        rgb(0 0 0 / 0.38),
+        rgb(0 0 0 / 0.08) 9%,
+        rgb(255 255 255 / 0.2) 24%,
+        rgb(255 255 255 / 0) 46%,
+        rgb(0 0 0 / 0.08) 76%,
+        rgb(0 0 0 / 0.4)
+      );
   box-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.1),
-    0 2px 3px rgb(0 0 0 / 0.18);
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    /* On the wall behind, to the right of the book */ 3px 0 4px -1px rgb(0 0 0 / 0.28);
   backface-visibility: hidden;
   transition:
     background-color 400ms ease,
@@ -388,6 +422,160 @@
 .is-dragging,
 .is-dragging .book {
   cursor: grabbing;
+}
+
+/* ---- Taken off the shelf (right-click) ---- */
+/* Its place on the shelf stays empty while it is out. */
+.book.lifted .book-body {
+  visibility: hidden;
+}
+
+.lift-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(0 0 0 / 0.4);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: lift-fade 450ms ease;
+}
+
+.lift {
+  position: fixed;
+  inset: 0;
+  z-index: 81;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem;
+  padding: 1.5rem;
+  pointer-events: none;
+}
+
+.lift-cover {
+  position: relative;
+  width: min(16em, 60vw, 38vh);
+  aspect-ratio: 2 / 3;
+  border-radius: 3px 6px 6px 3px;
+  overflow: visible;
+  background: var(--color-surface);
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 0.45),
+    0 4px 12px rgb(0 0 0 / 0.25);
+  pointer-events: auto;
+  will-change: transform;
+}
+
+.lift-cover > app-book-cover {
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* The hinge along the left edge, like a hardback */
+.lift-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.25),
+    rgb(255 255 255 / 0.12) 3%,
+    transparent 7%,
+    rgb(0 0 0 / 0.08) 8%,
+    transparent 10%
+  );
+  pointer-events: none;
+}
+
+.lift-close {
+  position: absolute;
+  z-index: 1;
+  top: -0.9rem;
+  right: -0.9rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 4px 12px rgb(0 0 0 / 0.25);
+  transition: transform 150ms ease;
+}
+
+.lift-close:hover {
+  transform: scale(1.06);
+}
+
+.lift-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* About as wide as the cover, and quiet next to it */
+  max-width: min(19rem, 90vw);
+  padding: 0.55rem 0.9rem 0.7rem;
+  border-radius: 0.75rem;
+  text-align: center;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+
+.lift-title {
+  font-family: var(--font-serif);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.lift-author {
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.lift-open {
+  margin-top: 0.5rem;
+  height: 1.875rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  transition: filter 150ms ease;
+}
+
+.lift-open:hover {
+  filter: brightness(1.06);
+}
+
+.lift-open:focus-visible,
+.lift-close:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.lift.leaving .lift-info,
+.lift-backdrop.leaving {
+  opacity: 0;
+  transition: opacity 350ms ease;
+}
+
+@keyframes lift-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

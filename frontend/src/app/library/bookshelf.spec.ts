@@ -93,6 +93,45 @@ describe('Bookshelf', () => {
     expect(shelf('reading').querySelector('li.plant')!.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('takes a book off the shelf on right-click, to open it or put it back', () => {
+    const { fixture, root } = create([book(7, 'Orthodoxy', 'reading')]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const spine = root.querySelector('.book') as HTMLElement;
+
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    spine.dispatchEvent(menu);
+    fixture.detectChanges();
+
+    expect(menu.defaultPrevented).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(spine.classList).toContain('lifted');
+    const lift = root.querySelector('.lift')!;
+    expect(lift.getAttribute('aria-label')).toBe('Orthodoxy');
+    expect(document.activeElement).toBe(lift.querySelector('.lift-open'));
+
+    // X puts it back on the shelf.
+    (root.querySelector('.lift-close') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('.lift')).toBeNull();
+    expect(spine.classList).not.toContain('lifted');
+    expect(document.activeElement).toBe(spine);
+
+    // Taken out again, Escape puts it back too.
+    spine.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    (root.querySelector('.lift') as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(root.querySelector('.lift')).toBeNull();
+
+    // Open book goes to its page.
+    spine.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    (root.querySelector('.lift-open') as HTMLElement).click();
+    expect(navigate).toHaveBeenCalledWith(['/library/books', 7], { state: { from: 'overview' } });
+  });
+
   it('opens the book when its spine is clicked', () => {
     const { root } = create([book(7, 'Orthodoxy', 'reading')]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

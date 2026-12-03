@@ -2,86 +2,158 @@ import { Component, input } from '@angular/core';
 
 export type PlantKind = 'pot' | 'trailing';
 
+interface Leaf {
+  x: number;
+  y: number;
+  // Turn in degrees (0 points up) and size.
+  r: number;
+  s: number;
+  tone: 'dark' | 'mid' | 'light';
+}
+
+let nextId = 0;
+
+// A snake plant's leaves, rising from the soil at y = 80.
+const SNAKE_LEAVES = [
+  'M27 82 C 20 62, 9 38, 4 12 C 13 34, 24 58, 32 82 Z',
+  'M34 82 C 40 60, 50 40, 57 22 C 52 44, 42 64, 38 82 Z',
+  'M29 82 C 25 56, 24 28, 30 2 C 35 28, 36 56, 34 82 Z',
+  'M25 82 C 19 70, 12 60, 8 50 C 17 58, 25 68, 30 82 Z',
+  'M36 82 C 40 70, 46 62, 52 56 C 48 66, 42 74, 40 82 Z',
+  'M31 82 C 33 66, 38 46, 44 32 C 42 50, 38 66, 36 82 Z',
+];
+
+// A pothos leaf: heart-shaped, the stalk at 0,0 and the tip up.
+const HEART =
+  'M0 0 C -3 1, -7 -1, -6 -5 C -5 -9, -2 -12, 0 -15 C 2 -12, 5 -9, 6 -5 C 7 -1, 3 1, 0 0 Z';
+
+// Leaves over the pot's rim (the pot stands on the plank at y = 62).
+const CROWN: Leaf[] = [
+  { x: 30, y: 34, r: -70, s: 1.1, tone: 'dark' },
+  { x: 70, y: 34, r: 70, s: 1.1, tone: 'dark' },
+  { x: 38, y: 30, r: -35, s: 1.25, tone: 'mid' },
+  { x: 62, y: 30, r: 40, s: 1.2, tone: 'mid' },
+  { x: 50, y: 30, r: 5, s: 1.35, tone: 'light' },
+  { x: 44, y: 31, r: -12, s: 1.05, tone: 'light' },
+  { x: 57, y: 31, r: 18, s: 1, tone: 'dark' },
+  { x: 24, y: 40, r: -110, s: 0.95, tone: 'mid' },
+  { x: 76, y: 40, r: 115, s: 0.95, tone: 'light' },
+];
+
+// Leaves along the vines that hang over the plank.
+const HANGING: Leaf[] = [
+  { x: 22, y: 58, r: -140, s: 0.9, tone: 'mid' },
+  { x: 16, y: 78, r: 150, s: 0.85, tone: 'light' },
+  { x: 20, y: 98, r: -160, s: 0.8, tone: 'dark' },
+  { x: 14, y: 116, r: 165, s: 0.75, tone: 'mid' },
+  { x: 17, y: 134, r: -170, s: 0.7, tone: 'light' },
+  { x: 78, y: 60, r: 140, s: 0.9, tone: 'light' },
+  { x: 84, y: 82, r: -150, s: 0.85, tone: 'mid' },
+  { x: 79, y: 102, r: 160, s: 0.75, tone: 'dark' },
+  { x: 36, y: 76, r: -165, s: 0.75, tone: 'dark' },
+  { x: 40, y: 94, r: 170, s: 0.7, tone: 'light' },
+];
+
 // A house plant on a shelf of the overview's bookcase, only for looks.
-// Drawn in the app's own greens and a terracotta pot, mixed with the page
-// colour so it sits in both themes; sized in em, so it grows with the shelf.
-// pot: a snake plant standing on the plank.
+// Drawn in greens and a terracotta pot, shaded so they look round, and mixed
+// with the page colour so they sit in both themes; sized in em, so they grow
+// with the shelf.
+// pot: a snake plant standing on the plank, nearly as tall as the books.
 // trailing: a pothos whose vines hang down over the front of the plank.
 @Component({
   selector: 'app-shelf-plant',
   host: { 'aria-hidden': 'true', '[attr.data-kind]': 'kind()' },
   template: `
-    @if (kind() === 'pot') {
-      <svg viewBox="0 0 60 92" class="plant-svg">
-        <path class="leaf dark" d="M28 60 C 18 47, 10 31, 7 15 C 17 28, 25 43, 31 60 Z" />
-        <path class="leaf mid" d="M32 60 C 42 47, 50 33, 54 20 C 45 31, 36 45, 29 60 Z" />
-        <path class="leaf light" d="M30 60 C 23 41, 22 21, 27 2 C 32 21, 35 41, 31 60 Z" />
-        <path class="leaf dark" d="M30 60 C 26 50, 20 42, 15 36 C 23 41, 29 50, 32 60 Z" />
-        <path class="leaf mid" d="M31 60 C 36 50, 40 44, 45 40 C 41 47, 35 53, 33 60 Z" />
-        <path class="pot" d="M15 60 H45 L41.5 92 H18.5 Z" />
-        <rect class="rim" x="12" y="56" width="36" height="7" rx="1.5" />
-      </svg>
-    } @else {
-      <svg viewBox="0 0 80 100" class="plant-svg">
+    <svg [attr.viewBox]="kind() === 'pot' ? '0 0 60 120' : '0 0 100 150'" class="plant-svg">
+      <defs>
+        <!-- A round pot: shade at both sides, light from the left -->
+        <linearGradient [attr.id]="id + '-clay'" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" class="clay-shade" />
+          <stop offset="0.3" class="clay-lit" />
+          <stop offset="0.65" class="clay" />
+          <stop offset="1" class="clay-shade" />
+        </linearGradient>
+        <linearGradient [attr.id]="id + '-rim'" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" class="clay-shade" />
+          <stop offset="0.3" class="clay-lit" />
+          <stop offset="1" class="clay-shade" />
+        </linearGradient>
+        <!-- Leaves darker at the base -->
+        <linearGradient [attr.id]="id + '-snake'" x1="0" x2="0" y1="1" y2="0">
+          <stop offset="0" class="leaf-dark" />
+          <stop offset="1" class="leaf-mid" />
+        </linearGradient>
+        <!-- The pale wavy bands across a snake plant's leaves -->
+        <pattern [attr.id]="id + '-bands'" patternUnits="userSpaceOnUse" width="12" height="6">
+          <path d="M0 3 Q 3 0.5, 6 3 T 12 3" class="band" />
+        </pattern>
+        @for (tone of tones; track tone) {
+          <linearGradient [attr.id]="id + '-' + tone" x1="0" x2="1" y1="1" y2="0">
+            <stop offset="0" [attr.class]="'leaf-' + tone" />
+            <stop offset="1" [attr.class]="'leaf-' + tone + '-lit'" />
+          </linearGradient>
+        }
+      </defs>
+
+      @if (kind() === 'pot') {
+        @for (d of snakeLeaves; track $index) {
+          <path [attr.d]="d" [attr.fill]="url('snake')" class="snake-leaf" />
+          <path [attr.d]="d" [attr.fill]="url('bands')" opacity="0.5" />
+        }
+        <!-- Pot, soil and rim -->
+        <path d="M13 86 H47 L43.5 120 H16.5 Z" [attr.fill]="url('clay')" />
+        <path d="M13 86 H47 L46.6 89.5 H13.4 Z" class="pot-shadow" />
+        <rect x="10" y="78" width="40" height="9" rx="1.6" [attr.fill]="url('rim')" />
+        <ellipse cx="30" cy="79.5" rx="18" ry="2.2" class="soil" />
+        <rect x="10" y="78" width="40" height="1.2" rx="0.6" class="rim-light" />
+      } @else {
         <!-- Vines over the front of the plank -->
-        <path class="vine" d="M25 37 C 15 46, 11 60, 15 74 C 18 84, 13 92, 11 98" />
-        <path class="vine" d="M55 37 C 66 48, 70 62, 64 76 C 61 84, 64 90, 67 95" />
-        <path class="vine" d="M33 39 C 29 52, 32 62, 29 70" />
-        <g class="leaf mid">
-          <ellipse cx="14" cy="52" rx="4.2" ry="2.8" transform="rotate(-35 14 52)" />
-          <ellipse cx="16" cy="72" rx="4" ry="2.6" transform="rotate(30 16 72)" />
-          <ellipse cx="12" cy="90" rx="3.8" ry="2.5" transform="rotate(-40 12 90)" />
-          <ellipse cx="66" cy="56" rx="4.2" ry="2.8" transform="rotate(35 66 56)" />
-          <ellipse cx="63" cy="80" rx="4" ry="2.6" transform="rotate(-30 63 80)" />
-          <ellipse cx="29" cy="68" rx="3.6" ry="2.4" transform="rotate(25 29 68)" />
-        </g>
-        <g class="leaf light">
-          <ellipse cx="18" cy="62" rx="3.6" ry="2.4" transform="rotate(40 18 62)" />
-          <ellipse cx="66" cy="92" rx="3.6" ry="2.4" transform="rotate(-35 66 92)" />
-          <ellipse cx="68" cy="68" rx="3.6" ry="2.4" transform="rotate(-50 68 68)" />
-        </g>
-        <!-- The pot, standing on the plank at y = 40 -->
-        <path class="pot" d="M24 22 H56 L52.5 40 H27.5 Z" />
-        <rect class="rim" x="22" y="18" width="36" height="6" rx="1.5" />
-        <!-- Leaves over the rim -->
-        <g class="leaf dark">
-          <ellipse cx="30" cy="15" rx="6" ry="4" transform="rotate(-30 30 15)" />
-          <ellipse cx="52" cy="15" rx="6" ry="4" transform="rotate(30 52 15)" />
-        </g>
-        <g class="leaf light">
-          <ellipse cx="40" cy="10" rx="6.5" ry="4.2" transform="rotate(-8 40 10)" />
-          <ellipse cx="25" cy="21" rx="5" ry="3.2" transform="rotate(-50 25 21)" />
-          <ellipse cx="56" cy="22" rx="5" ry="3.2" transform="rotate(50 56 22)" />
-        </g>
-        <g class="leaf mid">
-          <ellipse cx="46" cy="13" rx="5" ry="3.4" transform="rotate(20 46 13)" />
-          <ellipse cx="34" cy="9" rx="4.6" ry="3" transform="rotate(-25 34 9)" />
-        </g>
-      </svg>
-    }
+        <path class="vine" d="M30 52 C 20 62, 14 76, 18 92 C 21 106, 13 120, 16 140" />
+        <path class="vine" d="M70 52 C 82 64, 86 78, 81 94 C 78 102, 80 108, 81 112" />
+        <path class="vine" d="M42 58 C 36 70, 40 82, 38 98" />
+        @for (leaf of hanging; track $index) {
+          <g [attr.transform]="place(leaf)">
+            <path [attr.d]="heart" [attr.fill]="url(leaf.tone)" />
+            <path d="M0 -1 L0 -13" class="vein" />
+          </g>
+        }
+        <!-- Pot, soil and rim; it stands on the plank at y = 62 -->
+        <path d="M27 38 H73 L69 62 H31 Z" [attr.fill]="url('clay')" />
+        <path d="M27 38 H73 L72.6 41 H27.4 Z" class="pot-shadow" />
+        <rect x="24" y="31" width="52" height="8" rx="1.6" [attr.fill]="url('rim')" />
+        <ellipse cx="50" cy="32.5" rx="24" ry="2.4" class="soil" />
+        <rect x="24" y="31" width="52" height="1.2" rx="0.6" class="rim-light" />
+        @for (leaf of crown; track $index) {
+          <g [attr.transform]="place(leaf)">
+            <path [attr.d]="heart" [attr.fill]="url(leaf.tone)" />
+            <path d="M0 -1 L0 -13" class="vein" />
+          </g>
+        }
+      }
+    </svg>
   `,
   styles: `
     :host {
-      --leaf-dark: color-mix(in srgb, #24563a 88%, var(--color-bg));
-      --leaf-mid: color-mix(in srgb, #3a7a4c 88%, var(--color-bg));
-      --leaf-light: color-mix(in srgb, #5d9a68 88%, var(--color-bg));
-      --clay: color-mix(in srgb, #b4673f 86%, var(--color-bg));
-      --clay-dark: color-mix(in srgb, #8e4c2c 86%, var(--color-bg));
+      --leaf-dark: color-mix(in srgb, #1f4d33 90%, var(--color-bg));
+      --leaf-mid: color-mix(in srgb, #357a47 90%, var(--color-bg));
+      --leaf-light: color-mix(in srgb, #5c9e5a 90%, var(--color-bg));
+      --clay: color-mix(in srgb, #b4673f 88%, var(--color-bg));
 
       display: block;
       pointer-events: none;
     }
 
     :host([data-kind='pot']) {
-      width: 3.4em;
-      height: 5.2em;
+      width: 4.6em;
+      height: 9.2em;
     }
 
-    /* Only the pot counts for the shelf; the vines hang below it. */
+    /* Only the pot and the leaves over it count for the shelf; the vines
+       hang below it. */
     :host([data-kind='trailing']) {
       position: relative;
-      width: 4.4em;
-      height: 2.2em;
+      width: 6.6em;
+      height: 4.1em;
     }
 
     .plant-svg {
@@ -89,44 +161,102 @@ export type PlantKind = 'pot' | 'trailing';
       width: 100%;
       height: 100%;
       overflow: visible;
-      filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.2));
+      filter: drop-shadow(0.15em 0.12em 0.12em rgb(0 0 0 / 0.28));
     }
 
     :host([data-kind='trailing']) .plant-svg {
       position: absolute;
       top: 0;
       left: 0;
-      height: 5.5em;
+      height: 9.9em;
     }
 
-    .leaf.dark {
-      fill: var(--leaf-dark);
+    .leaf-dark {
+      stop-color: var(--leaf-dark);
+    }
+    .leaf-dark-lit {
+      stop-color: color-mix(in srgb, var(--leaf-dark) 80%, #fff);
+    }
+    .leaf-mid {
+      stop-color: var(--leaf-mid);
+    }
+    .leaf-mid-lit {
+      stop-color: color-mix(in srgb, var(--leaf-mid) 78%, #fff);
+    }
+    .leaf-light {
+      stop-color: var(--leaf-light);
+    }
+    .leaf-light-lit {
+      stop-color: color-mix(in srgb, var(--leaf-light) 72%, #f3eb9c);
     }
 
-    .leaf.mid {
-      fill: var(--leaf-mid);
+    /* A snake plant's leaves have yellow edges. */
+    .snake-leaf {
+      stroke: color-mix(in srgb, #c7bf58 85%, var(--color-bg));
+      stroke-width: 0.9;
+      stroke-linejoin: round;
     }
 
-    .leaf.light {
-      fill: var(--leaf-light);
+    .band {
+      fill: none;
+      stroke: color-mix(in srgb, #a9cf98 80%, var(--color-bg));
+      stroke-width: 0.9;
+    }
+
+    .vein {
+      fill: none;
+      stroke: rgb(255 255 255 / 0.28);
+      stroke-width: 0.5;
+      stroke-linecap: round;
     }
 
     .vine {
       fill: none;
       stroke: var(--leaf-dark);
-      stroke-width: 1.2;
+      stroke-width: 1.1;
       stroke-linecap: round;
     }
 
-    .pot {
-      fill: var(--clay);
+    .clay {
+      stop-color: var(--clay);
+    }
+    .clay-lit {
+      stop-color: color-mix(in srgb, var(--clay) 82%, #ffd9b8);
+    }
+    .clay-shade {
+      stop-color: color-mix(in srgb, var(--clay) 62%, #2a1206);
     }
 
-    .rim {
-      fill: var(--clay-dark);
+    /* Under the rim */
+    .pot-shadow {
+      fill: rgb(0 0 0 / 0.22);
+    }
+
+    .rim-light {
+      fill: rgb(255 255 255 / 0.22);
+    }
+
+    .soil {
+      fill: color-mix(in srgb, #3b2a1e 92%, var(--color-bg));
     }
   `,
 })
 export class ShelfPlant {
   kind = input.required<PlantKind>();
+
+  // Gradient ids must be unique on the page.
+  readonly id = `plant-${nextId++}`;
+  readonly tones = ['dark', 'mid', 'light'] as const;
+  readonly snakeLeaves = SNAKE_LEAVES;
+  readonly heart = HEART;
+  readonly crown = CROWN;
+  readonly hanging = HANGING;
+
+  url(name: string) {
+    return `url(#${this.id}-${name})`;
+  }
+
+  place(leaf: Leaf) {
+    return `translate(${leaf.x} ${leaf.y}) rotate(${leaf.r}) scale(${leaf.s})`;
+  }
 }
