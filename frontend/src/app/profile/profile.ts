@@ -8,6 +8,7 @@ import { authErrorMessage } from '../auth/auth-errors';
 import { environment } from '../../environments/environment';
 import { Account, AccountApi } from './account-api';
 import { Theme, ThemePreference } from '../layout/theme';
+import { Confirm } from '../layout/confirm';
 
 type Section = 'appearance' | 'reading' | 'account' | 'danger';
 
@@ -18,6 +19,7 @@ type Section = 'appearance' | 'reading' | 'account' | 'danger';
   styleUrls: ['./profile.css', '../auth/auth-form.css'],
 })
 export class Profile implements OnInit {
+  private confirm = inject(Confirm);
   private auth = inject(Auth);
   private api = inject(AccountApi);
   private router = inject(Router);
@@ -183,10 +185,13 @@ export class Profile implements OnInit {
     });
   }
 
-  disconnectGoogle() {
-    if (!confirm('Disconnect Google? You will log in with your username or email and password.')) {
-      return;
-    }
+  async disconnectGoogle() {
+    const ok = await this.confirm.ask({
+      title: 'Disconnect Google?',
+      message: 'You will log in with your username or email and password instead.',
+      confirmLabel: 'Disconnect',
+    });
+    if (!ok) return;
     this.googleBusy.set(true);
     this.googleError.set('');
     this.api.unlinkGoogle().subscribe({

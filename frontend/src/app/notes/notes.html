@@ -42,45 +42,29 @@
       style="background: var(--color-surface); color: var(--color-text)"
     />
     <div class="flex flex-wrap gap-2">
-      <select
+      <app-select
+        class="flex-1 min-w-[8rem]"
+        label="Filter by type"
+        [options]="kindOptions"
         [value]="kind()"
-        (change)="setKind($any($event.target).value)"
-        aria-label="Filter by type"
-        class="rounded-lg px-3 py-2 flex-1 min-w-[8rem]"
-        style="background: var(--color-surface); color: var(--color-text)"
-      >
-        <option value="">All types</option>
-        <option value="reflection">Reflections</option>
-        <option value="quote">Quotes</option>
-      </select>
+        (changed)="setKind($event)"
+      />
       @if (workspace === 'library') {
-        <select
-          [value]="libraryBookId() ?? ''"
-          (change)="setLibraryBook($any($event.target).value)"
-          aria-label="Filter by book"
-          class="rounded-lg px-3 py-2 flex-1 min-w-[8rem]"
-          style="background: var(--color-surface); color: var(--color-text)"
-        >
-          <option value="">All books</option>
-          @for (book of libraryBooks(); track book.id) {
-            <option [value]="book.id" [selected]="book.id === libraryBookId()">
-              {{ book.title }}
-            </option>
-          }
-        </select>
+        <app-select
+          class="flex-1 min-w-[8rem]"
+          label="Filter by book"
+          [options]="bookOptions()"
+          [value]="libraryBookId()?.toString() ?? ''"
+          (changed)="setLibraryBook($event)"
+        />
       }
-      <select
-        [value]="boardId() ?? ''"
-        (change)="setBoard($any($event.target).value)"
-        aria-label="Filter by board"
-        class="rounded-lg px-3 py-2 flex-1 min-w-[8rem]"
-        style="background: var(--color-surface); color: var(--color-text)"
-      >
-        <option value="">All boards</option>
-        @for (board of boards(); track board.id) {
-          <option [value]="board.id">{{ board.name }}</option>
-        }
-      </select>
+      <app-select
+        class="flex-1 min-w-[8rem]"
+        label="Filter by board"
+        [options]="boardOptions()"
+        [value]="boardId()?.toString() ?? ''"
+        (changed)="setBoard($event)"
+      />
     </div>
   </div>
 

@@ -115,29 +115,14 @@
 
       <div class="col-span-2 sm:col-span-1 sm:col-start-2 min-w-0 space-y-5">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label class="status-select" [attr.data-status]="b.status">
-            <span class="sr-only">Reading status</span>
-            <select [value]="b.status" (change)="setStatus($any($event.target).value)">
-              @for (status of STATUSES; track status) {
-                <option [value]="status" [selected]="b.status === status">
-                  {{ STATUS_LABEL[status] }}
-                </option>
-              }
-            </select>
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.25"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </label>
+          <app-select
+            class="status-select"
+            label="Reading status"
+            [tone]="b.status === 'wantToRead' ? 'surface' : 'accent'"
+            [options]="statusOptions"
+            [value]="b.status"
+            (changed)="setStatus($any($event))"
+          />
           <!-- Phones: the cover is too narrow, so the rating sits here -->
           <div class="flex sm:hidden flex-wrap items-center gap-x-3 gap-y-1">
             <app-star-rating [rating]="b.rating" (rated)="setRating($event)" />

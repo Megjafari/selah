@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { LibraryApi, LibraryBook } from '../library/library-api';
+import { SelectMenu, SelectOption } from '../layout/select-menu';
 import {
   BibleReference,
   Board,
@@ -17,6 +18,7 @@ import {
 // Library notes can also pick a book from the library and a place in it.
 @Component({
   selector: 'app-note-editor',
+  imports: [SelectMenu],
   templateUrl: './note-editor.html',
 })
 export class NoteEditor implements OnInit {
@@ -41,6 +43,10 @@ export class NoteEditor implements OnInit {
   selectedBoardIds = signal<number[]>([]);
   boards = signal<Board[]>([]);
   libraryBooks = signal<LibraryBook[]>([]);
+  bookOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'No book' },
+    ...this.libraryBooks().map((b) => ({ value: String(b.id), label: b.title })),
+  ]);
   libraryBookId = signal<number | null>(null);
   location = signal('');
   newBoardName = signal('');
