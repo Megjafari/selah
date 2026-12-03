@@ -75,7 +75,7 @@ describe('Bookshelf', () => {
     fixture.componentRef.setInput('summary', '2 books · 1 finished this year · 0 notes');
     fixture.detectChanges();
 
-    expect(root.querySelector('.plaque-top')!.textContent).toContain('2 books · 1 finished');
+    expect(root.querySelector('.summary')!.textContent).toContain('2 books · 1 finished');
     expect(shelf('reading').querySelector('.plaque')!.textContent!.trim()).toBe('Reading now · 1');
     expect(shelf('reading').querySelector('.plaque a')).toBeNull();
     expect(shelf('finished').querySelector('.plaque a')!.getAttribute('href')).toBe(

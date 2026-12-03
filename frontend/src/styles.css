@@ -351,6 +351,11 @@ button.glass:hover,
   transform: translateY(-3px);
 }
 
+/* Room for the plank the covers stand on (see app-shelf) */
+.shelf-book > app-book-cover {
+  margin-bottom: 0.7rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shelf-book {
     transition: none;

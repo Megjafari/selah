@@ -1,9 +1,7 @@
 <div class="cabinet" [class.settling]="settling()" [class.is-dragging]="draggingId() !== null">
-  <div class="cornice">
-    @if (summary()) {
-      <p class="plaque plaque-top">{{ summary() }}</p>
-    }
-  </div>
+  @if (summary()) {
+    <p class="summary">{{ summary() }}</p>
+  }
   <div class="cabinet-inner">
     @for (shelf of shelves; track shelf.status) {
       <section
@@ -90,5 +88,4 @@
       </section>
     }
   </div>
-  <div class="plinth" aria-hidden="true"></div>
 </div>

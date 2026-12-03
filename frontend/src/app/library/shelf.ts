@@ -81,6 +81,35 @@ import {
     }
 
     .shelf-wrap {
+      --wood: color-mix(in srgb, #8b6a47 84%, var(--color-bg));
+      --wood-light: color-mix(in srgb, #b8956d 84%, var(--color-bg));
+      --wood-dark: color-mix(in srgb, #5e432b 86%, var(--color-bg));
+      --plank: 0.7rem;
+
+      position: relative;
+    }
+
+    /* The covers stand on a wooden plank, like the overview's shelves */
+    .shelf-wrap::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(var(--shelf-col) * 1.5);
+      height: var(--plank);
+      border-radius: 2px;
+      background: linear-gradient(
+        to bottom,
+        var(--wood-light),
+        var(--wood) 3px,
+        var(--wood) calc(100% - 3px),
+        var(--wood-dark)
+      );
+      box-shadow: 0 6px 10px -6px rgb(0 0 0 / 0.35);
+      pointer-events: none;
+    }
+
+    .shelf {
       position: relative;
     }
 
