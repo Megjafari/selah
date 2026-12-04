@@ -10,10 +10,9 @@ import {
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { BOOK_NAMES } from '../bible/canon';
 import { Note, NotesApi, formatReference } from '../notes/notes-api';
 import { highlightColor } from '../reader/reader';
 
@@ -78,11 +77,6 @@ export class Home implements OnInit {
   private http = inject(HttpClient);
   private notesApi = inject(NotesApi);
 
-  // Book names come from API.Bible; without them the ids (JHN) are shown.
-  private bookNames = toSignal(
-    this.notesApi.bookNames$.pipe(catchError(() => of({} as Record<string, string>))),
-    { initialValue: {} as Record<string, string> },
-  );
 
   lastRead = signal<LastRead | null>(readLastRead());
   highlights = signal<Highlight[]>([]);
@@ -104,7 +98,7 @@ export class Home implements OnInit {
 
   lastReadName = computed(() => {
     const last = this.lastRead();
-    return last ? `${this.bookNames()[last.book] ?? last.book} ${last.chapter}` : null;
+    return last ? `${BOOK_NAMES[last.book] ?? last.book} ${last.chapter}` : null;
   });
 
   readToday = computed(() => {
@@ -118,7 +112,7 @@ export class Home implements OnInit {
       .slice(0, 4)
       .map((h) => ({
         ...h,
-        reference: formatReference(h, this.bookNames()),
+        reference: formatReference(h, BOOK_NAMES),
         swatch: highlightColor(h.color),
       })),
   );
@@ -126,7 +120,7 @@ export class Home implements OnInit {
   recentNotes = computed(() =>
     this.notes()
       .slice(0, 3)
-      .map((n) => ({ ...n, reference: formatReference(n, this.bookNames()) })),
+      .map((n) => ({ ...n, reference: formatReference(n, BOOK_NAMES) })),
   );
 
   ngOnInit() {
