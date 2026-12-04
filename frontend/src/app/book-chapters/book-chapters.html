@@ -19,7 +19,11 @@
     }
   }
 
-  <section>
+  @if (error()) {
+    <app-load-error title="Could not load the chapters" (retry)="load()" />
+  }
+
+  <section [hidden]="error()">
     <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Chapters</h2>
     <div class="grid grid-cols-6 sm:grid-cols-10 gap-2">
       @for (c of chapters(); track c) {

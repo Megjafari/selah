@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { BibleReference, Note } from '../notes/notes-api';
 import { NoteEditor } from '../notes/note-editor';
 import { Layout } from '../layout/layout';
+import { LoadError } from '../layout/load-error';
 
 interface Verse {
   verse: number;
@@ -66,7 +67,7 @@ interface ChapterProgress {
 
 @Component({
   selector: 'app-reader',
-  imports: [NoteEditor],
+  imports: [NoteEditor, LoadError],
   templateUrl: './reader.html',
   styleUrl: './reader.css',
   host: {
@@ -84,6 +85,9 @@ export class Reader implements OnInit {
   highlights = signal<Highlight[]>([]);
   notes = signal<Note[]>([]);
   error = signal('');
+  // The chapter itself could not be loaded (not a failed save).
+  loadFailed = signal(false);
+  private at: { book: string; chapter: string } | null = null;
   translation = signal('kjv');
   translationOpen = signal(false);
   highlightVerse = signal<number | null>(null);
@@ -172,7 +176,9 @@ export class Reader implements OnInit {
   }
 
   load(book: string, chapter: string) {
+    this.at = { book, chapter };
     this.error.set('');
+    this.loadFailed.set(false);
 
     this.http
       .get<Chapter>(
@@ -196,7 +202,7 @@ export class Reader implements OnInit {
             JSON.stringify({ book: data.book, chapter: data.chapter }),
           );
         },
-        error: () => this.error.set('Could not load chapter'),
+        error: () => this.loadFailed.set(true),
       });
 
     this.http
@@ -217,6 +223,10 @@ export class Reader implements OnInit {
     this.http
       .get<number[]>(`${environment.apiUrl}/api/bible/books/${book}/chapters?translation=kjv`)
       .subscribe((chapters) => this.totalChapters.set(chapters.length));
+  }
+
+  reload() {
+    if (this.at) this.load(this.at.book, this.at.chapter);
   }
 
   toggleRead() {
