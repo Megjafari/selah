@@ -8,6 +8,10 @@
 
 A personal app for Bible study and reading. Read Scripture and keep track of your books. Gather your thoughts in notes and on boards where you can draw freely. Several users, with sign-in by username and password or with Google.
 
+<p align="center">
+  <img src="docs/screenshots/bookshelf.png" alt="My bookshelf in the dark theme: shelves of book spines, a small pile of books lying flat, a snake plant and a trailing pothos" width="880">
+</p>
+
 ## Features
 
 **Bible**
