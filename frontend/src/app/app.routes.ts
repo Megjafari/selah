@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { Params, Router, Routes, UrlTree } from '@angular/router';
 import { Login } from './auth/login/login';
+import { Landing } from './landing/landing';
+import { Auth } from './auth/auth';
 import { Register } from './auth/register/register';
 import { Reader } from './reader/reader';
 import { ReaderHome } from './reader-home/reader-home';
@@ -41,14 +43,21 @@ function soon(workspace: Workspace | null, comingSoon: ComingSoonData) {
 }
 
 export const routes: Routes = [
-  // Open the workspace used last, or let the user pick one.
+  // Open the workspace used last, or let the user pick one. Visitors who are
+  // not signed in see what Selah is first.
   {
     path: '',
     pathMatch: 'full',
     redirectTo: () => {
+      if (!inject(Auth).isLoggedIn()) return '/welcome';
       const layout = inject(Layout);
       return layout.hasChosenWorkspace() ? WORKSPACES[layout.workspace()].overview : '/home';
     },
+  },
+  {
+    path: 'welcome',
+    component: Landing,
+    canActivate: [() => (inject(Auth).isLoggedIn() ? inject(Router).parseUrl('/') : true)],
   },
   { path: 'home', component: WorkspaceHome, canActivate: [authGuard] },
   { path: 'login', component: Login },
