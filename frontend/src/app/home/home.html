@@ -1,79 +1,77 @@
-<div class="space-y-8">
-  <div class="flex items-baseline justify-between">
+<div class="overview space-y-8">
+  <header>
     <h1 class="text-4xl font-bold">Overview</h1>
-    <div class="text-right">
-      <p class="text-3xl font-bold" style="color: var(--color-accent)">{{ streak() }}</p>
-      <p class="text-sm" style="color: var(--color-muted)">day streak</p>
+    <p class="mt-1" style="color: var(--color-muted)">
+      {{ totalChaptersThisYear() }} chapters in the last year
+    </p>
+  </header>
+
+  <div class="grid gap-4 lg:grid-cols-3">
+    @if (lastRead(); as last) {
+      <a
+        class="card continue lg:col-span-2"
+        [routerLink]="['/reader', last.book, last.chapter]"
+        aria-label="Continue reading {{ lastReadName() }}"
+      >
+        <span class="eyebrow">Continue reading</span>
+        <span class="continue-title">{{ lastReadName() }}</span>
+        <span class="pill">Continue →</span>
+      </a>
+    } @else {
+      <a class="card continue lg:col-span-2" routerLink="/reader">
+        <span class="eyebrow">Start reading</span>
+        <span class="continue-title">Open any book of the Bible</span>
+        <span class="pill">Choose a book →</span>
+      </a>
+    }
+
+    <div class="card streak">
+      <span class="eyebrow">Streak</span>
+      <p>
+        <span class="streak-count">{{ streak() }}</span>
+        <span class="streak-unit">{{ streak() === 1 ? 'day' : 'days' }}</span>
+      </p>
+      <p class="text-sm" style="color: var(--color-muted)">
+        @if (readToday() > 0) {
+          {{ readToday() }} {{ readToday() === 1 ? 'chapter' : 'chapters' }} read today
+        } @else {
+          Nothing read yet today
+        }
+      </p>
     </div>
   </div>
 
   @if (fullStats(); as f) {
-    <section>
-      <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Percent</h2>
-      <div class="grid grid-cols-3 gap-3">
-        @for (
-          t of [
-            { label: 'Old Testament', s: f.oldTestament },
-            { label: 'New Testament', s: f.newTestament },
-            { label: 'Whole Bible', s: f.wholeBible },
-          ];
-          track t.label
-        ) {
-          <div class="glass rounded-xl p-4 text-center">
-            <p class="text-2xl font-bold" style="color: var(--color-accent)">
-              {{ t.s.chapterPercent | number: '1.0-0' }}%
-            </p>
-            <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
+    <section class="grid gap-3 sm:grid-cols-3" aria-label="Progress">
+      @for (
+        t of [
+          { label: 'Old Testament', s: f.oldTestament },
+          { label: 'New Testament', s: f.newTestament },
+          { label: 'Whole Bible', s: f.wholeBible },
+        ];
+        track t.label
+      ) {
+        <div class="card stat">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="eyebrow">{{ t.label }}</span>
+            <span class="stat-percent">{{ t.s.chapterPercent | number: '1.0-0' }}%</span>
           </div>
-        }
-      </div>
-    </section>
-
-    <section>
-      <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Chapters</h2>
-      <div class="grid grid-cols-3 gap-3">
-        @for (
-          t of [
-            { label: 'OT', s: f.oldTestament },
-            { label: 'NT', s: f.newTestament },
-            { label: 'Bible', s: f.wholeBible },
-          ];
-          track t.label
-        ) {
-          <div class="glass rounded-xl p-4 text-center">
-            <p class="text-lg font-semibold">{{ t.s.chaptersRead }} / {{ t.s.totalChapters }}</p>
-            <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
+          <div class="bar" role="presentation">
+            <span [style.width.%]="t.s.chapterPercent"></span>
           </div>
-        }
-      </div>
-    </section>
-
-    <section>
-      <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Books</h2>
-      <div class="grid grid-cols-3 gap-3">
-        @for (
-          t of [
-            { label: 'OT', s: f.oldTestament },
-            { label: 'NT', s: f.newTestament },
-            { label: 'Bible', s: f.wholeBible },
-          ];
-          track t.label
-        ) {
-          <div class="glass rounded-xl p-4 text-center">
-            <p class="text-lg font-semibold">{{ t.s.booksRead }} / {{ t.s.totalBooks }}</p>
-            <p class="text-xs mt-1" style="color: var(--color-muted)">{{ t.label }}</p>
-          </div>
-        }
-      </div>
+          <p class="text-xs" style="color: var(--color-muted)">
+            {{ t.s.chaptersRead }} / {{ t.s.totalChapters }} chapters · {{ t.s.booksRead }} /
+            {{ t.s.totalBooks }} books
+          </p>
+        </div>
+      }
     </section>
   }
 
   <section>
-    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">
-      {{ totalChaptersThisYear() }} chapters in the last year
-    </h2>
+    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Activity</h2>
 
-    <div class="overflow-x-auto rounded-xl p-4" style="background: var(--color-surface)">
+    <div #graph class="overflow-x-auto rounded-xl p-4" style="background: var(--color-surface)">
       <div
         class="months grid ml-8 mb-1 text-xs"
         style="grid-auto-flow: column; grid-auto-columns: 15px; color: var(--color-muted)"
@@ -118,6 +116,71 @@
       </div>
     </div>
   </section>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="recent" data-recent="highlights">
+      <div class="recent-head">
+        <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Recent highlights</h2>
+        @if (recentHighlights().length > 0) {
+          <a routerLink="/bible/highlights" class="text-sm underline">All highlights</a>
+        }
+      </div>
+      @if (recentHighlights().length === 0) {
+        <p class="card empty">Highlight a verse in the reader and it shows up here.</p>
+      } @else {
+        <ul class="card list">
+          @for (h of recentHighlights(); track h.id) {
+            <li>
+              <a
+                [routerLink]="['/reader', h.book, h.chapter]"
+                [queryParams]="{ verse: h.startVerse }"
+                class="row"
+              >
+                <span class="flex-1"
+                  ><mark class="marked" [style.--hl-c]="h.swatch">{{ h.reference }}</mark></span
+                >
+                <span aria-hidden="true" style="color: var(--color-muted)">→</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="recent" data-recent="notes">
+      <div class="recent-head">
+        <h2 class="text-lg font-semibold" style="color: var(--color-muted)">Recent notes</h2>
+        @if (recentNotes().length > 0) {
+          <a routerLink="/notes" class="text-sm underline">All notes</a>
+        }
+      </div>
+      @if (recentNotes().length === 0) {
+        <p class="card empty">Notes you write while reading show up here.</p>
+      } @else {
+        <ul class="card list">
+          @for (n of recentNotes(); track n.id) {
+            <li>
+              @if (n.book) {
+                <a
+                  [routerLink]="['/reader', n.book, n.chapter]"
+                  [queryParams]="{ verse: n.startVerse }"
+                  class="row note"
+                >
+                  <span class="note-ref">{{ n.reference }}</span>
+                  <span class="note-text">{{ n.content }}</span>
+                </a>
+              } @else {
+                <a routerLink="/notes" class="row note">
+                  <span class="note-ref">Note</span>
+                  <span class="note-text">{{ n.content }}</span>
+                </a>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
 
   <section>
     <a
