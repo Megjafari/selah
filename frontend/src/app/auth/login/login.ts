@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Auth } from '../auth';
+import { Auth, hasSignedInBefore } from '../auth';
 import { environment } from '../../../environments/environment';
 import { Logo } from '../../brand/logo';
 import { GoogleSignIn } from '../google-sign-in';
@@ -17,6 +17,8 @@ export class Login {
   private router = inject(Router);
 
   readonly googleEnabled = !!environment.googleClientId;
+  // Someone who has signed in on this browser before is welcomed back.
+  readonly returning = hasSignedInBefore();
 
   username = signal('');
   password = signal('');

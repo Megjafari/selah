@@ -75,6 +75,8 @@ export class Auth {
   private storeTokens(res: AuthResponse): void {
     localStorage.setItem('accessToken', res.accessToken);
     localStorage.setItem('refreshToken', res.refreshToken);
+    // Remembered after logging out, so the login page can say welcome back.
+    localStorage.setItem(RETURNING_KEY, '1');
     this.isLoggedIn.set(true);
   }
 
@@ -86,6 +88,17 @@ export class Auth {
 
   private hasToken(): boolean {
     return !!localStorage.getItem('accessToken');
+  }
+}
+
+// Set once this browser has signed in to Selah.
+export const RETURNING_KEY = 'selah.returning';
+
+export function hasSignedInBefore(): boolean {
+  try {
+    return localStorage.getItem(RETURNING_KEY) === '1';
+  } catch {
+    return false;
   }
 }
 

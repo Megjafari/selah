@@ -2,8 +2,13 @@
   <div class="auth-panel">
     <header class="text-center space-y-2">
       <app-logo class="auth-logo" [size]="56" label="Selah" />
-      <h1 class="text-3xl font-bold">Welcome back</h1>
-      <p class="auth-sub">Log in to Selah</p>
+      @if (returning) {
+        <h1 class="text-3xl font-bold">Welcome back</h1>
+        <p class="auth-sub">Log in to pick up where you left off</p>
+      } @else {
+        <h1 class="text-3xl font-bold">Log in to Selah</h1>
+        <p class="auth-sub">Read, highlight and keep notes in one quiet place</p>
+      }
     </header>
 
     <div class="auth-card">
@@ -78,5 +83,6 @@
     </div>
 
     <p class="auth-switch">No account? <a routerLink="/register">Create one</a></p>
+    <p class="auth-switch"><a routerLink="/welcome">What is Selah?</a></p>
   </div>
 </div>

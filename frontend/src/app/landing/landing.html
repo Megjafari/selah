@@ -1,0 +1,98 @@
+<div class="landing">
+  <nav class="top" aria-label="Selah">
+    <a routerLink="/welcome" class="brand">
+      <app-logo [size]="30" />
+      <span>Selah</span>
+    </a>
+    <div class="top-links">
+      <a routerLink="/login" class="link">Log in</a>
+      <a routerLink="/register" class="button small">Get started</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Bible study and reading journal</p>
+      <h1>Read slowly. Keep what moves you.</h1>
+      <p class="lead">
+        Selah is a quiet place to read the Bible, keep your highlights and notes, follow a reading
+        plan, and shelve the books that shape you.
+      </p>
+      <div class="actions">
+        <a routerLink="/register" class="button">Create a free account</a>
+        <a routerLink="/login" class="button ghost">Log in</a>
+      </div>
+      <p class="fine">Free · Works on your phone · Light and dark</p>
+    </div>
+
+    <figure class="shot hero-shot">
+      <img
+        src="landing/reader.jpg"
+        width="1400"
+        height="859"
+        alt="The Selah reader showing Psalm 23, with a highlighted verse"
+        fetchpriority="high"
+      />
+    </figure>
+  </header>
+
+  <section class="features" aria-labelledby="inside">
+    <h2 id="inside" class="section-title">Everything for a daily habit</h2>
+    <ul class="feature-grid">
+      @for (f of features; track f.title) {
+        <li class="feature">
+          <span class="feature-icon" aria-hidden="true">
+            <app-nav-icon [name]="f.icon" [size]="22" />
+          </span>
+          <h3>{{ f.title }}</h3>
+          <p>{{ f.text }}</p>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="showcase" aria-labelledby="shelf">
+    <figure class="shot">
+      <img
+        src="landing/bookshelf.jpg"
+        width="1400"
+        height="882"
+        alt="A bookshelf of books being read, waiting and finished, with plants on the shelves"
+        loading="lazy"
+      />
+    </figure>
+    <div class="showcase-text">
+      <p class="eyebrow">Library</p>
+      <h2 id="shelf">More than Scripture</h2>
+      <p>
+        Put the books you read on a real-looking shelf. Search for any book, move it from “want to
+        read” to “finished”, rate it, and keep the quotes worth remembering.
+      </p>
+    </div>
+  </section>
+
+  <section class="pause" aria-labelledby="name">
+    <p id="name" class="pause-word">Selah</p>
+    <p class="pause-text">
+      A word found in the Psalms, most likely a cue to stop and reflect on what was just sung. The
+      app is built around that pause.
+    </p>
+  </section>
+
+  <section class="cta">
+    <h2>Start with a single chapter</h2>
+    <p>It takes a minute to sign up, and you can begin reading right away.</p>
+    <div class="actions center">
+      <a routerLink="/register" class="button">Create a free account</a>
+      <a routerLink="/login" class="button ghost">I have an account</a>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>© {{ year }} Selah</span>
+    <span class="foot-links">
+      <a routerLink="/login">Log in</a>
+      <a routerLink="/register">Create account</a>
+    </span>
+  </footer>
+</div>
