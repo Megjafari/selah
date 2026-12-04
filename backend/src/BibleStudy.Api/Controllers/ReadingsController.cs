@@ -21,8 +21,15 @@ public class ReadingsController : ControllerBase
     [HttpGet("plan/{planId}")]
     public async Task<ActionResult<IEnumerable<ReadingDto>>> GetByPlan(int planId)
     {
-        var readings = await _readingService.GetByPlanIdAsync(planId);
-        return Ok(readings);
+        try
+        {
+            var readings = await _readingService.GetByPlanIdAsync(planId);
+            return Ok(readings);
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
     }
 
     [HttpPost]

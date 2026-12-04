@@ -25,6 +25,24 @@ public class PlansController : ControllerBase
         return Ok(plans);
     }
 
+    [HttpGet("templates")]
+    public ActionResult<IEnumerable<PlanTemplateDto>> GetTemplates()
+        => Ok(_planService.GetTemplates());
+
+    [HttpPost("from-template")]
+    public async Task<ActionResult<PlanDto>> CreateFromTemplate(CreatePlanFromTemplateDto dto)
+    {
+        try
+        {
+            var created = await _planService.CreateFromTemplateAsync(dto);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<PlanDto>> GetById(int id)
     {

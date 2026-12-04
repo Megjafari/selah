@@ -10,4 +10,6 @@ public interface IPlanService
     Task UpdateAsync(int id, UpdatePlanDto dto);
     Task DeleteAsync(int id);
     Task<PlanProgressDto> GetProgressAsync(int id);
+    IEnumerable<PlanTemplateDto> GetTemplates();
+    Task<PlanDto> CreateFromTemplateAsync(CreatePlanFromTemplateDto dto);
 }

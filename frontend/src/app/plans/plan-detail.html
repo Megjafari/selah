@@ -1,0 +1,74 @@
+<div class="space-y-6">
+  <a routerLink="/bible/plans" class="back">← Plans</a>
+
+  @if (error()) {
+    <app-load-error
+      title="Could not load this plan"
+      text="Check your connection and try again."
+      (retry)="load()"
+    />
+  } @else if (entry(); as e) {
+    @let s = status()!;
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-4xl font-bold">{{ e.plan.title }}</h1>
+        @if (e.plan.description) {
+          <p class="mt-1" style="color: var(--color-muted)">{{ e.plan.description }}</p>
+        }
+      </div>
+      <button type="button" class="delete" (click)="remove()">Delete plan</button>
+    </header>
+
+    <div class="summary">
+      <p>
+        <strong>{{ s.doneDays }}</strong> of {{ s.total }} days read
+        @if (s.behind > 0 && !s.finished) {
+          · {{ s.behind }} {{ s.behind === 1 ? 'day' : 'days' }} to catch up
+        }
+      </p>
+      <div class="bar" role="presentation"><span [style.width.%]="s.percent"></span></div>
+    </div>
+
+    @if (failed()) {
+      <p role="alert" class="text-sm" style="color: #b3412e">Could not save that. Try again.</p>
+    }
+
+    <ol class="days">
+      @for (d of rows(); track d.day) {
+        <li class="day" [class.today]="d.today" [class.done]="d.done" [class.late]="d.late">
+          <button
+            type="button"
+            class="check"
+            role="checkbox"
+            [attr.aria-checked]="d.done"
+            [attr.aria-label]="'Day ' + d.day + ' read'"
+            [disabled]="saving() === d.day"
+            (click)="toggle(d)"
+          >
+            @if (d.done) {
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path
+                  d="M3.5 8.5l3 3 6-7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            }
+          </button>
+          <span class="day-when">
+            <span class="day-number">Day {{ d.day }}</span>
+            <span class="day-date">{{ d.today ? 'Today' : d.date }}</span>
+          </span>
+          <span class="day-readings">
+            @for (r of d.readings; track r.id) {
+              <a [routerLink]="['/reader', r.book, r.startChapter]">{{ r.label }}</a>
+            }
+          </span>
+        </li>
+      }
+    </ol>
+  }
+</div>

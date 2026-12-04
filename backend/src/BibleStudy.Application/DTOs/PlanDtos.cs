@@ -22,3 +22,14 @@ public record PlanProgressDto(
     int TotalReadings,
     int ReadReadings,
     double PercentComplete);
+
+public record PlanTemplateDto(
+    string Id,
+    string Title,
+    string Description,
+    int Days,
+    int Chapters);
+
+public record CreatePlanFromTemplateDto(
+    string TemplateId,
+    DateTime StartDate);

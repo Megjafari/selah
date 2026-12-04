@@ -9,17 +9,26 @@ public class ReadingService : IReadingService
 {
     private readonly IReadingRepository _readingRepository;
     private readonly IPlanRepository _planRepository;
+    private readonly IReadingProgressService _progressService;
+    private readonly ICurrentUser _currentUser;
 
-    public ReadingService(IReadingRepository readingRepository, IPlanRepository planRepository)
+    public ReadingService(
+        IReadingRepository readingRepository,
+        IPlanRepository planRepository,
+        IReadingProgressService progressService,
+        ICurrentUser currentUser)
     {
         _readingRepository = readingRepository;
         _planRepository = planRepository;
+        _progressService = progressService;
+        _currentUser = currentUser;
     }
 
     public async Task<IEnumerable<ReadingDto>> GetByPlanIdAsync(int planId)
     {
+        await GetOwnedPlanAsync(planId);
         var readings = await _readingRepository.GetByPlanIdAsync(planId);
-        return readings.Select(MapToDto);
+        return readings.OrderBy(r => r.DayNumber).ThenBy(r => r.Id).Select(MapToDto);
     }
 
     public async Task<ReadingDto> CreateAsync(CreateReadingDto dto)
@@ -33,10 +42,8 @@ public class ReadingService : IReadingService
         if (dto.EndChapter < dto.StartChapter)
             throw new ArgumentException("End chapter cannot be before start chapter.");
 
-        // Make sure the plan exists before attaching a reading to it.
-        var plan = await _planRepository.GetByIdAsync(dto.PlanId);
-        if (plan is null)
-            throw new NotFoundException($"Plan with id {dto.PlanId} was not found.");
+        // Make sure the plan exists, and is the caller's, before attaching a reading to it.
+        await GetOwnedPlanAsync(dto.PlanId);
 
         var reading = new Reading
         {
@@ -52,25 +59,49 @@ public class ReadingService : IReadingService
         return MapToDto(created);
     }
 
+    // Checking a reading off also counts its chapters as read today (those not
+    // read already). Unchecking leaves them read: they were still read.
     public async Task ToggleReadAsync(int id)
     {
-        var reading = await _readingRepository.GetByIdAsync(id);
-        if (reading is null)
-            throw new NotFoundException($"Reading with id {id} was not found.");
+        var reading = await GetOwnedReadingAsync(id);
 
         reading.IsRead = !reading.IsRead;
         reading.ReadAt = reading.IsRead ? DateTime.UtcNow : null;
 
         await _readingRepository.UpdateAsync(reading);
+
+        if (reading.IsRead)
+        {
+            await _progressService.MarkBookReadAsync(new MarkBookReadDto(
+                reading.Book,
+                Enumerable.Range(reading.StartChapter, reading.EndChapter - reading.StartChapter + 1)));
+        }
     }
 
     public async Task DeleteAsync(int id)
     {
+        var reading = await GetOwnedReadingAsync(id);
+        await _readingRepository.DeleteAsync(reading);
+    }
+
+    private async Task<Plan> GetOwnedPlanAsync(int planId)
+    {
+        var plan = await _planRepository.GetByIdAsync(planId);
+        if (plan is null || plan.UserId != _currentUser.UserId)
+            throw new NotFoundException($"Plan with id {planId} was not found.");
+
+        return plan;
+    }
+
+    // Another user's reading is reported as missing, like a missing one.
+    private async Task<Reading> GetOwnedReadingAsync(int id)
+    {
         var reading = await _readingRepository.GetByIdAsync(id);
-        if (reading is null)
+        var plan = reading is null ? null : await _planRepository.GetByIdAsync(reading.PlanId);
+        if (reading is null || plan is null || plan.UserId != _currentUser.UserId)
             throw new NotFoundException($"Reading with id {id} was not found.");
 
-        await _readingRepository.DeleteAsync(reading);
+        return reading;
     }
 
     private static ReadingDto MapToDto(Reading r)
