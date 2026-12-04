@@ -19,6 +19,8 @@ import { ComingSoon, ComingSoonData } from './workspace/coming-soon';
 import { Layout, Workspace } from './layout/layout';
 import { WORKSPACES } from './layout/workspaces';
 import { LibraryHome } from './library/library-home';
+import { Plans } from './plans/plans';
+import { PlanDetail } from './plans/plan-detail';
 import { LibraryDiscover } from './library/library-discover';
 import { LibraryBooks } from './library/library-books';
 import { LibraryBookPage } from './library/library-book';
@@ -53,13 +55,8 @@ export const routes: Routes = [
 
   // Selah Bible
   { path: 'bible', component: Home, canActivate: [authGuard], data: bible },
-  {
-    path: 'bible/plans',
-    ...soon('bible', {
-      title: 'Plans',
-      description: 'Reading plans, such as the Gospels in 30 days, with your progress day by day.',
-    }),
-  },
+  { path: 'bible/plans', component: Plans, canActivate: [authGuard], data: bible },
+  { path: 'bible/plans/:id', component: PlanDetail, canActivate: [authGuard], data: bible },
   {
     path: 'bible/highlights',
     ...soon('bible', {

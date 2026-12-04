@@ -41,6 +41,10 @@
     </div>
   </div>
 
+  @if (todayPlan(); as plan) {
+    <app-plan-today [entry]="plan" />
+  }
+
   @if (fullStats(); as f) {
     <section class="grid gap-3 sm:grid-cols-3" aria-label="Progress">
       @for (

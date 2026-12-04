@@ -1,0 +1,70 @@
+<div class="space-y-10">
+  <header>
+    <h1 class="text-4xl font-bold">Plans</h1>
+    <p class="mt-1" style="color: var(--color-muted)">
+      Read through a book or the whole Bible a little each day.
+    </p>
+  </header>
+
+  @if (error()) {
+    <app-load-error
+      title="Could not load your plans"
+      text="Check your connection and try again."
+      (retry)="load()"
+    />
+  } @else if (!loading()) {
+    @if (active().length > 0) {
+      <section class="space-y-3" aria-labelledby="active-plans">
+        <h2 id="active-plans" class="section-title">Your plans</h2>
+        <div class="grid gap-4 xl:grid-cols-2">
+          @for (e of active(); track e.plan.id) {
+            <app-plan-today [entry]="e" />
+          }
+        </div>
+      </section>
+    }
+
+    <section class="space-y-3" aria-labelledby="start-plan">
+      <h2 id="start-plan" class="section-title">
+        {{ active().length ? 'Start another plan' : 'Start a plan' }}
+      </h2>
+      @if (startFailed()) {
+        <p role="alert" class="text-sm" style="color: #b3412e">
+          Could not start that plan. Try again.
+        </p>
+      }
+      <ul class="templates">
+        @for (t of templates(); track t.id) {
+          <li class="template" [attr.data-template]="t.id">
+            <div>
+              <h3 class="template-title">{{ t.title }}</h3>
+              <p class="template-text">{{ t.description }}</p>
+            </div>
+            <div class="template-foot">
+              <span class="template-meta">{{ t.days }} days · {{ perDay(t) }}</span>
+              <button
+                type="button"
+                class="start"
+                [disabled]="starting() !== null"
+                (click)="start(t)"
+              >
+                {{ starting() === t.id ? 'Starting…' : 'Start' }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+
+    @if (finished().length > 0) {
+      <section class="space-y-3" aria-labelledby="finished-plans">
+        <h2 id="finished-plans" class="section-title">Finished</h2>
+        <div class="grid gap-4 xl:grid-cols-2">
+          @for (e of finished(); track e.plan.id) {
+            <app-plan-today [entry]="e" />
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

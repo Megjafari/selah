@@ -15,6 +15,8 @@ import { environment } from '../../environments/environment';
 import { BOOK_NAMES } from '../bible/canon';
 import { Note, NotesApi, formatReference } from '../notes/notes-api';
 import { highlightColor } from '../reader/reader';
+import { PlanEntry, PlansApi, statusOf } from '../plans/plans-api';
+import { PlanToday } from '../plans/plan-today';
 
 interface Stats {
   chaptersRead: number;
@@ -69,18 +71,22 @@ interface MonthLabel {
 
 @Component({
   selector: 'app-home',
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, PlanToday],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home implements OnInit {
   private http = inject(HttpClient);
   private notesApi = inject(NotesApi);
-
+  private plansApi = inject(PlansApi);
 
   lastRead = signal<LastRead | null>(readLastRead());
   highlights = signal<Highlight[]>([]);
   notes = signal<Note[]>([]);
+  private plans = signal<PlanEntry[]>([]);
+
+  // The newest plan that has a reading today.
+  todayPlan = computed(() => this.plans().find((e) => statusOf(e).today !== null) ?? null);
   fullStats = signal<FullStats | null>(null);
   streak = signal(0);
   grid = signal<Day[]>([]);
@@ -127,6 +133,10 @@ export class Home implements OnInit {
     this.http
       .get<Highlight[]>(`${environment.apiUrl}/api/highlights`)
       .subscribe({ next: (data) => this.highlights.set(data), error: () => {} });
+
+    this.plansApi
+      .entries()
+      .subscribe({ next: (entries) => this.plans.set(entries), error: () => {} });
 
     this.notesApi
       .listNotes({ workspace: 'bible' })

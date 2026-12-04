@@ -1,0 +1,57 @@
+@let s = status();
+@let plan = entry().plan;
+<article class="plan" [class.done-today]="s.today?.done">
+  <header class="plan-head">
+    <div class="min-w-0">
+      <a class="plan-title" [routerLink]="['/bible/plans', plan.id]">{{ plan.title }}</a>
+      <p class="plan-meta">
+        @if (s.finished) {
+          Finished · {{ s.total }} days
+        } @else if (s.day < 1) {
+          Starts {{ startsOn() }}
+        } @else if (s.day > s.total) {
+          Past day {{ s.total }} · {{ s.doneDays }} of {{ s.total }} days read
+        } @else {
+          Day {{ s.day }} of {{ s.total }}
+        }
+      </p>
+    </div>
+    <span class="plan-percent">{{ s.percent.toFixed(0) }}%</span>
+  </header>
+
+  <div class="bar" role="presentation"><span [style.width.%]="s.percent"></span></div>
+
+  @if (s.today; as today) {
+    <div class="today">
+      <div class="min-w-0">
+        <span class="eyebrow">Today</span>
+        <p class="today-reading">{{ readings().join(' · ') }}</p>
+      </div>
+      <div class="today-actions">
+        @if (firstReading(); as first) {
+          <a class="btn ghost" [routerLink]="['/reader', first.book, first.startChapter]">Read</a>
+        }
+        <button
+          type="button"
+          class="btn"
+          [class.checked]="today.done"
+          [attr.aria-pressed]="today.done"
+          [disabled]="saving()"
+          (click)="toggle(today)"
+        >
+          {{ today.done ? '✓ Done' : 'Mark as read' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (failed()) {
+    <p role="alert" class="note">Could not save that. Try again.</p>
+  }
+
+  @if (s.behind > 0 && !s.finished) {
+    <a class="note link" [routerLink]="['/bible/plans', plan.id]">
+      {{ s.behind }} {{ s.behind === 1 ? 'day' : 'days' }} to catch up →
+    </a>
+  }
+</article>
