@@ -1,3 +1,4 @@
+using BibleStudy.Application.Bible;
 using BibleStudy.Application.DTOs;
 using BibleStudy.Application.Exceptions;
 using BibleStudy.Application.Interfaces;
@@ -77,6 +78,38 @@ public class PlanService : IPlanService
         var percent = total == 0 ? 0 : (double)read / total * 100;
 
         return new PlanProgressDto(id, total, read, percent);
+    }
+
+    public IEnumerable<PlanTemplateDto> GetTemplates()
+        => PlanTemplates.All.Select(t =>
+            new PlanTemplateDto(t.Id, t.Title, t.Description, t.Days, PlanTemplates.ChapterCount(t)));
+
+    // A new plan with all of the template's readings, saved together.
+    public async Task<PlanDto> CreateFromTemplateAsync(CreatePlanFromTemplateDto dto)
+    {
+        var template = PlanTemplates.Find(dto.TemplateId)
+            ?? throw new ArgumentException($"There is no plan template '{dto.TemplateId}'.");
+
+        var plan = new Plan
+        {
+            Title = template.Title,
+            Description = template.Description,
+            StartDate = DateTime.SpecifyKind(dto.StartDate.Date, DateTimeKind.Utc),
+            CreatedAt = DateTime.UtcNow,
+            UserId = _currentUser.UserId,
+            Readings = PlanTemplates.Build(template)
+                .Select(r => new Reading
+                {
+                    Book = r.Book,
+                    StartChapter = r.StartChapter,
+                    EndChapter = r.EndChapter,
+                    DayNumber = r.DayNumber,
+                })
+                .ToList(),
+        };
+
+        var created = await _repository.AddAsync(plan);
+        return MapToDto(created);
     }
 
     // Fetches a plan and ensures it belongs to the current user.

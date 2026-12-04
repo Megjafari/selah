@@ -54,7 +54,8 @@ The solution follows Clean Architecture, with dependencies pointing in towards t
 - Books, chapters and chapter text in several translations.
 - Highlights and notes on verse ranges, returned with the chapter so the frontend can draw
   them in place.
-- Reading plans and the readings in them.
+- Reading plans and the readings in them, started from ready-made templates (the Bible in a
+  year, the Gospels in 30 days and others). Checking a day off counts its chapters as read.
 - Reading progress in two tables that answer different questions (see
   [Design notes](#design-notes)): how much of the Bible you have read, and what you read each
   day for the streak and the activity graph. Statistics per testament are computed from a
@@ -119,7 +120,7 @@ token refresh. `GET /health` reports whether the API is up.
 | `bible` | `GET books` · `books/{book}/chapters` · `{book}/{chapter}` | Books, chapters and chapter text. |
 | `highlights`, `notes` | `GET` · `GET {id}` · `POST` · `PUT {id}` · `DELETE {id}` | Highlights, and notes and quotes. |
 | `readingprogress` | `GET` · `POST toggle` · `GET stats` · `GET full-stats` · `GET activity` · `POST mark-book` · `POST mark-already-read` · `POST unmark` | Reading history, the activity graph and progress. |
-| `plans`, `readings` | CRUD, `GET plans/{id}/progress`, `PUT readings/{id}/toggle` | Reading plans and their readings. |
+| `plans`, `readings` | CRUD, `GET plans/templates`, `POST plans/from-template`, `GET plans/{id}/progress`, `PUT readings/{id}/toggle` | Reading plans and their readings. |
 | `boards` | CRUD, `GET bible/{book}`, note cards, `GET`/`PUT {id}/layout`, `GET`/`PUT {id}/elements` | Boards, their layout and their canvas. |
 | `library` | `GET search` · CRUD on `books` · `PUT shelves/order` · `GET books/{id}/board` · `POST books/{id}/details` · `GET books/{id}/similar` · `GET books/{id}/cover-thumbnail` · `GET authors` | Search, your books, shelf order, recommendations, covers and authors. |
 | `library/discover` | `GET`/`PUT categories` · `GET {categoryId}` · `GET {categoryId}/all` | Discover and its "view all" pages. |
