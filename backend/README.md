@@ -1,17 +1,16 @@
 <h1 align="center">Selah — API</h1>
 
 <p align="center">
-  The backend for <strong>Selah</strong>, a personal Bible study app — read Scripture in
-  multiple translations, highlight verses, keep notes, and track your reading with an
-  automatic reading history, per-testament progress stats, and a daily activity graph.
-  Multi-user, authenticated end to end with JWT, and deployable on Coolify.
+  The ASP.NET Core backend for <strong>Selah</strong>: Scripture with highlights, notes and
+  reading progress, a library of books with search, recommendations and Discover, and boards
+  with a free canvas. Multi-user, authenticated with JWT (password or Google), and deployed on
+  Coolify.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Megjafari/BibleStudy/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Megjafari/BibleStudy/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI" />
+  <a href="https://github.com/Megjafari/selah/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Megjafari/selah/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI" />
   </a>
- 
 </p>
 
 <p align="center">
@@ -21,266 +20,161 @@
   <img src="https://img.shields.io/badge/Entity_Framework_Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt="EF Core" />
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT" />
-  <img src="https://img.shields.io/badge/BCrypt-hashing-336791?style=for-the-badge" alt="BCrypt" />
   <img src="https://img.shields.io/badge/xUnit-testing-512BD4?style=for-the-badge" alt="xUnit" />
-  <img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger" />
   <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare" />
 </p>
 
 ---
 
-## Table of Contents
+## Contents
 
 - [Overview](#overview)
 - [Features](#features)
 - [Architecture](#architecture)
-  - [Project Structure](#project-structure)
-  - [Data Flow](#data-flow)
-  - [Production Topology](#production-topology)
-- [Tech Stack](#tech-stack)
-- [API Reference](#api-reference)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Configuration](#configuration)
-  - [Running Locally](#running-locally)
+- [API reference](#api-reference)
+- [Getting started](#getting-started)
 - [Deployment](#deployment)
-- [Design Decisions & Notes](#design-decisions--notes)
-- [Related Repositories](#related-repositories)
+- [Design notes](#design-notes)
 
 ---
 
 ## Overview
 
-Selah's API is the backend for a self-hosted, personal Bible study app. It serves Scripture
-sourced from [API.Bible](https://scripture.api.bible/) over a clean REST surface, and layers
-on the features that make it a study tool rather than a plain reader: verse highlights,
-notes, and a reading-history system that quietly tracks what you've read.
+The API behind the [Selah frontend](../frontend). Scripture comes from
+[API.Bible](https://scripture.api.bible/); books come from Google Books, with Open Library
+as a fallback, and authors from Wikipedia. Everything a user makes, such as notes,
+highlights, books and boards, belongs to them: asking for someone else's returns `404`, so
+the API never tells whether it exists.
 
-It was built as a personal tool first and a portfolio project second. The goal was a
-genuinely useful piece of software with a production-grade deployment — not a tutorial app.
-It runs publicly behind a Cloudflare Tunnel, is authenticated end to end, and is multi-user
-with strict per-user data ownership: every note, highlight, and progress record belongs to
-its owner, and requests for another user's data return `404` rather than leaking existence.
-
-A deliberate design choice sits at the heart of the progress tracking: reading data is split
-into two independent tables. `ChapterProgress` records which chapters you've read (and resets
-when the whole Bible is finished, so a new pass can begin), while `ReadingActivity` is an
-append-only daily log that drives the streak and contribution graph and is never cleared.
-This separation lets you mark books you'd read *before* using the app — counting them toward
-your overall progress — without polluting the daily activity graph with a single giant spike.
-
-The codebase is organized around Clean Architecture, with a strict separation between the
-domain, application logic, infrastructure integrations, and the API host. The frontend is a
-separate Angular application — see [Related Repositories](#related-repositories).
+The solution follows Clean Architecture, with dependencies pointing in towards the domain.
 
 ## Features
 
-### Scripture reading
-Chapters are fetched from API.Bible and served over a clean REST surface, with support for
-multiple translations (KJV and a Swedish translation) selectable per request. Book and
-chapter metadata is exposed for building navigation.
+### Bible
+- Books, chapters and chapter text in several translations.
+- Highlights and notes on verse ranges, returned with the chapter so the frontend can draw
+  them in place.
+- Reading plans and the readings in them.
+- Reading progress in two tables that answer different questions (see
+  [Design notes](#design-notes)): how much of the Bible you have read, and what you read each
+  day for the streak and the activity graph. Statistics per testament are computed from a
+  static table of the Bible's structure.
 
-### Highlights and notes
-Users can highlight verse ranges and attach notes to them. Both are scoped per user, per
-book, and per chapter, and are returned alongside chapter text so the frontend can render
-them inline.
+### Library
+- **Search** Google Books, or Open Library when there is no Google Books key.
+- **Your books** with a status (want to read, reading, finished), half-star ratings, notes,
+  and a canvas of their own. The details of a book saved without them (description,
+  publisher, categories) are looked up once, on demand.
+- **Shelf order**: the order you put the books in on each shelf of the bookshelf.
+- **Recommendations** for a book: more by the author, in the book's own language, and books
+  on its narrowest subjects, without the ones you already have.
+- **Discover**: categories to follow, a row of books for each, and a page-by-page "view all"
+  that filters by publisher and year and sorts by newest.
+- **Authors** from Wikipedia: photo, short description and biography.
+- **Cover thumbnails**: a small copy of a book's cover, so the bookshelf can colour its
+  spine.
 
-### Reading history and progress
-A two-table design tracks reading without conflating two different questions:
+### Notes and boards
+- Notes and quotes in the Bible or the Library workspace, tied to a verse, a book or on
+  their own.
+- Boards with note cards, and a canvas of shapes, text and pen strokes saved as elements.
+  Every Bible book and every library book has a canvas of its own.
 
-- **`ChapterProgress`** — one row per chapter marked read. Drives the "how much of the Bible"
-  statistics, and resets when the entire Bible is completed so a new read-through can start.
-- **`ReadingActivity`** — an append-only daily log of chapters read. Never cleared. Drives
-  the reading streak and the GitHub-style contribution graph.
-
-Chapters can be toggled read/unread, marked in bulk a book at a time, or marked as
-**already read** — the last of these writes progress *without* touching the activity graph,
-so pre-app reading counts toward your totals but doesn't distort your daily history.
-
-### Per-testament statistics
-A full-stats endpoint reports, for the Old Testament, New Testament, and whole Bible:
-chapters read, total chapters, percent complete, and completed-book counts — computed against
-a static Bible-structure table (66 books, 1,189 chapters, apocrypha excluded).
-
-### Authentication & multi-user ownership
-Registration and login issue a short-lived JWT access token plus a refresh token, with
-refresh-token rotation on `/api/auth/refresh`. Passwords are stored only as BCrypt hashes.
-Every resource is scoped to its owner, and access to another user's data returns `404`.
+### Accounts
+- Sign up and sign in with a username and password (BCrypt), or with Google. Google ID
+  tokens are checked for signature, issuer, expiry and audience.
+- Short-lived JWT access tokens and rotating refresh tokens.
+- Link or unlink Google, change the password, or delete the account.
 
 ## Architecture
 
-### Project Structure
-
-The solution follows Clean Architecture across four projects plus a test project, with
-dependencies pointing inward toward the domain:
-
 | Project | Responsibility | Depends on |
 | --- | --- | --- |
-| `BibleStudy.Domain` | Domain entities and core abstractions. No external dependencies. | — |
-| `BibleStudy.Application` | DTOs, service interfaces, application services, and the static Bible-structure table. | Domain |
-| `BibleStudy.Infrastructure` | EF Core `DbContext`, repositories, migrations, the API.Bible client, and auth services. | Domain, Application |
-| `BibleStudy.Api` | ASP.NET Core host: controllers, authentication, dependency injection, and Swagger. | Application, Infrastructure |
-| `BibleStudy.Tests` | Unit tests for the application services. | Application |
-
-### Data Flow
+| `BibleStudy.Domain` | Entities: users, notes, highlights, progress, plans, library books, boards and canvas elements. | — |
+| `BibleStudy.Application` | DTOs, service interfaces, the services with the rules, validation, and the static Bible structure. | Domain |
+| `BibleStudy.Infrastructure` | EF Core `AppDbContext`, repositories and migrations; the API.Bible, Google Books, Open Library and Wikipedia clients; JWT, Google token checks and password hashing. | Domain, Application |
+| `BibleStudy.Api` | The ASP.NET Core host: controllers, authentication, CORS, rate limiting, health check, dependency injection. | Application, Infrastructure |
+| `tests/BibleStudy.Tests` | xUnit tests of the services and the outside clients, with NSubstitute. | all |
 
 ```
-                  ┌──────────────────────────────────────────────┐
-                  │               BibleStudy.Api                  │
-                  │                                               │
-   API.Bible ◄────┤  BibleService ──► REST controllers            │──► Frontend
-   (REST API)     │                        │                      │
-                  │                        ▼                      │
-                  │   Application services ──► repositories ──► EF │
-                  │   (progress, notes, highlights, auth)     │   │
-                  └───────────────────────────────────────────┼───┘
-                                                               ▼
-                                                        PostgreSQL
+Frontend ──► Controllers ──► Application services ──► Repositories ──► EF Core ──► PostgreSQL
+                                   │
+                                   └──► API.Bible · Google Books · Open Library · Wikipedia
+                                        (answers cached in memory)
 ```
 
-- **Controllers** are thin; they delegate to **application services** that hold the
-  business logic (progress accounting, ownership checks, stats).
-- **Repositories** over **EF Core** handle persistence to PostgreSQL; migrations are applied
-  automatically at startup.
-- The **API.Bible client** fetches Scripture text and book/chapter metadata on demand.
-- The **static Bible-structure table** lives in the application layer, so per-testament and
-  completed-book stats are computed without any external round-trip.
+Controllers stay thin; the services hold the rules (ownership, validation, progress
+accounting). Answers from outside services are cached with `IMemoryCache`. Sign-in is rate
+limited per IP address, and Scripture, search and lookups per user.
 
-### Production Topology
+## API reference
 
-In production the backend and the Angular frontend run as two separate containers behind a
-reverse proxy, exposed under separate public hostnames through a Cloudflare Tunnel. TLS is
-terminated at Cloudflare's edge, and the tunnel speaks plain HTTP to the proxy. The frontend
-calls the backend by its public hostname, with the allowed origins configured through CORS.
+Every route is under `/api` and needs a signed-in user, except registration, sign-in and
+token refresh. `GET /health` reports whether the API is up.
 
-```
-Browser ──HTTPS──► Cloudflare edge ──tunnel──► reverse proxy ──┬─► api host  ──► backend ──► PostgreSQL
-                                                               └─► app host  ──► frontend
-```
-
-## Tech Stack
-
-- **Runtime:** .NET 10, ASP.NET Core
-- **Data:** Entity Framework Core, PostgreSQL
-- **Scripture source:** API.Bible
-- **Auth:** JWT access + refresh tokens (with rotation), BCrypt password hashing
-- **Architecture:** Clean Architecture (Domain / Application / Infrastructure / Api)
-- **Testing:** xUnit, NSubstitute
-- **API docs:** Swagger / Swashbuckle
-- **Containerization:** Docker, multi-stage build
-- **Edge / networking:** Cloudflare Tunnel
-- **Deployment:** Coolify
-- **CI:** GitHub Actions — build and tests
-
-## API Reference
-
-All routes are prefixed with `/api`. All endpoints require authentication except registration
-and login.
-
-| Controller | Routes | Purpose |
+| Area | Routes | What for |
 | --- | --- | --- |
-| `Auth` | `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/refresh` · `POST /api/auth/logout` · `POST /api/auth/onboarding` | Registration, authentication, token lifecycle, and onboarding (display name). |
-| `Bible` | `GET /api/bible/books` · `GET /api/bible/books/{book}/chapters` · `GET /api/bible/{book}/{chapter}` | Book listing, chapter listing, and chapter text (translation selectable via query). |
-| `Notes` | `GET /api/notes` · `POST /api/notes` · `DELETE /api/notes/{id}` | Per-user verse notes. |
-| `Highlights` | `GET /api/highlights` · `POST /api/highlights` · `DELETE /api/highlights/{id}` | Per-user verse highlights. |
-| `ReadingProgress` | `GET /api/readingprogress` · `POST /toggle` · `GET /stats` · `GET /full-stats` · `GET /activity` · `POST /mark-book` · `POST /mark-already-read` · `POST /unmark` | Reading history, streak/activity data, and per-testament progress stats. |
+| `auth` | `POST register` · `login` · `google` · `refresh` · `logout` · `onboarding` | Signing up and in, tokens, and the display name. |
+| `account` | `GET` · `PUT password` · `POST google` · `DELETE google` · `DELETE` | The account, password, Google link, and deleting it. |
+| `bible` | `GET books` · `books/{book}/chapters` · `{book}/{chapter}` | Books, chapters and chapter text. |
+| `highlights`, `notes` | `GET` · `GET {id}` · `POST` · `PUT {id}` · `DELETE {id}` | Highlights, and notes and quotes. |
+| `readingprogress` | `GET` · `POST toggle` · `GET stats` · `GET full-stats` · `GET activity` · `POST mark-book` · `POST mark-already-read` · `POST unmark` | Reading history, the activity graph and progress. |
+| `plans`, `readings` | CRUD, `GET plans/{id}/progress`, `PUT readings/{id}/toggle` | Reading plans and their readings. |
+| `boards` | CRUD, `GET bible/{book}`, note cards, `GET`/`PUT {id}/layout`, `GET`/`PUT {id}/elements` | Boards, their layout and their canvas. |
+| `library` | `GET search` · CRUD on `books` · `PUT shelves/order` · `GET books/{id}/board` · `POST books/{id}/details` · `GET books/{id}/similar` · `GET books/{id}/cover-thumbnail` · `GET authors` | Search, your books, shelf order, recommendations, covers and authors. |
+| `library/discover` | `GET`/`PUT categories` · `GET {categoryId}` · `GET {categoryId}/all` | Discover and its "view all" pages. |
 
-Interactive API documentation is available through Swagger UI when running in development.
+OpenAPI is served in development.
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/), a [PostgreSQL](https://www.postgresql.org/)
+database and an [API.Bible](https://scripture.api.bible/) key.
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/)
-- A reachable [PostgreSQL](https://www.postgresql.org/) instance
-- An [API.Bible](https://scripture.api.bible/) API key
+Settings come from `appsettings.json`, which holds no secrets; in development set them with
+user-secrets, in production with environment variables (`Jwt__Secret`, and so on).
 
-### Configuration
-
-Configuration is read from `appsettings.json`, with secrets supplied via
-[user-secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) in development
-and environment variables in production. The committed `appsettings.json` ships with empty
-values for everything sensitive.
-
-| Key | Description |
+| Key | What it is |
 | --- | --- |
-| `ConnectionStrings:Default` | PostgreSQL connection string. |
-| `Jwt:Secret` | Signing secret for JWTs — use a long, random value. |
-| `Jwt:Issuer` / `Jwt:Audience` | JWT issuer and audience. |
-| `Jwt:AccessTokenExpiryMinutes` | Access-token lifetime (default `15`). |
-| `Jwt:RefreshTokenExpiryDays` | Refresh-token lifetime (default `7`). |
-| `ApiBible:ApiKey` | API.Bible API key. |
-| `ApiBible:*` | Translation/Bible IDs for the supported translations. |
-| `Cors:AllowedOrigins:<n>` | Allowed frontend origins (indexed list). |
-
-Example for local development:
+| `ConnectionStrings:DefaultConnection` | PostgreSQL connection string. |
+| `Jwt:Secret` | At least 32 random characters. The API does not start without it. |
+| `Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenExpiryMinutes`, `Jwt:RefreshTokenExpiryDays` | Token settings, with defaults in `appsettings.json`. |
+| `BibleApi:ApiKey` | API.Bible key. |
+| `Cors:AllowedOrigins:<n>` | The frontend's address(es). |
+| `GoogleBooks:ApiKey` | Optional. Without it, Open Library is used instead, and recommendations are fewer. |
+| `Google:ClientId` | Optional. OAuth client id for Google sign-in; without it `POST /api/auth/google` answers 503. |
 
 ```bash
 cd src/BibleStudy.Api
-
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Database=biblestudy;Username=postgres;Password=<password>"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=selah;Username=postgres;Password=..."
 dotnet user-secrets set "Jwt:Secret" "$(openssl rand -base64 48)"
-dotnet user-secrets set "ApiBible:ApiKey" "<api-bible-key>"
+dotnet user-secrets set "BibleApi:ApiKey" "<key>"
+dotnet user-secrets set "Cors:AllowedOrigins:0" "http://localhost:4200"
+dotnet run                      # migrations run on startup
+
+cd ../.. && dotnet test         # from backend/
 ```
-
-In production, the same keys are supplied as environment variables using the double-underscore
-convention — e.g. `Jwt__Secret`, `ConnectionStrings__Default`, and `Cors__AllowedOrigins__0`.
-
-### Running Locally
-
-```bash
-# Restore, apply migrations automatically at startup, and run the API
-dotnet run --project src/BibleStudy.Api
-```
-
-The API starts on its configured Kestrel port. Swagger UI is available at `/swagger` in
-development. Run the test suite with:
-
-```bash
-dotnet test
-```
-
-Pair it with the [frontend](#related-repositories) for the full app.
 
 ## Deployment
 
-Selah's API is deployed to a VM in the homelab using [Coolify](https://coolify.io/), built
-from the multi-stage `Dockerfile` in this repository. Notable details:
+The multi-stage `Dockerfile` builds and publishes the API and runs it on port `8080`.
+**Migrations run when the API starts**, so deploy the backend before a frontend that needs a
+new column. The API trusts forwarded headers from the reverse proxy and redirects to HTTPS
+only in development, since TLS ends at the proxy. In this repository it is deployed with
+PostgreSQL and the frontend through the root [`docker-compose.yml`](../docker-compose.yml) on
+Coolify; see the [main README](../README.md#deploying-on-coolify).
 
-- **Migrations are applied automatically at startup**, so a fresh database is provisioned to
-  the current schema on first deploy.
-- The backend shares a **central PostgreSQL instance** running in an LXC container on the
-  homelab, rather than a per-app database container.
-- The backend and frontend are deployed as **two containers** and exposed under separate
-  public hostnames through a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
-  Allowed frontend origins are configured via CORS.
-- Because TLS is terminated at Cloudflare's edge and the tunnel speaks plain HTTP to the
-  proxy, `UseHttpsRedirection` is enabled **only in development** to avoid redirect loops
-  behind the tunnel.
-- All secrets — `Jwt__Secret`, the connection string, and the API.Bible key — are injected as
-  environment variables; the committed `appsettings.json` contains only empty placeholders.
+## Design notes
 
-## Design Decisions & Notes
-
-- **Two tables for reading data.** `ChapterProgress` (resettable, "how much have I read") and
-  `ReadingActivity` (append-only, "what did I read each day") answer two different questions.
-  Keeping them separate is what allows *mark-already-read* to count prior reading toward totals
-  without lighting up the activity graph with a single artificial spike.
-- **Mark-already-read vs. toggle.** Toggling a chapter adjusts the daily activity net; marking
-  a chapter as already-read (and its inverse, unmark) deliberately does **not** touch activity,
-  preserving the integrity of the streak and contribution graph.
-- **Static Bible structure in code.** The book/testament/chapter-count table is a constant in
-  the application layer. The structure of the Bible never changes, so computing per-testament
-  and completed-book stats needs no database table and no external call.
-- **Ownership returns 404, not 403.** Requests for another user's resource are indistinguishable
-  from requests for a resource that doesn't exist, so the API never leaks whether someone else's
-  data exists.
-- **Secrets via environment variables.** All sensitive configuration is injected at runtime; the
-  committed `appsettings.json` contains only empty placeholders.
-
-
-## Related Repositories
-
-- **[biblestudy-frontend](https://github.com/Megjafari/biblestudy-frontend)** — the Angular
-  frontend (deployed as **Selah**).
+- **Two tables for reading.** `ChapterProgress` says how much of the Bible you have read and
+  starts over once you have read it all. `ReadingActivity` is an append-only log of what you
+  read each day, behind the streak and the graph. Kept apart, books you read before using the
+  app count towards your progress without one huge spike in the graph.
+- **The Bible's structure in code.** It never changes, so books, testaments and chapter
+  counts are a constant, and statistics need no table and no outside call.
+- **404 instead of 403.** Someone else's note looks the same as one that does not exist.
+- **Shelf order that stays out of the way.** `LibraryBook.ShelfPosition` is null until you
+  move a book on its shelf. New books, and books just moved to another shelf, come first,
+  newest first; the ones you placed follow in your order.
+- **Outside services are optional where they can be.** Google Books and Google sign-in can
+  be left out; the app falls back to Open Library and to passwords.

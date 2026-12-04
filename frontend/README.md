@@ -1,16 +1,14 @@
 <h1 align="center">Selah — Web</h1>
 
 <p align="center">
-  The frontend for <strong>Selah</strong>, a personal Bible study app — read Scripture in
-  multiple translations, highlight verses and keep notes, and track your reading with an
-  automatic history, per-testament progress, and a daily activity graph. A warm,
-  serif-typeset reading experience with light and dark themes, installable as a PWA and
-  built for mobile.
+  The Angular frontend for <strong>Selah</strong>: read Scripture, keep track of your books on a
+  bookshelf, and gather your thoughts in notes and on canvases you can draw on. Light and dark
+  themes, installable as a PWA, built for the phone and the big screen alike.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Megjafari/biblestudy-frontend/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/Megjafari/biblestudy-frontend/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI" />
+  <a href="https://github.com/Megjafari/selah/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Megjafari/selah/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI" />
   </a>
 </p>
 
@@ -23,205 +21,146 @@
   <img src="https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest" />
   <img src="https://img.shields.io/badge/Nginx-009639?style=for-the-badge&logo=nginx&logoColor=white" alt="Nginx" />
   <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare" />
+</p>
+
+<p align="center">
+  <img src="../docs/screenshots/bookshelf.png" alt="My bookshelf in the dark theme" width="820" />
 </p>
 
 ---
 
-## Table of Contents
+## Contents
 
 - [Overview](#overview)
 - [Features](#features)
-- [Architecture](#architecture)
-  - [Project Structure](#project-structure)
-  - [Data Flow](#data-flow)
-  - [Production Topology](#production-topology)
-- [Tech Stack](#tech-stack)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Configuration](#configuration)
-  - [Running Locally](#running-locally)
+- [Project structure](#project-structure)
+- [How it works](#how-it-works)
+- [Getting started](#getting-started)
 - [Deployment](#deployment)
-- [Design Decisions & Notes](#design-decisions--notes)
-- [Related Repositories](#related-repositories)
+- [Design notes](#design-notes)
 
 ---
 
 ## Overview
 
-Selah is the frontend for a self-hosted, personal Bible study app. It's a single-page
-Angular application that talks to the Selah API, wrapping Scripture reading in the tools
-that make it a study companion: verse highlighting, notes, and reading tracking with a
-streak and a GitHub-style contribution graph.
+A single-page Angular app that talks to the [Selah API](../backend). It is built on modern
+Angular throughout: standalone components, **zoneless** change detection and **signals** for
+state, with no `NgModule`s and no `zone.js`. Styling is Tailwind CSS v4 on top of CSS variable
+tokens, so one toggle swaps the whole app between a warm light theme and a dark one.
 
-It was built as a personal tool first and a portfolio project second. The goal was a
-genuinely pleasant piece of software with a production-grade deployment — not a tutorial
-app. It's installable as a PWA, works on mobile, and runs publicly behind a Cloudflare
-Tunnel.
+The app has two workspaces, switched from the top of the sidebar, plus a space shared by both:
 
-The app is built on modern Angular: standalone components, a zoneless change-detection
-setup, and signals for state throughout — no `NgModule`s and no `zone.js`. Styling is done
-with Tailwind CSS v4, themed through CSS variable tokens so a single toggle swaps the whole
-app between a warm sand light theme and a deep, warm dark theme. The backend is a separate
-.NET application — see [Related Repositories](#related-repositories).
+| Workspace | Pages |
+| --- | --- |
+| **Bible** | Overview, Read, Plans, Highlights, Notes, Boards |
+| **Library** | Bookshelf, Books, Discover, Notes |
+| **Your space** | Shared Canvas, Search, Settings |
+
+On a computer the pages sit beside a sidebar; on a phone a floating dock takes its place.
 
 ## Features
 
-### Scripture reader
-A clean, serif-typeset reading view with a comfortable measure and generous line spacing.
-Translations (KJV and a Swedish translation) are switched through a custom, fully themed
-dropdown, and chapters have previous/next navigation and a jump back to the book's chapter
-list.
+### Bible
+- A serif reading view in several translations, with previous/next chapter and a jump back
+  to the book.
+- Select verses to highlight them or write a note. On a phone, tap the first and last verse;
+  on a computer, drag.
+- Reading plans, a reading history grouped by day, a streak and a year-long activity graph,
+  and progress per testament. Books read before using the app can be checked off without
+  touching the graph.
 
-### Highlighting and notes
-Select a verse range to highlight it or attach a note, rendered inline in warm theme colors.
-On desktop the selection is a mouse drag; on mobile it's a tap-first-tap-last interaction
-that never fights with scrolling. Tapping an existing highlight or note opens it for viewing
-or deletion.
+### Library
+- **My bookshelf**: the overview is a bookcase built into the page.
+  - One shelf each for Reading, Up next and Finished, with spines in the colours of their
+    covers.
+  - Hover pulls a book out a little. A click turns it to show its cover and opens its page.
+  - A right-click takes it off the shelf to open it or put it back.
+  - With a mouse, drag a book to another shelf to change its status, or along its own shelf
+    to change the order. The order is saved, so it is the same on every device.
+  - Not every book stands straight: some lean or lie in a small pile, and there are a couple
+    of plants.
+- **Books**: search Google Books (or Open Library) and add what you find; results show the
+  cover, publisher, pages and description. A grid or a list of your books, with status and
+  half-star ratings.
+- **Book page**: the description, the facts, the author from Wikipedia, notes and a canvas
+  for the book, and books you might also like.
+- **Discover**: rows of books from the categories you follow, leaving out the ones you have.
+  **Browse** filters a category by publisher and year.
 
-### Reading tracking
-Mark chapters as read from the reader, browse a reading history grouped by day with chapters
-collapsed into ranges, and see your progress on the home page: a reading streak, a rolling
-365-day contribution graph, and per-testament stats (percent, chapters, and completed books
-for OT, NT, and the whole Bible). The graph's scale runs dark→light as you read more.
+### Notes and canvases
+- Notes and quotes, tied to a verse, a book or on their own.
+- Boards as a list or a free canvas: note cards, shapes, text and a pen. Undo and redo, and
+  everything saves on its own.
 
-### Mark what you've read
-A dedicated picker lets you check off chapters — or whole books via "select all" — that you'd
-already read before using the app. These count toward your progress stats but deliberately
-don't affect the daily activity graph.
+### Everywhere
+- Sign in with a username and password or with Google.
+- The app's own dropdowns and confirm dialogs, keyboard friendly, instead of the browser's.
+- Pages grow with the screen, so a 34" monitor is used as well as a laptop.
+- An installable PWA with a service worker.
 
-### Themes, dock, and PWA
-A light/dark theme toggle persists your choice. Navigation adapts to the device: a top nav on
-desktop and a floating, frosted-glass bottom dock on mobile. The app ships as an installable
-PWA with a service worker, a web manifest, and Selah branding.
+## Project structure
 
-## Architecture
+Organized by feature, each folder holding its components, their templates and styles, and
+their specs:
 
-### Project Structure
-
-A standalone-component Angular app organized by feature, with cross-cutting auth in its own
-folder:
-
-| Area | Responsibility |
+| Folder | What is in it |
 | --- | --- |
-| `auth/` | Login and register views, the `Auth` service, the HTTP auth interceptor, and the route guard. |
-| `reader/` | The chapter reading view: verse selection, highlights, notes, translation switching, chapter navigation. |
-| `reader-home/`, `book-chapters/` | Book navigation (OT/NT lists) and per-book chapter grid with book info. |
-| `home/` | Streak, contribution graph, and per-testament statistics. |
-| `notes/`, `reading-history/` | Notes overview and day-grouped reading history. |
-| `profile/`, `read-books/`, `book-picker/` | Profile (theme, logout), the "mark what you've read" page, and the reusable book/chapter picker it's built on. |
-| `app.*` | Root shell: top nav, mobile dock, theme handling, routing. |
+| `auth/` | Sign in and sign up, Google sign-in, the `Auth` service, the HTTP interceptor and the route guard. |
+| `layout/` | The shell: sidebar, mobile dock, workspace switcher, theme, icons, and shared pieces such as `app-select` and the confirm dialog. |
+| `home/`, `reader-home/`, `book-chapters/`, `reader/` | The Bible overview, book and chapter navigation, and the reading view. |
+| `reading-history/`, `read-books/`, `book-picker/` | Reading history, and checking off what you had already read. |
+| `library/` | The bookshelf, books, book page, Discover and Browse, and the library's API client. |
+| `notes/`, `boards/` | Notes, and boards with the canvas (`boards/canvas/`). |
+| `workspace/`, `profile/`, `brand/` | Workspace pages, Settings and the logo. |
 
-### Data Flow
+## How it works
 
-```
-  Component (signals) ──► Auth-aware HttpClient ──► Selah API
-        ▲                        │
-        │                        ▼
-        └──────────  response ◄── auth interceptor
-                                  (attaches JWT, refreshes on 401)
-```
+- **State** lives in signals in the components and a few root services; requests go through
+  Angular's `HttpClient`.
+- An **interceptor** adds the JWT access token to every request and, on a `401`, refreshes it
+  once and retries. A route guard keeps signed-out users on the sign-in page.
+- The **library's books are cached** in `localStorage`, so library pages open at once. Every
+  visit still asks the server and replaces the copy.
+- **Opening a book from the shelf** uses the View Transitions API: the cover turns on the
+  shelf and flies into its place on the book page.
 
-- **Components** hold local state in **signals** and call the API through Angular's
-  `HttpClient`.
-- An **HTTP interceptor** attaches the JWT access token to every request and, on a `401`,
-  transparently refreshes the token and retries.
-- The **route guard** keeps unauthenticated users out of the app and on the auth pages.
-- Tokens are held in `localStorage`; the reader remembers your last chapter there too.
+## Getting started
 
-### Production Topology
+Needs [Node.js](https://nodejs.org/) 22+ and the [API](../backend) running.
 
-In production the app is built to static files and served by **nginx**, which is configured
-with a SPA fallback so client-side routes and deep links resolve to `index.html`. The
-frontend and backend run as **two separate containers**, exposed under separate public
-hostnames through a Cloudflare Tunnel, with TLS terminated at Cloudflare's edge.
+The API address and the Google client id come from the environment files:
 
-```
-Browser ──HTTPS──► Cloudflare edge ──tunnel──► reverse proxy ──┬─► app host  ──► frontend (nginx)
-                                                               └─► api host  ──► backend
-```
-
-## Tech Stack
-
-- **Framework:** Angular 21 — standalone components, zoneless, signals
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS v4, themed via CSS variable tokens (light/dark)
-- **Async:** RxJS (`HttpClient`)
-- **PWA:** `@angular/service-worker`, web manifest
-- **Testing:** Vitest
-- **Serving:** nginx (static build, SPA fallback)
-- **Containerization:** Docker, multi-stage build
-- **Edge / networking:** Cloudflare Tunnel
-- **Deployment:** Coolify
-- **CI:** GitHub Actions — build and tests
-
-## Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) 22+
-- The [Selah API](#related-repositories) running and reachable
-
-### Configuration
-
-API endpoints are configured through Angular's environment files:
-
-| File | Used for | `apiUrl` |
+| File | Used by | Values |
 | --- | --- | --- |
-| `src/environments/environment.development.ts` | `ng serve` (development) | local backend, e.g. `http://localhost:5266` |
-| `src/environments/environment.ts` | production build | the public backend hostname |
-
-Point these at your backend before building.
-
-### Running Locally
+| `src/environments/environment.development.ts` | `npm start` | `apiUrl` (e.g. `http://localhost:5266`), `googleClientId` (optional) |
+| `src/environments/environment.ts` | production build | written by the Docker build from `API_URL` and `GOOGLE_CLIENT_ID` |
 
 ```bash
-# Install dependencies
-npm install
-
-# Start the dev server
-npm start        # ng serve, http://localhost:4200
-
-# Run the test suite
+npm ci
+npm start        # http://localhost:4200
 npm test         # Vitest
-
-# Production build
-npm run build    # outputs to dist/biblestudy-frontend/browser
+npm run build    # dist/biblestudy-frontend/browser
 ```
 
-> The service worker is only active in a production build, not under `ng serve`. To test the
-> PWA install flow, build and serve the production output (or use the deployed app).
+The service worker only runs in a production build, not under `npm start`.
 
 ## Deployment
 
-Selah's frontend is deployed to a VM in the homelab using [Coolify](https://coolify.io/),
-built from the multi-stage `Dockerfile` in this repository. Notable details:
+The multi-stage `Dockerfile` builds the app with Node and serves it with unprivileged
+**nginx** on port `8080`, with a SPA fallback so deep links work and a `/healthz` check.
+`API_URL` and `GOOGLE_CLIENT_ID` are build arguments and are compiled into the bundle, so the
+frontend has to be rebuilt when they change. In this repository it is deployed with the rest
+of Selah through the root [`docker-compose.yml`](../docker-compose.yml) on Coolify; see the
+[main README](../README.md#deploying-on-coolify).
 
-- The image builds the Angular app with Node and serves the static output with **nginx**.
-- The nginx config uses a **SPA fallback** (`try_files … /index.html`) so client-side routes
-  and page refreshes on deep links resolve correctly.
-- The frontend and backend are deployed as **two containers** under separate public hostnames
-  through a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/),
-  with TLS terminated at Cloudflare's edge. The frontend's origin is allow-listed in the
-  backend's CORS configuration.
-- The production build points at the public backend hostname via `environment.ts`.
+## Design notes
 
-## Design Decisions & Notes
-
-- **Zoneless + signals.** The app runs without `zone.js`, using signals for state. It keeps
-  change detection explicit and the runtime lean.
-- **Theming via CSS variable tokens.** Colors are defined as tokens and consumed through
-  Tailwind, so switching light/dark only swaps variable values — no duplicated class sets and
-  no per-component theme logic.
-- **Tap-to-select on mobile.** Touch-drag selection proved too sensitive and fought with
-  scrolling, so mobile uses a tap-first-tap-last range selection while desktop keeps mouse
-  drag. Scrolling is never blocked.
-- **Custom translation dropdown.** Native `<select>` option lists can't be reliably styled to
-  match the theme across browsers, so the translation picker is a small custom component.
-- **Inverted activity graph.** Unlike GitHub's darker-is-more scale, the contribution graph
-  runs dark→light as you read more — brighter days mean more Scripture read.
-
-
-## Related Repositories
-
-- **[BibleStudy](https://github.com/Megjafari/BibleStudy)** — the .NET backend API.
+- **Zoneless and signals.** Change detection is explicit and the runtime lean.
+- **Theme by tokens.** Colours are CSS variables used through Tailwind. Light and dark only
+  swap the values, and colours mixed with the page colour (`color-mix`) suit both themes.
+- **Sizes that follow the screen.** A root `--page-unit` grows with the screen, and the page
+  width and the bookcase are sized from it.
+- **The app's own controls.** A native `<select>` and `confirm()` cannot be styled to match,
+  so dropdowns and confirm dialogs are small components with full keyboard support.
+- **Tap to select on phones.** Dragging to select verses fought with scrolling, so phones
+  select a range with two taps.

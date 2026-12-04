@@ -11,9 +11,15 @@ A personal app for Bible study and reading. Read Scripture and keep track of you
 ## Features
 
 **Bible**
-- Read Scripture in several translations.
+- Read Scripture in several translations, in a size that suits you.
 - Highlight verses and write notes on them.
-- Reading history with statistics and an activity graph.
+- Mark a chapter as read; reading history with statistics and an activity graph.
+
+<p align="center">
+  <img src="docs/screenshots/reader.png" alt="Psalm 23 in the reader, dark theme" width="820">
+  <br>
+  <sub><i>The reader: pick the translation, make the text larger or smaller, and take the highlight pen to colour verses (it has an eraser too). Mark the chapter as read when you are done, and go on with the arrows at the sides or the ← → keys.</i></sub>
+</p>
 
 **Library**
 - Find books through Google Books or Open Library and add them to your library, or add them by hand. Search results show the cover, publisher, pages and description, so the right edition is easy to pick.
@@ -21,6 +27,12 @@ A personal app for Bible study and reading. Read Scripture and keep track of you
 - Reading status: want to read, reading and finished. Ratings in half stars.
 - The book page shows the description and facts, the author from Wikipedia (photo, short description and biography), and books you might also like: more by the author and on the same subjects.
 - *Discover* has rows of books from categories you like. *Browse* filters by category, publisher and year.
+
+<p align="center">
+  <img src="docs/screenshots/bookshelf.png" alt="My bookshelf in the dark theme: shelves of book spines, a small pile of books lying flat, a snake plant and a trailing pothos" width="820">
+  <br>
+  <sub><i>My bookshelf: Reading now, Up next and Finished, each book's spine in the colours of its cover. A brass plaque names each shelf and counts its books, and a full shelf lays a few books flat.</i></sub>
+</p>
 
 **Notes and boards**
 - Notes and quotes, tied to a Bible verse, a book or on their own.
