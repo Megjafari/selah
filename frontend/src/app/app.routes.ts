@@ -20,6 +20,7 @@ import { Layout, Workspace } from './layout/layout';
 import { WORKSPACES } from './layout/workspaces';
 import { LibraryHome } from './library/library-home';
 import { Plans } from './plans/plans';
+import { Highlights } from './highlights/highlights';
 import { PlanDetail } from './plans/plan-detail';
 import { LibraryDiscover } from './library/library-discover';
 import { LibraryBooks } from './library/library-books';
@@ -57,14 +58,7 @@ export const routes: Routes = [
   { path: 'bible', component: Home, canActivate: [authGuard], data: bible },
   { path: 'bible/plans', component: Plans, canActivate: [authGuard], data: bible },
   { path: 'bible/plans/:id', component: PlanDetail, canActivate: [authGuard], data: bible },
-  {
-    path: 'bible/highlights',
-    ...soon('bible', {
-      title: 'Highlights',
-      description:
-        'Every verse you have highlighted, in one place. Highlight verses in the reader for now.',
-    }),
-  },
+  { path: 'bible/highlights', component: Highlights, canActivate: [authGuard], data: bible },
   { path: 'bible/boards', component: BibleBoards, canActivate: [authGuard], data: bible },
   { path: 'bible/boards/:id', component: BoardDetail, canActivate: [authGuard], data: bible },
   { path: 'reader', component: ReaderHome, canActivate: [authGuard], data: bible },
