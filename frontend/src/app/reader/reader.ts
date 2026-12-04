@@ -1,4 +1,15 @@
-import { Component, inject, signal, computed, OnInit, HostListener } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  afterEveryRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { environment } from '../../environments/environment';
@@ -98,6 +109,29 @@ export class Reader implements OnInit {
 
   writingNote = signal(false);
   editingSelectedNote = signal(false);
+
+  // ---- Notes in the margin (wide screens) ----
+  // The chapter's notes in verse order, each beside the verse it starts at.
+  marginNotes = computed(() =>
+    this.notes()
+      .filter((n) => n.startVerse !== null && n.endVerse !== null)
+      .sort((a, b) => a.startVerse! - b.startVerse! || a.id - b.id),
+  );
+  notePositions = signal<Partial<Record<number, number>>>({});
+  notesHeight = signal(0);
+  // The note being pointed at, and its verses lit up with it.
+  hoveredNote = signal<number | null>(null);
+  private versesEl = viewChild<ElementRef<HTMLElement>>('versesEl');
+  private notesEl = viewChild<ElementRef<HTMLElement>>('notesEl');
+  private placeNotes = afterEveryRender(() => this.layoutNotes());
+  // Text wraps differently when the window or text size changes.
+  private watchVerses = effect((onCleanup) => {
+    const el = this.versesEl()?.nativeElement;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => this.layoutNotes());
+    observer.observe(el);
+    onCleanup(() => observer.disconnect());
+  });
 
   // ---- Text size, remembered between visits ----
   readonly fontSizes = FONT_SIZES;
@@ -617,6 +651,60 @@ export class Reader implements OnInit {
       .reverse()
       .find((h) => verse >= h.startVerse && verse <= h.endVerse);
     return match ? highlightColor(match.color) : null;
+  }
+
+  // "v. 16" or "vv. 16–17".
+  verseLabel(note: Note): string {
+    return note.startVerse === note.endVerse
+      ? `v. ${note.startVerse}`
+      : `vv. ${note.startVerse}–${note.endVerse}`;
+  }
+
+  inHoveredNote(verse: number): boolean {
+    const id = this.hoveredNote();
+    const note = id === null ? null : this.notes().find((n) => n.id === id);
+    return !!note && verse >= note.startVerse! && verse <= note.endVerse!;
+  }
+
+  hoverVerse(verse: number | null) {
+    this.hoveredNote.set(verse === null ? null : (this.noteForVerse(verse)?.id ?? null));
+  }
+
+  openMarginNote(note: Note) {
+    this.clearSelection();
+    this.selectedHighlight.set(null);
+    this.justMarked.set(null);
+    this.editingSelectedNote.set(false);
+    this.selectedNote.set(note);
+  }
+
+  // Each margin note goes level with its first verse, or just below the note
+  // before it when they would overlap. Only while the margin is shown.
+  private layoutNotes() {
+    const aside = this.notesEl()?.nativeElement;
+    const verses = this.versesEl()?.nativeElement;
+    if (!aside || !verses || getComputedStyle(aside).display === 'none') return;
+
+    const base = aside.getBoundingClientRect().top;
+    const positions: Record<number, number> = {};
+    let bottom = 0;
+    for (const card of Array.from(aside.querySelectorAll<HTMLElement>('.margin-note'))) {
+      const verse = verses.querySelector<HTMLElement>(`#v${card.dataset['verse']}`);
+      const wanted = verse ? verse.getBoundingClientRect().top - base : bottom;
+      const top = Math.round(Math.max(wanted, bottom));
+      positions[Number(card.dataset['id'])] = top;
+      bottom = top + card.offsetHeight + 12;
+    }
+
+    const current = this.notePositions();
+    const keys = Object.keys(positions);
+    if (
+      keys.length !== Object.keys(current).length ||
+      keys.some((k) => current[Number(k)] !== positions[Number(k)])
+    ) {
+      this.notePositions.set(positions);
+    }
+    if (bottom !== this.notesHeight()) this.notesHeight.set(bottom);
   }
 
   // The book's name for the back link ("John" from "John 3").

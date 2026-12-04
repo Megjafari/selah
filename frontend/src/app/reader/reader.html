@@ -5,7 +5,8 @@
 }
 
 @if (chapter(); as ch) {
-  <div class="max-w-4xl mx-auto mb-8">
+  @let withNotes = marginNotes().length > 0;
+  <div class="reader-frame max-w-4xl mx-auto mb-8" [class.with-notes]="withNotes">
     <!-- Back, title in the middle, read status. -->
     <div class="reader-head mb-5">
       <button (click)="backToBook(ch.book)" class="justify-self-start rounded-lg px-3 py-2 text-sm"
@@ -84,25 +85,52 @@
     </div>
   </div>
 
+  <!-- On wide screens the chapter's notes stand in a column beside the text. -->
+  <div class="reader-body max-w-4xl mx-auto" [class.with-notes]="withNotes">
   <!-- Side margin on phones keeps the chapter buttons off the text. -->
-  <div class="verses max-w-4xl mx-auto space-y-1 px-4 sm:px-0" [class.pen-on]="penOn()"
+  <div #versesEl class="verses space-y-1 px-4 sm:px-0" [class.pen-on]="penOn()"
     [style.font-size.px]="fontSize()">
     @for (v of ch.verses; track v.verse) {
       <p [id]="'v' + v.verse"
          class="verse rounded px-2 py-1"
          [class.marked]="!!verseColor(v.verse)"
+         [class.note-focus]="inHoveredNote(v.verse)"
          [style.--hl-c]="verseColor(v.verse)"
          [style.outline]="tapStart() === v.verse ? '2px solid var(--color-accent)' : 'none'"
          (mousedown)="penOn() ? onPenDown($event, v.verse) : startDrag(v.verse)"
          (mouseenter)="penOn() ? onPenOver(v.verse) : extendDrag(v.verse)"
          (mouseup)="endDrag()"
+         (pointerenter)="hoverVerse(v.verse)"
+         (pointerleave)="hoverVerse(null)"
          (click)="onVerseTap(v.verse)">
         <sup class="mr-1 font-semibold" style="color: var(--color-muted)">{{ v.verse }}</sup>{{ v.text }}
       </p>
     }
   </div>
 
-  <p class="max-w-4xl mx-auto mt-6 text-xs" style="color: var(--color-muted)">{{ ch.copyright }}</p>
+  @if (withNotes) {
+    <aside #notesEl class="margin-notes" aria-label="Notes on this chapter" [style.height.px]="notesHeight()">
+      @for (n of marginNotes(); track n.id) {
+        <button type="button" class="margin-note" [class.quote]="n.kind === 'quote'"
+          [class.active]="hoveredNote() === n.id || selectedNote()?.id === n.id"
+          [attr.data-id]="n.id" [attr.data-verse]="n.startVerse"
+          [style.top.px]="notePositions()[n.id] ?? 0"
+          [attr.aria-label]="'Note on ' + verseLabel(n) + ': ' + n.content"
+          (pointerenter)="hoveredNote.set(n.id)" (pointerleave)="hoveredNote.set(null)"
+          (focus)="hoveredNote.set(n.id)" (blur)="hoveredNote.set(null)"
+          (click)="openMarginNote(n)">
+          <span class="margin-ref">{{ verseLabel(n) }}</span>
+          <span class="margin-text">{{ n.content }}</span>
+          @if (n.kind === 'quote' && n.attribution) {
+            <span class="margin-ref">— {{ n.attribution }}</span>
+          }
+        </button>
+      }
+    </aside>
+  }
+  </div>
+
+  <p class="reader-frame max-w-4xl mx-auto mt-6 text-xs" [class.with-notes]="withNotes" style="color: var(--color-muted)">{{ ch.copyright }}</p>
 
   <!-- Always-there chapter buttons at the left and right edges. -->
   @if (hasPrev()) {
@@ -122,7 +150,7 @@
     </button>
   }
 
-  <div class="max-w-4xl mx-auto mt-6 flex justify-between">
+  <div class="reader-frame max-w-4xl mx-auto mt-6 flex justify-between" [class.with-notes]="withNotes">
     @if (hasPrev()) {
       <button (click)="goToChapter(ch.chapter - 1)"
         class="rounded-lg px-4 py-2 text-sm" style="background: var(--color-surface)">← Previous</button>

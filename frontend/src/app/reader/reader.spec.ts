@@ -145,6 +145,48 @@ describe('Reader', () => {
     expect(reader.penOn()).toBe(false);
   });
 
+  it('lists the chapter notes in the margin in verse order, and opens one', () => {
+    const { fixture, reader } = createAt(3, 21);
+    const note = (id: number, start: number, end: number, content: string) =>
+      ({
+        id,
+        kind: 'reflection',
+        content,
+        book: 'JHN',
+        chapter: 3,
+        startVerse: start,
+        endVerse: end,
+        boards: [],
+      }) as never;
+    reader.notes.set([note(2, 16, 17, 'God so loved.'), note(1, 1, 1, 'By night.')]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const cards = [...el.querySelectorAll<HTMLElement>('.margin-note')];
+    expect(cards.map((c) => c.querySelector('.margin-ref')!.textContent)).toEqual([
+      'v. 1',
+      'vv. 16–17',
+    ]);
+    expect(el.querySelector('.reader-body')!.classList).toContain('with-notes');
+
+    cards[1].dispatchEvent(new Event('pointerenter'));
+    fixture.detectChanges();
+    expect(reader.inHoveredNote(16)).toBe(true);
+    expect(reader.inHoveredNote(1)).toBe(false);
+    expect(cards[1].classList).toContain('active');
+
+    cards[1].click();
+    fixture.detectChanges();
+    expect(reader.selectedNote()?.id).toBe(2);
+  });
+
+  it('has no margin when the chapter has no notes', () => {
+    const { fixture } = createAt(3, 21);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.margin-notes')).toBeNull();
+    expect(el.querySelector('.reader-body')!.classList).not.toContain('with-notes');
+  });
+
   it('shows older fixed-colour highlights as yellow', () => {
     expect(highlightColor('pink')).toBe('var(--hl-pink)');
     expect(highlightColor('#d9a441')).toBe('var(--hl-yellow)');
