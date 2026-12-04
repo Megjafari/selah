@@ -1,42 +1,61 @@
 <div class="space-y-8">
-  <h1 class="text-4xl font-bold">Read the Bible</h1>
+  <header>
+    <h1 class="text-4xl font-bold">Read the Bible</h1>
+    <p class="mt-1" style="color: var(--color-muted)">{{ summary() }}</p>
+  </header>
 
   @if (lastRead(); as last) {
-    <button (click)="continueReading()"
-      class="w-full rounded-xl px-5 py-4 text-left transition hover:opacity-90"
-      style="background: var(--color-accent); color: var(--color-on-accent)">
-      <span class="block text-sm opacity-80">Continue reading</span>
-      <span class="block text-xl font-semibold">{{ last.book }} {{ last.chapter }}</span>
-    </button>
+    <a class="continue" [routerLink]="['/reader', last.book, last.chapter]">
+      <span>
+        <span class="eyebrow">Continue reading</span>
+        <span class="continue-title">{{ lastReadName() }}</span>
+      </span>
+      <span class="pill">Continue →</span>
+    </a>
   }
 
-  @if (error()) {
-    <app-load-error title="Could not load the books of the Bible" (retry)="load()" />
-  } @else if (!loading()) {
-  <section>
-    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">Old Testament</h2>
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      @for (book of oldTestament(); track book.id) {
-        <button (click)="selectBook(book)"
-          class="rounded-lg px-3 py-2.5 text-sm text-left transition hover:opacity-80"
-          style="background: var(--color-surface)">
-          {{ book.name }}
-        </button>
-      }
-    </div>
-  </section>
+  @for (t of testaments(); track t.testament) {
+    <section class="space-y-6" [attr.data-testament]="t.testament">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="text-2xl font-semibold">{{ t.name }}</h2>
+        <span class="text-sm" style="color: var(--color-muted)"
+          >{{ t.finished }} / {{ t.total }} books</span
+        >
+      </div>
 
-  <section>
-    <h2 class="text-lg font-semibold mb-3" style="color: var(--color-muted)">New Testament</h2>
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      @for (book of newTestament(); track book.id) {
-        <button (click)="selectBook(book)"
-          class="rounded-lg px-3 py-2.5 text-sm text-left transition hover:opacity-80"
-          style="background: var(--color-surface)">
-          {{ book.name }}
-        </button>
+      @for (s of t.sections; track s.id) {
+        <div class="section" [attr.data-section]="s.id">
+          <h3 class="eyebrow mb-2">{{ s.name }}</h3>
+          <ul class="volumes">
+            @for (v of s.books; track v.id) {
+              <li>
+                <a
+                  class="volume"
+                  [class.finished]="v.finished"
+                  [routerLink]="['/reader', v.id]"
+                  [attr.aria-label]="label(v)"
+                  [attr.data-book]="v.id"
+                >
+                  @if (v.current) {
+                    <span class="ribbon" aria-hidden="true"></span>
+                  }
+                  <span class="volume-name">{{ v.name }}</span>
+                  <span class="volume-foot" aria-hidden="true">
+                    <span class="volume-count">
+                      @if (v.finished) {
+                        ✓ Finished
+                      } @else {
+                        {{ v.read }} / {{ v.chapters }}
+                      }
+                    </span>
+                    <span class="volume-bar"><span [style.width.%]="v.percent"></span></span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
       }
-    </div>
-  </section>
+    </section>
   }
 </div>

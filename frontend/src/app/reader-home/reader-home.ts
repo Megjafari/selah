@@ -1,70 +1,100 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
-import { LoadError } from '../layout/load-error';
+import { BOOKS, BOOK_NAMES, CanonBook, SECTIONS, Testament } from '../bible/canon';
 
-interface Book {
-  id: string;
-  name: string;
-  testament: string;
+interface ChapterProgress {
+  book: string;
+  chapter: number;
+}
+
+interface Volume extends CanonBook {
+  read: number;
+  percent: number;
+  finished: boolean;
+  current: boolean;
 }
 
 @Component({
   selector: 'app-reader-home',
-  imports: [LoadError],
+  imports: [RouterLink],
   templateUrl: './reader-home.html',
   styleUrl: './reader-home.css',
 })
 export class ReaderHome implements OnInit {
   private http = inject(HttpClient);
-  private router = inject(Router);
 
-  books = signal<Book[]>([]);
-  loading = signal(true);
-  error = signal(false);
-  lastRead = signal<{ book: string; chapter: number } | null>(null);
+  lastRead = signal<{ book: string; chapter: number } | null>(readLastRead());
+  private readByBook = signal(new Map<string, Set<number>>());
+
+  lastReadName = computed(() => {
+    const last = this.lastRead();
+    return last ? `${BOOK_NAMES[last.book] ?? last.book} ${last.chapter}` : null;
+  });
+
+  private volumes = computed<Volume[]>(() =>
+    BOOKS.map((book) => {
+      const read = Math.min(this.readByBook().get(book.id)?.size ?? 0, book.chapters);
+      return {
+        ...book,
+        read,
+        percent: (read / book.chapters) * 100,
+        finished: read >= book.chapters,
+        current: this.lastRead()?.book === book.id,
+      };
+    }),
+  );
+
+  testaments = computed(() =>
+    (['OT', 'NT'] as Testament[]).map((testament) => {
+      const books = this.volumes().filter((v) => v.testament === testament);
+      return {
+        testament,
+        name: testament === 'OT' ? 'Old Testament' : 'New Testament',
+        finished: books.filter((b) => b.finished).length,
+        total: books.length,
+        sections: SECTIONS.filter((s) => s.testament === testament).map((s) => ({
+          ...s,
+          books: books.filter((b) => b.section === s.id),
+        })),
+      };
+    }),
+  );
+
+  summary = computed(() => {
+    const all = this.volumes();
+    const chapters = all.reduce((sum, v) => sum + v.read, 0);
+    const finished = all.filter((v) => v.finished).length;
+    return `${finished} of 66 books finished · ${chapters} of 1189 chapters read`;
+  });
 
   ngOnInit() {
-    const saved = localStorage.getItem('lastRead');
-    if (saved) {
-      this.lastRead.set(JSON.parse(saved));
-    }
-
-    this.load();
-  }
-
-  load() {
-    this.loading.set(true);
-    this.error.set(false);
-    this.http.get<Book[]>(`${environment.apiUrl}/api/bible/books?translation=kjv`).subscribe({
-      next: (data) => {
-        this.books.set(data);
-        this.loading.set(false);
+    // Without progress the books are still there, just without their bars.
+    this.http.get<ChapterProgress[]>(`${environment.apiUrl}/api/readingprogress`).subscribe({
+      next: (progress) => {
+        const map = new Map<string, Set<number>>();
+        for (const p of progress) {
+          if (!map.has(p.book)) map.set(p.book, new Set());
+          map.get(p.book)!.add(p.chapter);
+        }
+        this.readByBook.set(map);
       },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-      },
+      error: () => {},
     });
   }
 
-  oldTestament(): Book[] {
-    return this.books().filter((b) => b.testament === 'OT');
+  label(v: Volume): string {
+    const state = v.finished ? 'finished' : `${v.read} of ${v.chapters} chapters read`;
+    return `${v.name}, ${state}${v.current ? ', reading now' : ''}`;
   }
+}
 
-  newTestament(): Book[] {
-    return this.books().filter((b) => b.testament === 'NT');
-  }
-
-  selectBook(book: Book) {
-    this.router.navigate(['/reader', book.id]);
-  }
-
-  continueReading() {
-    const last = this.lastRead();
-    if (last) {
-      this.router.navigate(['/reader', last.book, last.chapter]);
-    }
+function readLastRead(): { book: string; chapter: number } | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem('lastRead') ?? 'null');
+    return saved?.book && saved?.chapter ? saved : null;
+  } catch {
+    return null;
   }
 }
