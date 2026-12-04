@@ -1,8 +1,21 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { Note, NotesApi, formatReference } from '../notes/notes-api';
+import { highlightColor } from '../reader/reader';
 
 interface Stats {
   chaptersRead: number;
@@ -35,6 +48,21 @@ interface Day {
   level: number;
 }
 
+interface Highlight {
+  id: number;
+  color: string;
+  book: string;
+  chapter: number;
+  startVerse: number;
+  endVerse: number;
+  createdAt: string;
+}
+
+interface LastRead {
+  book: string;
+  chapter: number;
+}
+
 interface MonthLabel {
   label: string;
   column: number;
@@ -48,17 +76,68 @@ interface MonthLabel {
 })
 export class Home implements OnInit {
   private http = inject(HttpClient);
+  private notesApi = inject(NotesApi);
 
+  // Book names come from API.Bible; without them the ids (JHN) are shown.
+  private bookNames = toSignal(
+    this.notesApi.bookNames$.pipe(catchError(() => of({} as Record<string, string>))),
+    { initialValue: {} as Record<string, string> },
+  );
+
+  lastRead = signal<LastRead | null>(readLastRead());
+  highlights = signal<Highlight[]>([]);
+  notes = signal<Note[]>([]);
   fullStats = signal<FullStats | null>(null);
   streak = signal(0);
   grid = signal<Day[]>([]);
   monthLabels = signal<MonthLabel[]>([]);
 
-  totalChaptersThisYear = computed(() =>
-    this.grid().reduce((sum, d) => sum + d.count, 0),
+  totalChaptersThisYear = computed(() => this.grid().reduce((sum, d) => sum + d.count, 0));
+
+  private graph = viewChild<ElementRef<HTMLElement>>('graph');
+
+  // The newest days are on the right; start there on narrow screens.
+  private scrollGraph = afterRenderEffect(() => {
+    const el = this.graph()?.nativeElement;
+    if (el && this.grid().length) el.scrollLeft = el.scrollWidth;
+  });
+
+  lastReadName = computed(() => {
+    const last = this.lastRead();
+    return last ? `${this.bookNames()[last.book] ?? last.book} ${last.chapter}` : null;
+  });
+
+  readToday = computed(() => {
+    const today = this.toDateString(new Date());
+    return this.grid().find((d) => d.date === today)?.count ?? 0;
+  });
+
+  recentHighlights = computed(() =>
+    [...this.highlights()]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 4)
+      .map((h) => ({
+        ...h,
+        reference: formatReference(h, this.bookNames()),
+        swatch: highlightColor(h.color),
+      })),
+  );
+
+  recentNotes = computed(() =>
+    this.notes()
+      .slice(0, 3)
+      .map((n) => ({ ...n, reference: formatReference(n, this.bookNames()) })),
   );
 
   ngOnInit() {
+    this.http
+      .get<Highlight[]>(`${environment.apiUrl}/api/highlights`)
+      .subscribe({ next: (data) => this.highlights.set(data), error: () => {} });
+
+    this.notesApi
+      .listNotes({ workspace: 'bible' })
+      .subscribe({ next: (data) => this.notes.set(data), error: () => {} });
+
     this.http
       .get<FullStats>(`${environment.apiUrl}/api/readingprogress/full-stats`)
       .subscribe((data) => this.fullStats.set(data));
@@ -111,13 +190,30 @@ export class Home implements OnInit {
 
   private buildMonthLabels(grid: Day[]): MonthLabel[] {
     const labels: MonthLabel[] = [];
-    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const names = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     let lastMonth = -1;
 
     grid.forEach((day, i) => {
       const month = new Date(day.date).getMonth();
       const column = Math.floor(i / 7);
       if (month !== lastMonth) {
+        // A month that starts right after the first column would sit on top
+        // of the first label, so the cut-off first month gives way.
+        const prev = labels.at(-1);
+        if (prev && column - prev.column < 3) labels.pop();
         labels.push({ label: names[month], column });
         lastMonth = month;
       }
@@ -135,5 +231,14 @@ export class Home implements OnInit {
 
   private toDateString(date: Date): string {
     return date.toISOString().substring(0, 10);
+  }
+}
+
+function readLastRead(): LastRead | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem('lastRead') ?? 'null');
+    return saved?.book && saved?.chapter ? saved : null;
+  } catch {
+    return null;
   }
 }
