@@ -2,6 +2,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { routes } from '../app.routes';
 import { App } from '../app';
 import { Auth } from '../auth/auth';
@@ -85,7 +87,9 @@ describe('Workspaces', () => {
 describe('WorkspaceHome', () => {
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
   });
 
   it('remembers the choice and opens that overview', () => {
@@ -101,5 +105,56 @@ describe('WorkspaceHome', () => {
     expect(TestBed.inject(Layout).workspace()).toBe('library');
     expect(localStorage.getItem('workspace')).toBe('library');
     expect(navigate).toHaveBeenCalledWith('/library');
+  });
+
+  it('greets the user and shows what waits in each workspace', () => {
+    localStorage.setItem('lastRead', JSON.stringify({ book: 'JHN', chapter: 3 }));
+    const fixture = TestBed.createComponent(WorkspaceHome);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const root = fixture.nativeElement as HTMLElement;
+
+    http
+      .expectOne((r) => r.url.endsWith('/api/account'))
+      .flush({ username: 'anna', name: 'Anna Berg' });
+    http.expectOne((r) => r.url.endsWith('/api/plans')).flush([]);
+    http
+      .expectOne((r) => r.url.endsWith('/api/readingprogress/full-stats'))
+      .flush({ wholeBible: { chaptersRead: 12, totalChapters: 1189, chapterPercent: 1 } });
+    http
+      .expectOne((r) => r.url.endsWith('/api/library/books'))
+      .flush([
+        { id: 1, title: 'Orthodoxy', status: 'reading', coverId: null, coverUrl: null },
+        {
+          id: 2,
+          title: 'Confessions',
+          status: 'finished',
+          finishedAt: `${new Date().getFullYear()}-02-01`,
+        },
+      ]);
+    fixture.detectChanges();
+
+    expect(root.querySelector('h1')!.textContent).toMatch(/^Good \w+, Anna$/);
+    const bible = root.querySelector('[data-workspace="bible"]')!.textContent!;
+    expect(bible).toContain('John 3');
+    expect(bible).toContain('12 of 1189 chapters read');
+    const library = root.querySelector('[data-workspace="library"]')!.textContent!;
+    expect(library).toContain('Orthodoxy');
+    expect(library).toContain('2 on your shelves');
+    expect(library).toContain('1 finished');
+    expect(root.querySelectorAll('[data-workspace="library"] .cover').length).toBe(1);
+  });
+
+  it('still offers both workspaces when nothing can be loaded', () => {
+    const fixture = TestBed.createComponent(WorkspaceHome);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    for (const req of http.match(() => true)) req.flush('', { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('h1')!.textContent).toMatch(/^Good \w+$/);
+    expect(root.querySelectorAll('.workspace').length).toBe(2);
+    expect(root.querySelector('.lines')).toBeNull();
   });
 });

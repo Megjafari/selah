@@ -1,179 +1,142 @@
-import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
+import { environment } from '../../environments/environment';
+import { BOOK_NAMES } from '../bible/canon';
+import { Logo } from '../brand/logo';
+import { BookCover } from '../library/book-cover';
+import { LibraryApi, LibraryBook } from '../library/library-api';
 import { Layout, Workspace } from '../layout/layout';
 import { NavIcon } from '../layout/nav-icon';
-import { WORKSPACES } from '../layout/workspaces';
-import { Logo } from '../brand/logo';
+import { SETTINGS_ITEM, SPACE_ITEMS, WORKSPACES } from '../layout/workspaces';
+import { AccountApi } from '../profile/account-api';
+import { PlanEntry, PlansApi, formatReading, statusOf } from '../plans/plans-api';
 
-// /home: what "selah" means, then pick Selah Bible or Selah Library.
+interface BibleStats {
+  wholeBible: { chaptersRead: number; totalChapters: number; chapterPercent: number };
+}
+
+// /home: a greeting, the two workspaces with what is going on in each, the
+// shared pages, and what "selah" means.
 @Component({
   selector: 'app-workspace-home',
-  imports: [NavIcon, Logo],
-  template: `
-    <div class="space-y-8 py-4">
-      <section
-        class="meaning rounded-2xl px-6 py-10 sm:px-12 sm:py-14 text-center"
-        aria-labelledby="meaning-title"
-      >
-        <app-logo class="meaning-mark" [size]="64" />
-        <h1 id="meaning-title" class="meaning-word">Selah</h1>
-        <p class="meaning-origin">
-          Origin: Hebrew (from the Psalms)<br />
-          Pronunciation: say-lah
-        </p>
-
-        <p class="meaning-lead">“Pause, and rest in God’s presence.”</p>
-        <p class="meaning-body">
-          In the Psalms, selah marks a stop in the song: a moment of stillness to breathe, to
-          reflect, and to let God speak.
-        </p>
-
-        <span class="meaning-rule" aria-hidden="true"></span>
-
-        <p class="meaning-body">
-          In Persian,
-          <span lang="fa" dir="rtl" class="meaning-farsi">سلاح</span>
-          (<i>selāh</i>) means <i>weapon</i>. And God’s word is ours:
-        </p>
-        <blockquote class="meaning-verse">
-          “the sword of the Spirit, which is the word of God.”
-          <cite>Ephesians 6:17</cite>
-        </blockquote>
-      </section>
-
-      <p class="text-center" style="color: var(--color-muted)">Where do you want to go?</p>
-
-      <div class="grid gap-4 sm:grid-cols-2">
-        @for (ws of options; track ws.id) {
-          <button
-            type="button"
-            (click)="open(ws.id)"
-            class="workspace-card text-left rounded-2xl p-6 space-y-3"
-            [class.workspace-card-current]="chosen && layout.workspace() === ws.id"
-          >
-            <span
-              class="workspace-icon inline-flex items-center justify-center rounded-xl w-12 h-12"
-            >
-              <app-nav-icon [name]="ws.icon" [size]="26" />
-            </span>
-            <span class="block text-2xl font-bold">Selah {{ ws.label }}</span>
-            <span class="block leading-relaxed" style="color: var(--color-muted)">{{
-              ws.tagline
-            }}</span>
-          </button>
-        }
-      </div>
-    </div>
-  `,
-  styles: `
-    .meaning {
-      background: var(--meaning-bg);
-      color: var(--meaning-ink);
-      border: 1px solid var(--meaning-line);
-    }
-    .meaning-mark {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 0.75rem;
-      color: var(--color-logo);
-    }
-    .meaning-word {
-      font-size: clamp(2.75rem, 7vw, 4rem);
-      font-weight: 700;
-      font-style: italic;
-      line-height: 1.1;
-      letter-spacing: -0.01em;
-    }
-    .meaning-origin {
-      margin-top: 1rem;
-      font-size: 1.15rem;
-      font-style: italic;
-      line-height: 1.6;
-      opacity: 0.85;
-    }
-    .meaning-lead {
-      margin: 1.75rem auto 0;
-      max-width: 34rem;
-      font-size: clamp(1.35rem, 3vw, 1.65rem);
-      font-style: italic;
-      line-height: 1.5;
-    }
-    .meaning-body {
-      margin: 0.75rem auto 0;
-      max-width: 36rem;
-      font-size: 1.15rem;
-      font-style: italic;
-      line-height: 1.7;
-    }
-    .meaning-rule {
-      display: block;
-      width: 3rem;
-      height: 1px;
-      margin: 1.75rem auto 0.5rem;
-      background: currentColor;
-      opacity: 0.35;
-    }
-    .meaning-farsi {
-      font-style: normal;
-      font-size: 1.15em;
-      unicode-bidi: isolate;
-    }
-    .meaning-verse {
-      margin: 0.75rem auto 0;
-      max-width: 36rem;
-      font-size: 1.3rem;
-      font-style: italic;
-      line-height: 1.6;
-    }
-    .meaning-verse cite {
-      display: block;
-      margin-top: 0.35rem;
-      font-size: 0.8rem;
-      font-style: normal;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      opacity: 0.75;
-    }
-    .workspace-card {
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      transition:
-        transform 120ms ease,
-        box-shadow 120ms ease;
-    }
-    .workspace-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgb(0 0 0 / 0.1);
-    }
-    .workspace-card:focus-visible,
-    .workspace-card-current {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-    .workspace-icon {
-      background: var(--color-bg);
-      color: var(--color-accent);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .workspace-card {
-        transition: none;
-      }
-      .workspace-card:hover {
-        transform: none;
-      }
-    }
-  `,
+  imports: [NavIcon, Logo, BookCover, RouterLink],
+  templateUrl: './workspace-home.html',
+  styleUrl: './workspace-home.css',
 })
-export class WorkspaceHome {
+export class WorkspaceHome implements OnInit {
   protected layout = inject(Layout);
   private router = inject(Router);
+  private http = inject(HttpClient);
+  private account = inject(AccountApi);
+  private libraryApi = inject(LibraryApi);
+  private plans = inject(PlansApi);
 
   readonly options = [WORKSPACES.bible, WORKSPACES.library];
+  readonly shared = [...SPACE_ITEMS, SETTINGS_ITEM];
   // Only mark a card as current once the user has actually picked one.
   readonly chosen = this.layout.hasChosenWorkspace();
+
+  private name = signal('');
+  private books = signal<LibraryBook[]>([]);
+  private planEntries = signal<PlanEntry[]>([]);
+  private stats = signal<BibleStats | null>(null);
+  private lastRead = readLastRead();
+
+  greeting = computed(() => {
+    const hour = new Date().getHours();
+    const part =
+      hour < 5
+        ? 'Good night'
+        : hour < 12
+          ? 'Good morning'
+          : hour < 18
+            ? 'Good afternoon'
+            : 'Good evening';
+    return this.name() ? `${part}, ${this.name()}` : part;
+  });
+
+  readonly today = new Date().toLocaleDateString('en', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  // What waits in the Bible: where you stopped, today's plan reading, how far you are.
+  bible = computed(() => {
+    const lines: { label: string; value: string }[] = [];
+    if (this.lastRead) {
+      lines.push({
+        label: 'Continue',
+        value: `${BOOK_NAMES[this.lastRead.book] ?? this.lastRead.book} ${this.lastRead.chapter}`,
+      });
+    }
+    const plan = this.planEntries().find((e) => statusOf(e).today !== null);
+    const today = plan ? statusOf(plan).today : null;
+    if (plan && today) {
+      lines.push({
+        label: 'Today',
+        value: today.readings.map(formatReading).join(' · ') + (today.done ? ' ✓' : ''),
+      });
+    }
+    const whole = this.stats()?.wholeBible;
+    if (whole && whole.chaptersRead > 0) {
+      lines.push({
+        label: 'Progress',
+        value: `${whole.chaptersRead} of ${whole.totalChapters} chapters read`,
+      });
+    }
+    return lines;
+  });
+
+  // What waits in the Library: the books being read, with their covers.
+  reading = computed(() => this.books().filter((b) => b.status === 'reading'));
+  library = computed(() => {
+    const books = this.books();
+    if (books.length === 0) return [];
+    const year = new Date().getFullYear();
+    const finished = books.filter(
+      (b) => b.status === 'finished' && b.finishedAt?.startsWith(String(year)),
+    ).length;
+    const reading = this.reading();
+    const lines = [{ label: 'Books', value: `${books.length} on your shelves` }];
+    if (reading.length > 0) {
+      lines.unshift({
+        label: 'Reading',
+        value:
+          reading.length === 1
+            ? reading[0].title
+            : `${reading[0].title} and ${reading.length - 1} more`,
+      });
+    }
+    if (finished > 0) lines.push({ label: year.toString(), value: `${finished} finished` });
+    return lines;
+  });
+
+  ngOnInit() {
+    const ignore = () => {};
+    this.account.get().subscribe({
+      next: (a) => this.name.set((a.name || a.username).split(' ')[0]),
+      error: ignore,
+    });
+    this.libraryApi.listBooks().subscribe({ next: (b) => this.books.set(b), error: ignore });
+    this.plans.entries().subscribe({ next: (e) => this.planEntries.set(e), error: ignore });
+    this.http
+      .get<BibleStats>(`${environment.apiUrl}/api/readingprogress/full-stats`)
+      .subscribe({ next: (s) => this.stats.set(s), error: ignore });
+  }
 
   open(workspace: Workspace) {
     this.layout.setWorkspace(workspace);
     this.router.navigateByUrl(WORKSPACES[workspace].overview);
+  }
+}
+
+function readLastRead(): { book: string; chapter: number } | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem('lastRead') ?? 'null');
+    return saved?.book && saved?.chapter ? saved : null;
+  } catch {
+    return null;
   }
 }
