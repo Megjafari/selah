@@ -1,0 +1,147 @@
+<div class="space-y-6">
+  <header>
+    <h1 class="text-4xl font-bold">Highlights</h1>
+    @if (highlights().length > 0) {
+      <p class="mt-1" style="color: var(--color-muted)">{{ summary() }}</p>
+    }
+  </header>
+
+  @if (error()) {
+    <app-load-error
+      title="Could not load your highlights"
+      text="Check your connection and try again."
+      (retry)="load()"
+    />
+  } @else if (!loading()) {
+    @if (highlights().length === 0) {
+      <app-empty-state
+        icon="highlight"
+        title="No highlights yet"
+        text="Select verses in the reader and pick a colour. Every verse you highlight is gathered here."
+      >
+        <a routerLink="/reader" class="cta">Open the Bible</a>
+      </app-empty-state>
+    } @else {
+      <div class="toolbar">
+        <div class="chips" role="group" aria-label="Colour">
+          <button
+            type="button"
+            class="chip"
+            [class.on]="color() === null"
+            [attr.aria-pressed]="color() === null"
+            (click)="color.set(null)"
+          >
+            All
+          </button>
+          @for (c of colors(); track c.color) {
+            <button
+              type="button"
+              class="chip"
+              [class.on]="color() === c.color"
+              [attr.aria-pressed]="color() === c.color"
+              [attr.aria-label]="c.color + ', ' + c.count"
+              [attr.data-color]="c.color"
+              (click)="toggleColor(c.color)"
+            >
+              <span class="dot" [style.--hl-c]="c.swatch" aria-hidden="true"></span>
+              {{ c.count }}
+            </button>
+          }
+        </div>
+
+        <div class="segmented" role="group" aria-label="Order">
+          <button
+            type="button"
+            [class.on]="order() === 'newest'"
+            [attr.aria-pressed]="order() === 'newest'"
+            (click)="setOrder('newest')"
+          >
+            Newest
+          </button>
+          <button
+            type="button"
+            [class.on]="order() === 'bible'"
+            [attr.aria-pressed]="order() === 'bible'"
+            (click)="setOrder('bible')"
+          >
+            Bible order
+          </button>
+        </div>
+      </div>
+
+      @if (deleteFailed()) {
+        <p role="alert" class="text-sm" style="color: #b3412e">
+          Could not remove that highlight. Try again.
+        </p>
+      }
+
+      @for (g of groups(); track g.title) {
+        <section class="space-y-3">
+          @if (g.title) {
+            <h2 class="book-title">{{ g.title }}</h2>
+          }
+          <ul class="cards">
+            @for (h of g.items; track h.id) {
+              <li class="card" [attr.data-id]="h.id">
+                @if (h.verses.length > 0) {
+                  <blockquote class="verse">
+                    <mark [style.--hl-c]="h.swatch">
+                      @for (v of h.verses; track v.verse) {
+                        @if (h.verses.length > 1) {
+                          <sup>{{ v.verse }}</sup>
+                        }
+                        {{ v.text }}
+                      }
+                    </mark>
+                  </blockquote>
+                } @else if (h.textLoading) {
+                  <div class="verse-loading" aria-hidden="true"><span></span><span></span></div>
+                }
+                <footer class="card-foot">
+                  <a
+                    class="ref"
+                    [routerLink]="['/reader', h.book, h.chapter]"
+                    [queryParams]="{ verse: h.startVerse }"
+                  >
+                    @if (h.verses.length === 0 && !h.textLoading) {
+                      <mark [style.--hl-c]="h.swatch">{{ h.reference }}</mark>
+                    } @else {
+                      {{ h.reference }}
+                    }
+                  </a>
+                  <span class="date">{{ h.date }}</span>
+                  <button
+                    type="button"
+                    class="remove"
+                    [attr.aria-label]="'Remove highlight ' + h.reference"
+                    (click)="remove(h)"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
+                      />
+                    </svg>
+                  </button>
+                </footer>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (shownCount() === 0) {
+        <p style="color: var(--color-muted)">No highlights in this colour.</p>
+      }
+    }
+  }
+</div>
