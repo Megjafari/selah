@@ -1,0 +1,96 @@
+<div class="home">
+  <header class="hello">
+    <p class="date">{{ today }}</p>
+    <h1>{{ greeting() }}</h1>
+    <p class="sub">Where do you want to go?</p>
+  </header>
+
+  <div class="workspaces">
+    @for (ws of options; track ws.id) {
+      @let lines = ws.id === 'bible' ? bible() : library();
+      <button
+        type="button"
+        class="workspace"
+        [attr.data-workspace]="ws.id"
+        [class.current]="chosen && layout.workspace() === ws.id"
+        (click)="open(ws.id)"
+      >
+        <span class="band" aria-hidden="true">
+          <span class="band-icon"><app-nav-icon [name]="ws.icon" [size]="26" /></span>
+          @if (ws.id === 'library' && reading().length > 0) {
+            <span class="covers">
+              @for (b of reading().slice(0, 3); track b.id) {
+                <span class="cover">
+                  <app-book-cover
+                    [coverId]="b.coverId"
+                    [url]="b.coverUrl"
+                    [title]="b.title"
+                    size="S"
+                    [width]="120"
+                  />
+                </span>
+              }
+            </span>
+          }
+        </span>
+
+        <span class="body">
+          <span class="title">
+            Selah {{ ws.label }}
+            @if (chosen && layout.workspace() === ws.id) {
+              <span class="last">Last used</span>
+            }
+          </span>
+          <span class="tagline">{{ ws.tagline }}</span>
+
+          @if (lines.length > 0) {
+            <span class="lines">
+              @for (l of lines; track l.label) {
+                <span class="line">
+                  <span class="line-label">{{ l.label }}</span>
+                  <span class="line-value">{{ l.value }}</span>
+                </span>
+              }
+            </span>
+          }
+
+          <span class="open">Open {{ ws.label }} →</span>
+        </span>
+      </button>
+    }
+  </div>
+
+  <nav class="shared" aria-label="Your space">
+    @for (item of shared; track item.path) {
+      <a [routerLink]="item.path" class="shared-link">
+        <app-nav-icon [name]="item.icon" [size]="18" />
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+
+  <section class="meaning" aria-labelledby="meaning-title">
+    <div class="meaning-head">
+      <app-logo class="meaning-mark" [size]="44" />
+      <h2 id="meaning-title" class="meaning-word">Selah</h2>
+      <p class="meaning-origin">Hebrew, from the Psalms · say-lah</p>
+    </div>
+
+    <div class="meaning-text">
+      <p class="meaning-lead">“Pause, and rest in God’s presence.”</p>
+      <p class="meaning-body">
+        In the Psalms, selah marks a stop in the song: a moment of stillness to breathe, to reflect,
+        and to let God speak.
+      </p>
+      <p class="meaning-body">
+        In Persian,
+        <span lang="fa" dir="rtl" class="meaning-farsi">سلاح</span>
+        (<i>selāh</i>) means <i>weapon</i>. And God’s word is ours:
+      </p>
+      <blockquote class="meaning-verse">
+        “the sword of the Spirit, which is the word of God.”
+        <cite>Ephesians 6:17</cite>
+      </blockquote>
+    </div>
+  </section>
+</div>
