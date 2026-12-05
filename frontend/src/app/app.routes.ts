@@ -17,11 +17,11 @@ import { Boards } from './boards/boards';
 import { BoardDetail } from './boards/board-detail';
 import { BibleBoards } from './boards/bible-boards';
 import { WorkspaceHome } from './workspace/workspace-home';
-import { ComingSoon, ComingSoonData } from './workspace/coming-soon';
 import { Layout, Workspace } from './layout/layout';
 import { WORKSPACES } from './layout/workspaces';
 import { LibraryHome } from './library/library-home';
 import { Plans } from './plans/plans';
+import { Search } from './search/search';
 import { Highlights } from './highlights/highlights';
 import { PlanDetail } from './plans/plan-detail';
 import { LibraryDiscover } from './library/library-discover';
@@ -33,14 +33,6 @@ import { LibraryBoards } from './library/library-boards';
 // opens. Pages without it (Shared Canvas, Search, Settings) keep the current one.
 const bible = { workspace: 'bible' as Workspace };
 const library = { workspace: 'library' as Workspace };
-
-function soon(workspace: Workspace | null, comingSoon: ComingSoonData) {
-  return {
-    component: ComingSoon,
-    canActivate: [authGuard],
-    data: workspace ? { workspace, comingSoon } : { comingSoon },
-  };
-}
 
 export const routes: Routes = [
   // Open the workspace used last, or let the user pick one. Visitors who are
@@ -114,13 +106,7 @@ export const routes: Routes = [
   // Your space: shared by both workspaces
   { path: 'boards', component: Boards, canActivate: [authGuard] },
   { path: 'boards/:id', component: BoardDetail, canActivate: [authGuard] },
-  {
-    path: 'search',
-    ...soon(null, {
-      title: 'Search',
-      description: 'Search everything at once: Bible notes, book notes, quotes and canvases.',
-    }),
-  },
+  { path: 'search', component: Search, canActivate: [authGuard] },
   { path: 'settings', component: Profile, canActivate: [authGuard] },
   { path: 'profile', redirectTo: 'settings' },
 
