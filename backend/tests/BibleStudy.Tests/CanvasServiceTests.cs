@@ -211,8 +211,8 @@ public class CanvasServiceTests
         Assert.Equal(boxes[1].Id.ToString(), arrows[0].Data.GetProperty("to").GetString());
         Assert.Equal("far till", arrows[0].Data.GetProperty("text").GetString());
         foreach (var a in boxes)
-        foreach (var b in boxes.Where(b => b != a))
-            Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
+            foreach (var b in boxes.Where(b => b != a))
+                Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
         _elements.Received(7).Add(Arg.Any<CanvasElement>());
     }
 
@@ -265,7 +265,7 @@ public class CanvasServiceTests
 
         var boxes = result.Where(e => e.Type == CanvasElementType.Rectangle).ToList();
         foreach (var a in boxes)
-        foreach (var b in boxes.Where(b => b != a))
-            Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
+            foreach (var b in boxes.Where(b => b != a))
+                Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
     }
 }

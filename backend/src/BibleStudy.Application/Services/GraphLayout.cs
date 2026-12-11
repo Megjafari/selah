@@ -23,13 +23,13 @@ public static class GraphLayout
         {
             var disp = new (double X, double Y)[count];
             for (var i = 0; i < count; i++)
-            for (var j = i + 1; j < count; j++)
-            {
-                var (dx, dy, d) = Delta(pos[i], pos[j]);
-                var push = k * k / d;
-                disp[i] = (disp[i].X + dx / d * push, disp[i].Y + dy / d * push);
-                disp[j] = (disp[j].X - dx / d * push, disp[j].Y - dy / d * push);
-            }
+                for (var j = i + 1; j < count; j++)
+                {
+                    var (dx, dy, d) = Delta(pos[i], pos[j]);
+                    var push = k * k / d;
+                    disp[i] = (disp[i].X + dx / d * push, disp[i].Y + dy / d * push);
+                    disp[j] = (disp[j].X - dx / d * push, disp[j].Y - dy / d * push);
+                }
             foreach (var (a, b) in edges)
             {
                 var (dx, dy, d) = Delta(pos[a], pos[b]);
