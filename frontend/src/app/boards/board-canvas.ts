@@ -25,6 +25,10 @@ import {
   DEFAULT_STYLE,
   DEFAULT_TEXT_WIDTH,
   ElementStyle,
+  arrowElement,
+  arrowEnds,
+  arrowPaths,
+  routeArrows,
   ElementType,
   newId,
   scaleStroke,
@@ -78,6 +82,7 @@ type Gesture =
   | { kind: 'pinch'; distance: number; mid: Point; viewStart: View }
   | { kind: 'create'; id: string; start: Point; before: Snapshot; moved: boolean }
   | { kind: 'stroke'; id: string; points: Point[]; z: number; before: Snapshot }
+  | { kind: 'arrow'; id: string; before: Snapshot; moved: boolean }
   | { kind: 'move'; start: Point; origins: Map<string, Point>; before: Snapshot; moved: boolean }
   | {
       kind: 'resize';
@@ -110,6 +115,7 @@ const TOOL_KEYS: Record<string, Tool> = {
   o: 'ellipse',
   d: 'diamond',
   p: 'draw',
+  a: 'arrow',
   t: 'text',
 };
 
@@ -230,6 +236,22 @@ export class BoardCanvas implements OnDestroy {
     const selected = this.selectedElements();
     if (selected.length > 0) return selected.some((e) => SHAPES.includes(e.type));
     return SHAPES.includes(this.tool() as ElementType);
+  });
+
+  // Arrows get thickness and line style, but no fill.
+  showLine = computed(() => {
+    const selected = this.selectedElements();
+    if (selected.length > 0) return selected.some((e) => e.type === 'arrow');
+    return this.tool() === 'arrow';
+  });
+
+  // An arrow's text is edited in a box around its middle.
+  editorRect = computed<Rect | null>(() => {
+    const el = this.editingElement();
+    if (!el || el.type !== 'arrow') return el;
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    return { x: cx - 100, y: cy - 30, width: 200, height: 60 };
   });
 
   canUndo = computed(() => (this.historyVersion(), this.history.canUndo));
@@ -365,6 +387,18 @@ export class BoardCanvas implements OnDestroy {
     return d;
   }
 
+  private arrows = new WeakMap<number[], { line: string; head: string }>();
+
+  arrowPaths(el: CanvasElement): { line: string; head: string } {
+    const points = el.data.points ?? [];
+    let paths = this.arrows.get(points);
+    if (!paths) {
+      paths = arrowPaths(el);
+      this.arrows.set(points, paths);
+    }
+    return paths;
+  }
+
   inset(el: CanvasElement): number {
     return el.data.strokeWidth / 2;
   }
@@ -384,6 +418,8 @@ export class BoardCanvas implements OnDestroy {
   // text and the sides change its width (its height follows the text);
   // top and bottom would only add empty space, so text has none there.
   handlesFor(el: CanvasElement): Handle[] {
+    // shortcut: an arrow has no end handles yet; redraw it to aim it elsewhere.
+    if (el.type === 'arrow') return [];
     return el.type === 'text' ? ['nw', 'ne', 'e', 'se', 'sw', 'w'] : HANDLES;
   }
 
@@ -460,8 +496,8 @@ export class BoardCanvas implements OnDestroy {
     this.commitEditing();
 
     if (this.pointers.size === 2) {
-      // A second finger means zooming, not drawing: drop the stroke.
-      if (this.gesture?.kind === 'stroke') this.elements.set(new Map(this.gesture.before));
+      // A second finger means zooming, not drawing: drop the stroke or arrow.
+      if (this.gesture?.kind === 'stroke' || this.gesture?.kind === 'arrow') this.setElements(new Map(this.gesture.before));
       const [a, b] = [...this.pointers.values()];
       this.gesture = {
         kind: 'pinch',
@@ -500,8 +536,23 @@ export class BoardCanvas implements OnDestroy {
       const before = this.elements();
       const z = topZ(before.values()) + 1;
       const el = strokeElement(newId(), [point], this.penStyleFull(), z);
-      this.elements.set(new Map(before).set(el.id, el));
+      this.setElements(new Map(before).set(el.id, el));
       this.gesture = { kind: 'stroke', id: el.id, points: [point], z, before };
+      return;
+    }
+    if (tool === 'arrow') {
+      event.preventDefault();
+      const before = this.elements();
+      const from = this.fastenableAt(point);
+      const el = arrowElement(
+        newId(),
+        point,
+        point,
+        { ...this.style(), text: '', from: from?.id },
+        topZ(before.values()) + 1,
+      );
+      this.setElements(new Map(before).set(el.id, el));
+      this.gesture = { kind: 'arrow', id: el.id, before, moved: false };
       return;
     }
     if (isDrawingTool(tool)) {
@@ -512,7 +563,7 @@ export class BoardCanvas implements OnDestroy {
         this.style(),
         topZ(before.values()) + 1,
       );
-      this.elements.set(new Map(before).set(el.id, el));
+      this.setElements(new Map(before).set(el.id, el));
       this.selection.set(new Set([el.id]));
       this.gesture = { kind: 'create', id: el.id, start: point, before, moved: false };
       return;
@@ -597,7 +648,22 @@ export class BoardCanvas implements OnDestroy {
           if (Math.hypot(point.x - last.x, point.y - last.y) >= minStep) g.points.push(point);
         }
         const el = strokeElement(g.id, g.points, this.penStyleFull(), g.z);
-        this.elements.set(new Map(this.elements()).set(g.id, el));
+        this.setElements(new Map(this.elements()).set(g.id, el));
+        return;
+      }
+      case 'arrow': {
+        const point = this.toWorld(event);
+        const el = this.elements().get(g.id);
+        if (!el) return;
+        const [start] = arrowEnds(el);
+        if (!g.moved && Math.hypot(point.x - start.x, point.y - start.y) * this.view().zoom < 4) {
+          return;
+        }
+        g.moved = true;
+        const over = this.fastenableAt(point);
+        const to = over && over.id !== el.data.from ? over.id : undefined;
+        const next = arrowElement(g.id, start, point, { ...el.data, to }, el.z);
+        this.setElements(new Map(this.elements()).set(g.id, next));
         return;
       }
       case 'move': {
@@ -611,7 +677,7 @@ export class BoardCanvas implements OnDestroy {
           const el = next.get(id);
           if (el) next.set(id, { ...el, x: round(origin.x + dx), y: round(origin.y + dy) });
         }
-        this.elements.set(next);
+        this.setElements(next);
         return;
       }
       case 'resize': {
@@ -656,6 +722,7 @@ export class BoardCanvas implements OnDestroy {
     if (g?.kind === 'drag' && g.moved) this.markDirty(g.noteId);
     if (g?.kind === 'create') this.finishCreate(g);
     if (g?.kind === 'stroke') this.recordChange(g.before);
+    if (g?.kind === 'arrow') this.finishArrow(g);
     if (g?.kind === 'resize' && g.moved && g.element.type === 'text') this.fitTextHeight(g.id);
     if ((g?.kind === 'move' || g?.kind === 'resize') && g.moved) this.recordChange(g.before);
     if (g?.kind === 'marquee') this.marquee.set(null);
@@ -910,7 +977,7 @@ export class BoardCanvas implements OnDestroy {
           : el.height;
       next.set(el.id, { ...el, height, data });
     }
-    this.elements.set(next);
+    this.setElements(next);
     this.recordChange(before);
   }
 
@@ -922,7 +989,7 @@ export class BoardCanvas implements OnDestroy {
     const start = where === 'front' ? topZ(others) + 1 : bottomZ(others) - selected.length;
     const next = new Map(before);
     selected.forEach((el, i) => next.set(el.id, { ...el, z: start + i }));
-    this.elements.set(next);
+    this.setElements(next);
     this.recordChange(before);
   }
 
@@ -937,7 +1004,7 @@ export class BoardCanvas implements OnDestroy {
     for (const id of this.selection()) next.delete(id);
     if (next.size === before.size) return;
     this.selection.set(new Set());
-    this.elements.set(next);
+    this.setElements(next);
     this.recordChange(before);
   }
 
@@ -986,7 +1053,7 @@ export class BoardCanvas implements OnDestroy {
     } else {
       next.set(id, { ...el, height: round(height!), data: { ...el.data, text } });
     }
-    this.elements.set(next);
+    this.setElements(next);
     if (!sameElements(before, next)) this.recordChange(before);
   }
 
@@ -1038,7 +1105,7 @@ export class BoardCanvas implements OnDestroy {
       style,
       topZ(before.values()) + 1,
     );
-    this.elements.set(new Map(before).set(el.id, el));
+    this.setElements(new Map(before).set(el.id, el));
     this.editBefore = before;
     this.startEditing(el.id);
   }
@@ -1058,12 +1125,29 @@ export class BoardCanvas implements OnDestroy {
     this.recordChange(g.before);
   }
 
+  // A click without dragging makes no arrow.
+  private finishArrow(g: Extract<Gesture, { kind: 'arrow' }>) {
+    this.tool.set('select');
+    if (!g.moved) {
+      this.setElements(g.before);
+      return;
+    }
+    this.selection.set(new Set([g.id]));
+    this.recordChange(g.before);
+  }
+
+  // The topmost element an arrow's end can be fastened to.
+  private fastenableAt(point: Point): CanvasElement | null {
+    const tolerance = HIT_PX / this.view().zoom;
+    return this.topmost((el) => el.type !== 'arrow' && containsPoint(el, point, tolerance));
+  }
+
   private insertCopies(source: CanvasElement[], offset: number) {
     const before = this.elements();
     const copies = cloneElements(source, { x: offset, y: offset }, topZ(before.values()));
     const next = new Map(before);
     for (const el of copies) next.set(el.id, el);
-    this.elements.set(next);
+    this.setElements(next);
     this.selection.set(new Set(copies.map((c) => c.id)));
     this.recordChange(before);
   }
@@ -1074,18 +1158,24 @@ export class BoardCanvas implements OnDestroy {
     for (const el of this.selectedElements()) {
       next.set(el.id, { ...el, x: round(el.x + dx), y: round(el.y + dy) });
     }
-    this.elements.set(next);
+    this.setElements(next);
     this.recordChange(before);
   }
 
   private updateElement(id: string, change: Partial<CanvasElement>) {
     const el = this.elements().get(id);
     if (!el) return;
-    this.elements.update((map) => new Map(map).set(id, { ...el, ...change }));
+    this.setElements(new Map(this.elements()).set(id, { ...el, ...change }));
+  }
+
+  // Every change to the drawings goes through here, so arrows follow what
+  // they are fastened to.
+  private setElements(next: Snapshot) {
+    this.elements.set(routeArrows(next) as Map<string, CanvasElement>);
   }
 
   private restore(snapshot: Snapshot) {
-    this.elements.set(new Map(snapshot));
+    this.setElements(new Map(snapshot));
     this.selection.update((s) => new Set([...s].filter((id) => snapshot.has(id))));
     this.historyVersion.update((v) => v + 1);
     this.scheduleElementSave();
@@ -1172,7 +1262,7 @@ export class BoardCanvas implements OnDestroy {
       next: (elements) => {
         const map = new Map(elements.map((el) => [el.id, withDefaults(el)]));
         this.savedElements = map;
-        this.elements.set(map);
+        this.setElements(map);
         this.elementsLoaded = true;
         this.elementsDone = true;
         this.showInitialView();
@@ -1332,7 +1422,7 @@ function writeView(boardId: number, view: View) {
 }
 
 function isDrawingTool(tool: Tool): boolean {
-  return tool === 'text' || tool === 'draw' || SHAPES.includes(tool as ElementType);
+  return tool === 'text' || tool === 'draw' || tool === 'arrow' || SHAPES.includes(tool as ElementType);
 }
 
 function sameElements(a: Snapshot, b: Snapshot): boolean {

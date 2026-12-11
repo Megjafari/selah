@@ -99,6 +99,19 @@
   line-height: 1.4;
 }
 
+/* An arrow's text sits on its middle, over the line. */
+.canvas-arrow-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 240px;
+  padding: 0 0.3rem;
+  text-align: center;
+  background: var(--color-surface);
+}
+
 /* Text inside a shape sits in the middle. */
 .canvas-el-label {
   position: absolute;

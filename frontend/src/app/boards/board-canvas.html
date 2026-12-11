@@ -67,6 +67,21 @@
                       [attr.stroke-width]="el.data.strokeWidth"
                     />
                   }
+                  @case ('arrow') {
+                    <path
+                      [attr.d]="arrowPaths(el).line"
+                      fill="none"
+                      [attr.stroke]="stroke(el)"
+                      [attr.stroke-width]="el.data.strokeWidth"
+                      [attr.stroke-dasharray]="dash(el)"
+                    />
+                    <path
+                      [attr.d]="arrowPaths(el).head"
+                      fill="none"
+                      [attr.stroke]="stroke(el)"
+                      [attr.stroke-width]="el.data.strokeWidth"
+                    />
+                  }
                   @case ('diamond') {
                     <polygon
                       [attr.points]="diamondPoints(el)"
@@ -82,7 +97,8 @@
             @if (el.data.text && editingId() !== el.id) {
               <div
                 class="canvas-el-text"
-                [class.canvas-el-label]="el.type !== 'text'"
+                [class.canvas-el-label]="el.type !== 'text' && el.type !== 'arrow'"
+                [class.canvas-arrow-label]="el.type === 'arrow'"
                 [style.font-size.px]="fontPx(el)"
                 [style.color]="stroke(el)"
                 [style.text-align]="align(el)"
@@ -166,9 +182,9 @@
           <div
             class="canvas-editor-frame"
             [class.canvas-editor-center]="el.type !== 'text'"
-            [style.transform]="'translate(' + el.x + 'px, ' + el.y + 'px)'"
-            [style.width.px]="el.width"
-            [style.height.px]="el.type === 'text' ? null : el.height"
+            [style.transform]="'translate(' + editorRect()!.x + 'px, ' + editorRect()!.y + 'px)'"
+            [style.width.px]="editorRect()!.width"
+            [style.height.px]="el.type === 'text' ? null : editorRect()!.height"
             (pointerdown)="$event.stopPropagation()"
             (dblclick)="$event.stopPropagation()"
           >
@@ -196,7 +212,7 @@
         class="absolute inset-0 flex items-center justify-center text-sm pointer-events-none text-center px-6"
         style="color: var(--color-muted)"
       >
-        Empty canvas. Pick a shape or text above, or double-click to write.
+        Empty canvas. Pick a shape, arrow or text above, or double-click to write.
       </p>
     }
   </div>
@@ -220,6 +236,7 @@
       <app-canvas-style-panel
         [value]="panelStyle()"
         [showFill]="showFill()"
+        [showLine]="showLine()"
         [pen]="penPanel()"
         [align]="panelAlign()"
         [hasSelection]="selectedElements().length > 0"

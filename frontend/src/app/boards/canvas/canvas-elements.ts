@@ -3,7 +3,7 @@
 // the note cards. Elements are immutable: every change makes a new object,
 // so undo, redo and "what changed since the last save" are cheap to work out.
 
-export type ElementType = 'text' | 'rectangle' | 'ellipse' | 'diamond' | 'draw';
+export type ElementType = 'text' | 'rectangle' | 'ellipse' | 'diamond' | 'draw' | 'arrow';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type FontSize = 'sm' | 'md' | 'lg' | 'xl';
 export type TextAlign = 'left' | 'center' | 'right';
@@ -29,8 +29,12 @@ export interface ElementData extends ElementStyle {
   // Exact text size after scaling a text box from a corner; otherwise the
   // size comes from fontSize.
   fontPx?: number;
-  // A pen stroke: x,y pairs relative to the element's corner.
+  // A pen stroke: x,y pairs relative to the element's corner. An arrow:
+  // its start and end, the same way.
   points?: number[];
+  // An arrow's ends can be fastened to other elements, by id.
+  from?: string;
+  to?: string;
 }
 
 export interface CanvasElement {
@@ -244,21 +248,30 @@ export function bottomZ(elements: Iterable<CanvasElement>): number {
 }
 
 // Copies with new ids, moved by `offset`, stacked above everything else.
+// A copied arrow stays fastened to copies made with it, and lets go of the rest.
 export function cloneElements(
   source: CanvasElement[],
   offset: Point,
   startZ: number,
 ): CanvasElement[] {
+  const ids = new Map(source.map((el) => [el.id, newId()]));
   return [...source]
     .sort((a, b) => a.z - b.z)
-    .map((el, i) => ({
-      ...el,
-      id: newId(),
-      x: el.x + offset.x,
-      y: el.y + offset.y,
-      z: startZ + i + 1,
-      data: { ...el.data },
-    }));
+    .map((el, i) => {
+      const data = { ...el.data };
+      if (el.type === 'arrow') {
+        data.from = data.from && ids.get(data.from);
+        data.to = data.to && ids.get(data.to);
+      }
+      return {
+        ...el,
+        id: ids.get(el.id)!,
+        x: el.x + offset.x,
+        y: el.y + offset.y,
+        z: startZ + i + 1,
+        data,
+      };
+    });
 }
 
 // What to send to the server so it matches `current`, given what it last
@@ -285,7 +298,7 @@ export function withDefaults(el: CanvasElement): CanvasElement {
 // for text, a filled shape or a shape with text, anywhere inside it. An
 // empty, unfilled shape lets clicks through to whatever is underneath.
 export function hitElement(el: CanvasElement, p: Point, tolerance: number): boolean {
-  if (el.type === 'draw') return onStroke(el, p, tolerance);
+  if (el.type === 'draw' || el.type === 'arrow') return onStroke(el, p, tolerance);
   if (el.type === 'text') return insideRect(el, p, tolerance);
   const solid = el.data.fill !== 'none' || el.data.text.trim() !== '';
   return edgeDistance(el, p) <= tolerance || (solid && isInside(el, p));
@@ -293,7 +306,7 @@ export function hitElement(el: CanvasElement, p: Point, tolerance: number): bool
 
 // Whether the point is inside the element's shape (or on its outline).
 export function containsPoint(el: CanvasElement, p: Point, tolerance = 0): boolean {
-  if (el.type === 'draw') return onStroke(el, p, tolerance);
+  if (el.type === 'draw' || el.type === 'arrow') return onStroke(el, p, tolerance);
   if (el.type === 'text' || el.type === 'rectangle') return insideRect(el, p, tolerance);
   return isInside(el, p) || edgeDistance(el, p) <= tolerance;
 }
@@ -463,6 +476,115 @@ export function simplify(points: Point[], tolerance: number): Point[] {
     }
   }
   return points.filter((_, i) => keep[i]);
+}
+
+// ---- Arrows ----
+
+// Space left between an arrow's end and the element it is fastened to.
+const ARROW_GAP = 6;
+
+// An arrow from `a` to `b` (world points), framed by its two ends.
+export function arrowElement(
+  id: string,
+  a: Point,
+  b: Point,
+  data: ElementData,
+  z: number,
+): CanvasElement {
+  const x = round1(Math.min(a.x, b.x));
+  const y = round1(Math.min(a.y, b.y));
+  return {
+    id,
+    type: 'arrow',
+    x,
+    y,
+    width: Math.max(1, round1(Math.abs(b.x - a.x))),
+    height: Math.max(1, round1(Math.abs(b.y - a.y))),
+    z,
+    data: { ...data, points: [round1(a.x - x), round1(a.y - y), round1(b.x - x), round1(b.y - y)] },
+  };
+}
+
+// The arrow's start and end in world coordinates.
+export function arrowEnds(el: CanvasElement): [Point, Point] {
+  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = el.data.points ?? [];
+  return [
+    { x: el.x + x0, y: el.y + y0 },
+    { x: el.x + x1, y: el.y + y1 },
+  ];
+}
+
+// Arrows fastened to elements follow them. Only arrows whose ends moved
+// are replaced; with none, the same map comes back.
+export function routeArrows(
+  elements: ReadonlyMap<string, CanvasElement>,
+): ReadonlyMap<string, CanvasElement> {
+  let next: Map<string, CanvasElement> | null = null;
+  for (const el of elements.values()) {
+    if (el.type !== 'arrow') continue;
+    const routed = routeArrow(el, elements);
+    if (routed !== el) (next ??= new Map(elements)).set(el.id, routed);
+  }
+  return next ?? elements;
+}
+
+function routeArrow(el: CanvasElement, elements: ReadonlyMap<string, CanvasElement>): CanvasElement {
+  const target = (id?: string) => {
+    const t = id ? elements.get(id) : undefined;
+    return t && t.type !== 'arrow' ? t : undefined;
+  };
+  const from = target(el.data.from);
+  const to = target(el.data.to);
+  if (!from && !to) return el;
+  const [a, b] = arrowEnds(el);
+  const start = from ? edgePoint(from, to ? centerOf(to) : b) : a;
+  const end = to ? edgePoint(to, from ? centerOf(from) : a) : b;
+  const next = arrowElement(el.id, start, end, el.data, el.z);
+  const same =
+    next.x === el.x &&
+    next.y === el.y &&
+    next.width === el.width &&
+    next.height === el.height &&
+    next.data.points!.every((n, i) => n === el.data.points?.[i]);
+  return same ? el : next;
+}
+
+function centerOf(r: Rect): Point {
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}
+
+// Where a line from the element's centre toward `toward` leaves its
+// outline, plus a small gap.
+function edgePoint(el: CanvasElement, toward: Point): Point {
+  const c = centerOf(el);
+  const dx = toward.x - c.x;
+  const dy = toward.y - c.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6) return c;
+  const hw = Math.max(el.width / 2, 0.5);
+  const hh = Math.max(el.height / 2, 0.5);
+  const t =
+    el.type === 'ellipse'
+      ? 1 / Math.sqrt((dx * dx) / (hw * hw) + (dy * dy) / (hh * hh))
+      : el.type === 'diamond'
+        ? 1 / (Math.abs(dx) / hw + Math.abs(dy) / hh)
+        : Math.min(hw / Math.abs(dx || 1e-9), hh / Math.abs(dy || 1e-9));
+  const gap = ARROW_GAP / length;
+  return { x: c.x + dx * (t + gap), y: c.y + dy * (t + gap) };
+}
+
+// The line and the head of an arrow, in its own coordinates. The head is
+// apart so it stays solid on a dashed line.
+export function arrowPaths(el: CanvasElement): { line: string; head: string } {
+  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = el.data.points ?? [];
+  const angle = Math.atan2(y1 - y0, x1 - x0);
+  const size = Math.min(8 + el.data.strokeWidth * 3, Math.hypot(x1 - x0, y1 - y0) / 2 + 4);
+  const wing = (turn: number) =>
+    `${round1(x1 - size * Math.cos(angle + turn))} ${round1(y1 - size * Math.sin(angle + turn))}`;
+  return {
+    line: `M${x0} ${y0}L${x1} ${y1}`,
+    head: `M${wing(0.45)}L${x1} ${y1}L${wing(-0.45)}`,
+  };
 }
 
 function round1(n: number): number {
