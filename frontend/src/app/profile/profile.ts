@@ -9,12 +9,13 @@ import { environment } from '../../environments/environment';
 import { Account, AccountApi } from './account-api';
 import { Theme, ThemePreference } from '../layout/theme';
 import { Confirm } from '../layout/confirm';
+import { ApiKeys } from './api-keys';
 
-type Section = 'appearance' | 'reading' | 'account' | 'danger';
+type Section = 'appearance' | 'reading' | 'account' | 'ai' | 'danger';
 
 @Component({
   selector: 'app-profile',
-  imports: [RouterLink, GoogleSignIn],
+  imports: [RouterLink, GoogleSignIn, ApiKeys],
   templateUrl: './profile.html',
   styleUrls: ['./profile.css', '../auth/auth-form.css'],
 })
@@ -50,6 +51,11 @@ export class Profile implements OnInit {
       id: 'account',
       label: 'Account',
       icon: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+    },
+    {
+      id: 'ai',
+      label: 'AI tools',
+      icon: 'M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 10v4M8 21l4-7 4 7M5 14h14',
     },
     {
       id: 'danger',

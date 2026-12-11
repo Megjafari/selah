@@ -271,6 +271,13 @@
         </section>
       }
 
+      @if (section() === 'ai') {
+        <section id="settings-ai" class="settings-section" aria-labelledby="ai-heading">
+          <h2 id="ai-heading" class="settings-heading">AI tools</h2>
+          <app-api-keys />
+        </section>
+      }
+
       @if (section() === 'danger') {
         <section id="settings-danger" class="settings-section" aria-labelledby="danger-heading">
           <h2 id="danger-heading" class="settings-heading">Delete account</h2>
