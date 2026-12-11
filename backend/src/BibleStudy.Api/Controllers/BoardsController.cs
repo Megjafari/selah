@@ -114,6 +114,12 @@ public class BoardsController : ControllerBase
             return NoContent();
         });
 
+    // Draws a graph (nodes and the edges between them) as boxes and fastened
+    // arrows, laid out by the server, next to what is already there.
+    [HttpPost("{id}/graph")]
+    public Task<ActionResult<IReadOnlyList<CanvasElementDto>>> DrawGraph(int id, DrawGraphDto dto)
+        => Handle<IReadOnlyList<CanvasElementDto>>(async () => Ok(await _canvas.DrawGraphAsync(id, dto)));
+
     private async Task<ActionResult<T>> Handle<T>(Func<Task<ActionResult<T>>> action)
     {
         try

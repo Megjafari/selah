@@ -18,3 +18,9 @@ public record CanvasElementDto(
 public record SaveCanvasElementsDto(
     IReadOnlyList<CanvasElementDto>? Upserts = null,
     IReadOnlyList<Guid>? Deletes = null);
+
+// A graph to draw on a canvas: things (people, places, ideas) and how they
+// relate. Positions are worked out by the server.
+public record GraphNodeDto(string Id, string Label);
+public record GraphEdgeDto(string From, string To, string? Label = null);
+public record DrawGraphDto(IReadOnlyList<GraphNodeDto>? Nodes, IReadOnlyList<GraphEdgeDto>? Edges = null);
