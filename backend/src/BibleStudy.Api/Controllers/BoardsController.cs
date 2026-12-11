@@ -4,6 +4,7 @@ using BibleStudy.Application.Interfaces;
 using BibleStudy.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BibleStudy.Api.Controllers;
 
@@ -117,6 +118,7 @@ public class BoardsController : ControllerBase
     // Draws a graph (nodes and the edges between them) as boxes and fastened
     // arrows, laid out by the server, next to what is already there.
     [HttpPost("{id}/graph")]
+    [EnableRateLimiting("canvas-graph")]
     public Task<ActionResult<IReadOnlyList<CanvasElementDto>>> DrawGraph(int id, DrawGraphDto dto)
         => Handle<IReadOnlyList<CanvasElementDto>>(async () => Ok(await _canvas.DrawGraphAsync(id, dto)));
 

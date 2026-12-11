@@ -18,6 +18,7 @@ public class AppDbContext : DbContext
     public DbSet<CanvasElement> CanvasElements => Set<CanvasElement>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Highlight> Highlights => Set<Highlight>();
     public DbSet<ChapterProgress> ChapterProgress => Set<ChapterProgress>();
     public DbSet<ReadingActivity> ReadingActivities => Set<ReadingActivity>();
@@ -65,6 +66,14 @@ public class AppDbContext : DbContext
             .WithOne(rt => rt.User)
             .HasForeignKey(rt => rt.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ApiKey>(key =>
+        {
+            key.HasOne(k => k.User).WithMany().HasForeignKey(k => k.UserId).OnDelete(DeleteBehavior.Cascade);
+            key.Property(k => k.Name).HasMaxLength(50);
+            key.Property(k => k.KeyHash).HasMaxLength(64);
+            key.HasIndex(k => k.KeyHash).IsUnique();
+        });
 
         modelBuilder.Entity<User>()
             .HasMany(u => u.Boards)

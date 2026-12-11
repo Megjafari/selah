@@ -8,6 +8,7 @@ using BibleStudy.Infrastructure.Library;
 using System.Text;
 using BibleStudy.Application.Auth;
 using BibleStudy.Infrastructure.Auth;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using BibleStudy.Api.Auth;
@@ -45,6 +46,7 @@ builder.Services.AddScoped<IHighlightRepository, HighlightRepository>();
 builder.Services.AddScoped<IReadingRepository, ReadingRepository>();
 builder.Services.AddScoped<IChapterProgressRepository, ChapterProgressRepository>();
 builder.Services.AddScoped<IReadingActivityRepository, ReadingActivityRepository>();
+builder.Services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
 
 // Services
 builder.Services.AddScoped<IPlanService, PlanService>();
@@ -55,6 +57,7 @@ builder.Services.AddScoped<ICanvasService, CanvasService>();
 builder.Services.AddScoped<IHighlightService, HighlightService>();
 builder.Services.AddScoped<IReadingService, ReadingService>();
 builder.Services.AddScoped<IReadingProgressService, ReadingProgressService>();
+builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
 
 // Add services to the container.
 // Enums (e.g. note kind) are sent as camelCase strings: "reflection", "quote".
@@ -79,7 +82,11 @@ var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()!;
 if (string.IsNullOrWhiteSpace(jwtSettings.Secret) || jwtSettings.Secret.Length < 32)
     throw new InvalidOperationException("Jwt:Secret must be set to a random string of at least 32 characters (env: Jwt__Secret).");
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+// Sign-in tokens from the app, or keys made for AI tools ("selah_…").
+builder.Services.AddAuthentication("JwtOrApiKey")
+    .AddPolicyScheme("JwtOrApiKey", null, options => options.ForwardDefaultSelector = context =>
+        ApiKeyAuthentication.HasKey(context.Request) ? ApiKeyAuthentication.Scheme : JwtBearerDefaults.AuthenticationScheme)
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthentication>(ApiKeyAuthentication.Scheme, null)
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -123,6 +130,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("bible", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         UserPartition(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    // Laying out a graph is heavy, and keys for AI tools may call it in a loop.
+    options.AddPolicy("canvas-graph", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        UserPartition(httpContext),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("library-search", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         UserPartition(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
@@ -155,6 +166,17 @@ if (app.Environment.IsDevelopment())
 app.UseForwardedHeaders();
 app.UseCors();
 app.UseAuthentication();
+// A key may only read and draw on canvases.
+app.Use(async (context, next) =>
+{
+    if (context.User.HasClaim(c => c.Type == ApiKeyAuthentication.KeyClaim)
+        && !ApiKeyAccess.Allows(context.Request.Method, context.Request.Path))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
 // After authentication so the "bible" policy can partition by user.
 app.UseRateLimiter();
 app.UseAuthorization();

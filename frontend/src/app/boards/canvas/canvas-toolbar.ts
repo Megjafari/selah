@@ -1,14 +1,7 @@
 import { Component, input, output } from '@angular/core';
 
 export type Tool =
-  | 'select'
-  | 'hand'
-  | 'rectangle'
-  | 'ellipse'
-  | 'diamond'
-  | 'arrow'
-  | 'draw'
-  | 'text';
+  'select' | 'hand' | 'rectangle' | 'ellipse' | 'diamond' | 'arrow' | 'draw' | 'text';
 
 interface ToolButton {
   tool: Tool;

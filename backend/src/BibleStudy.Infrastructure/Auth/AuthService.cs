@@ -23,6 +23,7 @@ public partial class AuthService : IAuthService, IAccountService
     private readonly JwtSettings _jwtSettings;
     private readonly ICurrentUser _currentUser;
     private readonly IGoogleTokenValidator _google;
+    private readonly IApiKeyRepository _apiKeys;
 
     public AuthService(
         IUserRepository userRepository,
@@ -30,8 +31,10 @@ public partial class AuthService : IAuthService, IAccountService
         IPasswordHasher passwordHasher,
         IOptions<JwtSettings> jwtSettings,
         ICurrentUser currentUser,
-        IGoogleTokenValidator google)
+        IGoogleTokenValidator google,
+        IApiKeyRepository apiKeys)
     {
+        _apiKeys = apiKeys;
         _google = google;
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -213,8 +216,10 @@ public partial class AuthService : IAuthService, IAccountService
         user.PasswordHash = _passwordHasher.Hash(dto.NewPassword);
         await _userRepository.UpdateAsync(user);
 
-        // A changed password signs out every other device.
+        // A changed password signs out every other device, and removes keys
+        // for AI tools, which someone with a stolen session could have made.
         await _refreshTokenRepository.RevokeAllForUserAsync(user.Id);
+        await _apiKeys.DeleteAllForUserAsync(user.Id);
         return await IssueTokensAsync(user);
     }
 

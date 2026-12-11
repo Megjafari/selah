@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\BibleStudy.Api\BibleStudy.Api.csproj" />
     <ProjectReference Include="..\..\src\BibleStudy.Application\BibleStudy.Application.csproj" />
     <ProjectReference Include="..\..\src\BibleStudy.Domain\BibleStudy.Domain.csproj" />
     <ProjectReference Include="..\..\src\BibleStudy.Infrastructure\BibleStudy.Infrastructure.csproj" />

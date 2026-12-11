@@ -497,7 +497,8 @@ export class BoardCanvas implements OnDestroy {
 
     if (this.pointers.size === 2) {
       // A second finger means zooming, not drawing: drop the stroke or arrow.
-      if (this.gesture?.kind === 'stroke' || this.gesture?.kind === 'arrow') this.setElements(new Map(this.gesture.before));
+      if (this.gesture?.kind === 'stroke' || this.gesture?.kind === 'arrow')
+        this.setElements(new Map(this.gesture.before));
       const [a, b] = [...this.pointers.values()];
       this.gesture = {
         kind: 'pinch',
@@ -1422,7 +1423,9 @@ function writeView(boardId: number, view: View) {
 }
 
 function isDrawingTool(tool: Tool): boolean {
-  return tool === 'text' || tool === 'draw' || tool === 'arrow' || SHAPES.includes(tool as ElementType);
+  return (
+    tool === 'text' || tool === 'draw' || tool === 'arrow' || SHAPES.includes(tool as ElementType)
+  );
 }
 
 function sameElements(a: Snapshot, b: Snapshot): boolean {

@@ -35,7 +35,7 @@ public class GoogleLoginTests
             AccessTokenExpiryMinutes = 15,
             RefreshTokenExpiryDays = 7
         });
-        _service = new AuthService(_users, _tokens, new PasswordHasher(), jwt, Substitute.For<ICurrentUser>(), _google);
+        _service = new AuthService(_users, _tokens, new PasswordHasher(), jwt, Substitute.For<ICurrentUser>(), _google, Substitute.For<IApiKeyRepository>());
     }
 
     private Task<AuthResponseDto> SignIn(GoogleIdentity? identity)
