@@ -11,4 +11,7 @@ public class ApiKey
     public string Name { get; set; } = string.Empty;
     public string KeyHash { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    // Updated at most once an hour, so a busy tool does not write on every call.
+    public DateTime? LastUsedAt { get; set; }
 }

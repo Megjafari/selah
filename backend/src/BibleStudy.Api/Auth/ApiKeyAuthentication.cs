@@ -36,9 +36,9 @@ public class ApiKeyAuthentication : AuthenticationHandler<AuthenticationSchemeOp
         if (!HasKey(Request))
             return AuthenticateResult.NoResult();
         var key = Request.Headers.Authorization.ToString()["Bearer ".Length..].Trim();
-        var stored = await _keys.GetByHashAsync(ApiKeyService.Hash(key));
+        var stored = await ApiKeyService.FindValidAsync(_keys, key, DateTime.UtcNow);
         if (stored is null)
-            return AuthenticateResult.Fail("Unknown key.");
+            return AuthenticateResult.Fail("Unknown or expired key.");
 
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, stored.UserId.ToString()), new Claim(KeyClaim, stored.Id.ToString())],

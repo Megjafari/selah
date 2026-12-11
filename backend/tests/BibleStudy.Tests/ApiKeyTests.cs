@@ -59,6 +59,59 @@ public class ApiKeyTests
     }
 
     [Theory]
+    [InlineData(null, 90)]
+    [InlineData(30, 30)]
+    [InlineData(365, 365)]
+    public async Task CreateAsync_SetsWhenTheKeyExpires(int? days, int expected)
+    {
+        var created = await _service.CreateAsync(new CreateApiKeyDto("tool", days));
+        Assert.Equal(expected, (created.ExpiresAt - created.CreatedAt).TotalDays, 0.001);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    [InlineData(3650)]
+    public async Task CreateAsync_RefusesOtherLifetimes(int days)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CreateAsync(new CreateApiKeyDto("tool", days)));
+    }
+
+    private static readonly DateTime Now = new(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+
+    private ApiKey Stored(DateTime expires, DateTime? lastUsed = null)
+    {
+        var key = new ApiKey { Id = 7, UserId = 1, ExpiresAt = expires, LastUsedAt = lastUsed };
+        _keys.GetByHashAsync(ApiKeyService.Hash("selah_abc")).Returns(key);
+        return key;
+    }
+
+    [Fact]
+    public async Task FindValidAsync_AcceptsALiveKey_AndNotesItsUse()
+    {
+        var key = Stored(Now.AddDays(1));
+        Assert.Same(key, await ApiKeyService.FindValidAsync(_keys, "selah_abc", Now));
+        await _keys.Received(1).MarkUsedAsync(7, Now);
+    }
+
+    [Fact]
+    public async Task FindValidAsync_NotesUseAtMostHourly()
+    {
+        Stored(Now.AddDays(1), lastUsed: Now.AddMinutes(-20));
+        Assert.NotNull(await ApiKeyService.FindValidAsync(_keys, "selah_abc", Now));
+        await _keys.DidNotReceive().MarkUsedAsync(Arg.Any<int>(), Arg.Any<DateTime>());
+    }
+
+    [Fact]
+    public async Task FindValidAsync_RefusesExpiredAndUnknownKeys()
+    {
+        Stored(Now);
+        Assert.Null(await ApiKeyService.FindValidAsync(_keys, "selah_abc", Now));
+        Assert.Null(await ApiKeyService.FindValidAsync(_keys, "selah_other", Now));
+        await _keys.DidNotReceive().MarkUsedAsync(Arg.Any<int>(), Arg.Any<DateTime>());
+    }
+
+    [Theory]
     [InlineData("GET", "/api/boards", true)]
     [InlineData("GET", "/api/notes", true)]
     [InlineData("GET", "/api/boards/3/elements", true)]

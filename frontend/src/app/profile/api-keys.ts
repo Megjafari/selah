@@ -8,6 +8,8 @@ export interface ApiKey {
   id: number;
   name: string;
   createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
 }
 
 // Keys for AI tools (such as Claude with Selah's MCP server). A key can read
@@ -55,7 +57,11 @@ export interface ApiKey {
               <div>
                 <p>{{ k.name }}</p>
                 <p class="text-xs" style="color: var(--color-muted)">
-                  Made {{ k.createdAt | date: 'mediumDate' }}
+                  {{ expired(k) ? 'Expired' : 'Expires' }} {{ k.expiresAt | date: 'mediumDate' }}
+                  ·
+                  {{
+                    k.lastUsedAt ? 'last used ' + (k.lastUsedAt | date: 'mediumDate') : 'never used'
+                  }}
                 </p>
               </div>
               <button
@@ -79,6 +85,17 @@ export interface ApiKey {
           [value]="name()"
           (input)="name.set($any($event.target).value)"
         />
+        <select
+          class="auth-input w-auto shrink-0"
+          aria-label="How long the key lasts"
+          (change)="days.set(+$any($event.target).value)"
+        >
+          @for (d of lifetimes; track d) {
+            <option [value]="d" [selected]="d === days()">
+              {{ d === 365 ? '1 year' : d + ' days' }}
+            </option>
+          }
+        </select>
         <button
           type="submit"
           class="settings-button shrink-0"
@@ -101,6 +118,8 @@ export class ApiKeys implements OnInit {
 
   keys = signal<ApiKey[]>([]);
   name = signal('');
+  readonly lifetimes = [30, 90, 365];
+  days = signal(90);
   busy = signal(false);
   error = signal('');
   created = signal<(ApiKey & { key: string }) | null>(null);
@@ -119,20 +138,26 @@ export class ApiKeys implements OnInit {
     if (!name || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.http.post<ApiKey & { key: string }>(this.base, { name }).subscribe({
-      next: (created) => {
-        const { key: _, ...listed } = created;
-        this.keys.update((keys) => [...keys, listed]);
-        this.created.set(created);
-        this.copied.set(false);
-        this.name.set('');
-        this.busy.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(typeof err.error === 'string' ? err.error : 'Could not make the key.');
-        this.busy.set(false);
-      },
-    });
+    this.http
+      .post<ApiKey & { key: string }>(this.base, { name, expiresInDays: this.days() })
+      .subscribe({
+        next: (created) => {
+          const { key: _, ...listed } = created;
+          this.keys.update((keys) => [...keys, { ...listed, lastUsedAt: null }]);
+          this.created.set(created);
+          this.copied.set(false);
+          this.name.set('');
+          this.busy.set(false);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.error.set(typeof err.error === 'string' ? err.error : 'Could not make the key.');
+          this.busy.set(false);
+        },
+      });
+  }
+
+  expired(key: ApiKey): boolean {
+    return new Date(key.expiresAt).getTime() <= Date.now();
   }
 
   async copy(key: string) {
