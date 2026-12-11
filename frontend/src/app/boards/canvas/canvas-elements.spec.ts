@@ -227,8 +227,20 @@ describe('pen strokes', () => {
     it('runs from edge to edge of the elements it is fastened to, and follows them', () => {
       const a = box('a', 0); // 0..100 x 0..50
       const b = box('b', 300); // 300..400 x 0..50
-      const arrow = arrowElement('x', { x: 0, y: 0 }, { x: 1, y: 1 }, { ...data, from: 'a', to: 'b' }, 2);
-      const routed = routeArrows(new Map([['a', a], ['b', b], ['x', arrow]]));
+      const arrow = arrowElement(
+        'x',
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+        { ...data, from: 'a', to: 'b' },
+        2,
+      );
+      const routed = routeArrows(
+        new Map([
+          ['a', a],
+          ['b', b],
+          ['x', arrow],
+        ]),
+      );
       expect(arrowEnds(routed.get('x')!)).toEqual([
         { x: 106, y: 25 },
         { x: 294, y: 25 },
@@ -253,7 +265,13 @@ describe('pen strokes', () => {
 
     it('stays fastened to copies made with it, and lets go of the rest', () => {
       const a = box('a', 0);
-      const arrow = arrowElement('x', { x: 0, y: 0 }, { x: 50, y: 50 }, { ...data, from: 'a', to: 'b' }, 2);
+      const arrow = arrowElement(
+        'x',
+        { x: 0, y: 0 },
+        { x: 50, y: 50 },
+        { ...data, from: 'a', to: 'b' },
+        2,
+      );
       const [copyA, copyArrow] = cloneElements([a, arrow], { x: 10, y: 10 }, 5);
       expect(copyArrow.data.from).toBe(copyA.id);
       expect(copyArrow.data.to).toBeUndefined();

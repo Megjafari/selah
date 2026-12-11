@@ -528,7 +528,10 @@ export function routeArrows(
   return next ?? elements;
 }
 
-function routeArrow(el: CanvasElement, elements: ReadonlyMap<string, CanvasElement>): CanvasElement {
+function routeArrow(
+  el: CanvasElement,
+  elements: ReadonlyMap<string, CanvasElement>,
+): CanvasElement {
   const target = (id?: string) => {
     const t = id ? elements.get(id) : undefined;
     return t && t.type !== 'arrow' ? t : undefined;
