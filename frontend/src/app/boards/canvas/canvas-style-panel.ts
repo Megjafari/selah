@@ -65,7 +65,7 @@ interface Width {
         </fieldset>
       }
 
-      @if (showFill() || pen()) {
+      @if (showFill() || showLine() || pen()) {
         <fieldset>
           <legend class="canvas-legend">Thickness</legend>
           <div class="canvas-segmented">
@@ -95,7 +95,7 @@ interface Width {
         </fieldset>
       }
 
-      @if (showFill()) {
+      @if (showFill() || showLine()) {
         <fieldset>
           <legend class="canvas-legend">Line style</legend>
           <div class="canvas-segmented">
@@ -221,6 +221,8 @@ export class CanvasStylePanel {
   // fontPx: a text size made by scaling a text box, which none of S/M/L/XL is.
   value = input.required<ElementStyle & { fontPx?: number }>();
   showFill = input(true);
+  // Thickness and line style without fill, for arrows.
+  showLine = input(false);
   // Only pen strokes: colour and the pen's thicknesses, no text options.
   pen = input(false);
   // How text lines up now (the default depends on text box or shape).

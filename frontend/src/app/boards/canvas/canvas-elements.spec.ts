@@ -1,6 +1,9 @@
 import {
   CanvasElement,
   DEFAULT_STYLE,
+  arrowElement,
+  arrowEnds,
+  routeArrows,
   cloneElements,
   createElement,
   diffElements,
@@ -215,5 +218,45 @@ describe('pen strokes', () => {
   it('draws a smooth path through the points', () => {
     expect(strokePath([0, 0, 10, 0, 20, 10, 30, 10])).toBe('M0 0Q10 0 15 5Q20 10 25 10L30 10');
     expect(strokePath([])).toBe('');
+  });
+
+  describe('arrows', () => {
+    const data = { ...DEFAULT_STYLE, text: '' };
+    const box = (id: string, x: number): CanvasElement => ({ ...el(id, x), y: 0 });
+
+    it('runs from edge to edge of the elements it is fastened to, and follows them', () => {
+      const a = box('a', 0); // 0..100 x 0..50
+      const b = box('b', 300); // 300..400 x 0..50
+      const arrow = arrowElement('x', { x: 0, y: 0 }, { x: 1, y: 1 }, { ...data, from: 'a', to: 'b' }, 2);
+      const routed = routeArrows(new Map([['a', a], ['b', b], ['x', arrow]]));
+      expect(arrowEnds(routed.get('x')!)).toEqual([
+        { x: 106, y: 25 },
+        { x: 294, y: 25 },
+      ]);
+
+      const moved = routeArrows(new Map(routed).set('b', { ...b, y: 200 }));
+      const [start, end] = arrowEnds(moved.get('x')!);
+      expect(end.y).toBeLessThan(200);
+      expect(start.y).toBeGreaterThan(25);
+    });
+
+    it('leaves the map alone when no arrow has to move', () => {
+      const arrow = arrowElement('x', { x: 0, y: 0 }, { x: 50, y: 50 }, data, 1);
+      const map = new Map([['x', arrow]]);
+      expect(routeArrows(map)).toBe(map);
+    });
+
+    it('keeps its last place when what it was fastened to is gone', () => {
+      const arrow = arrowElement('x', { x: 0, y: 0 }, { x: 50, y: 50 }, { ...data, to: 'gone' }, 1);
+      expect(routeArrows(new Map([['x', arrow]])).get('x')).toBe(arrow);
+    });
+
+    it('stays fastened to copies made with it, and lets go of the rest', () => {
+      const a = box('a', 0);
+      const arrow = arrowElement('x', { x: 0, y: 0 }, { x: 50, y: 50 }, { ...data, from: 'a', to: 'b' }, 2);
+      const [copyA, copyArrow] = cloneElements([a, arrow], { x: 10, y: 10 }, 5);
+      expect(copyArrow.data.from).toBe(copyA.id);
+      expect(copyArrow.data.to).toBeUndefined();
+    });
   });
 });
