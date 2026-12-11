@@ -6,7 +6,7 @@ using BibleStudy.Domain.Entities;
 
 namespace BibleStudy.Application.Services;
 
-// Free-form elements on a board's canvas: shapes and text for now.
+// Free-form elements on a board's canvas: shapes, text, pen strokes and arrows.
 public class CanvasService : ICanvasService
 {
     public const int MaxChangesPerSave = 500;
@@ -92,6 +92,129 @@ public class CanvasService : ICanvasService
         }
 
         await _elements.SaveChangesAsync();
+    }
+
+    public const int MaxLabelLength = 200;
+    private const double NodeHeight = 64;
+    // Space between the graph and what is already on the canvas, and
+    // between an arrow's end and its box.
+    private const double Margin = 200;
+    private const double ArrowGap = 6;
+
+    // Draws the graph as boxes joined by fastened arrows, to the right of
+    // what is already on the canvas.
+    public async Task<IReadOnlyList<CanvasElementDto>> DrawGraphAsync(int boardId, DrawGraphDto dto)
+    {
+        await EnsureOwnedBoardAsync(boardId);
+
+        var nodes = dto.Nodes ?? [];
+        var edges = dto.Edges ?? [];
+        if (nodes.Count == 0)
+            throw new ArgumentException("A graph needs at least one node.");
+        if (nodes.Count + edges.Count > MaxChangesPerSave)
+            throw new ArgumentException($"A graph can have at most {MaxChangesPerSave} nodes and edges together.");
+        var index = new Dictionary<string, int>();
+        foreach (var node in nodes)
+        {
+            if (string.IsNullOrWhiteSpace(node.Id) || !index.TryAdd(node.Id, index.Count))
+                throw new ArgumentException("Every node needs its own id.");
+            CheckLabel(node.Label, required: true);
+        }
+        foreach (var edge in edges)
+        {
+            if (!index.ContainsKey(edge.From ?? "") || !index.ContainsKey(edge.To ?? ""))
+                throw new ArgumentException("Every edge must join two of the graph's nodes.");
+            if (edge.From == edge.To)
+                throw new ArgumentException("An edge must join two different nodes.");
+            CheckLabel(edge.Label, required: false);
+        }
+
+        var sizes = nodes.Select(n => NodeSize(n.Label.Trim())).ToList();
+        var centres = GraphLayout.Place(
+            nodes.Count,
+            edges.Select(e => (index[e.From], index[e.To])).ToList(),
+            sizes.Max(s => s.Width) + 120);
+
+        var existing = await _elements.GetByBoardAsync(boardId);
+        var originX = existing.Count > 0 ? existing.Max(e => e.X + e.Width) + Margin : 0;
+        var originY = existing.Count > 0 ? existing.Min(e => e.Y) : 0;
+        var z = existing.Count > 0 ? existing.Max(e => e.Z) : 0;
+        var minX = centres.Select((c, i) => c.X - sizes[i].Width / 2).Min();
+        var minY = centres.Select((c, i) => c.Y - sizes[i].Height / 2).Min();
+
+        var boxes = nodes.Select((node, i) => new CanvasElementDto(
+            Guid.NewGuid(),
+            CanvasElementType.Rectangle,
+            Math.Round(originX + centres[i].X - sizes[i].Width / 2 - minX, 1),
+            Math.Round(originY + centres[i].Y - sizes[i].Height / 2 - minY, 1),
+            sizes[i].Width,
+            sizes[i].Height,
+            ++z,
+            JsonSerializer.SerializeToElement(new { text = node.Label.Trim() }, ElementJson))).ToList();
+
+        var arrows = edges.Select(edge =>
+        {
+            var from = boxes[index[edge.From]];
+            var to = boxes[index[edge.To]];
+            var start = EdgePoint(from, Centre(to));
+            var end = EdgePoint(to, Centre(from));
+            var x = Math.Round(Math.Min(start.X, end.X), 1);
+            var y = Math.Round(Math.Min(start.Y, end.Y), 1);
+            var data = new
+            {
+                text = edge.Label?.Trim() ?? "",
+                from = from.Id,
+                to = to.Id,
+                points = new[] { start.X - x, start.Y - y, end.X - x, end.Y - y }.Select(n => Math.Round(n, 1)),
+            };
+            return new CanvasElementDto(
+                Guid.NewGuid(),
+                CanvasElementType.Arrow,
+                x,
+                y,
+                Math.Max(1, Math.Round(Math.Abs(end.X - start.X), 1)),
+                Math.Max(1, Math.Round(Math.Abs(end.Y - start.Y), 1)),
+                ++z,
+                JsonSerializer.SerializeToElement(data, ElementJson));
+        }).ToList();
+
+        var created = boxes.Concat(arrows).ToList();
+        await SaveElementsAsync(boardId, new SaveCanvasElementsDto(created));
+        return created;
+    }
+
+    // Style the canvas uses for new elements; it fills in the rest itself.
+    private static readonly JsonSerializerOptions ElementJson = new(JsonSerializerDefaults.Web);
+
+    private static void CheckLabel(string? label, bool required)
+    {
+        if (required && string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Every node needs a label.");
+        if (label?.Length > MaxLabelLength)
+            throw new ArgumentException($"Labels can be at most {MaxLabelLength} characters.");
+    }
+
+    // Wide enough for a short label on one line; longer ones wrap.
+    private static (double Width, double Height) NodeSize(string label)
+    {
+        var width = Math.Clamp(label.Length * 10 + 48, 120, 280);
+        return (width, label.Length > 24 ? NodeHeight * 1.5 : NodeHeight);
+    }
+
+    private static (double X, double Y) Centre(CanvasElementDto e) => (e.X + e.Width / 2, e.Y + e.Height / 2);
+
+    // Where a line from the box's centre toward `toward` leaves the box, plus a gap.
+    private static (double X, double Y) EdgePoint(CanvasElementDto box, (double X, double Y) toward)
+    {
+        var (cx, cy) = Centre(box);
+        var dx = toward.X - cx;
+        var dy = toward.Y - cy;
+        var length = Math.Sqrt(dx * dx + dy * dy);
+        if (length < 1e-6)
+            return (cx, cy);
+        var t = Math.Min(box.Width / 2 / Math.Max(Math.Abs(dx), 1e-9), box.Height / 2 / Math.Max(Math.Abs(dy), 1e-9));
+        var gap = ArrowGap / length;
+        return (cx + dx * (t + gap), cy + dy * (t + gap));
     }
 
     private async Task EnsureOwnedBoardAsync(int boardId)

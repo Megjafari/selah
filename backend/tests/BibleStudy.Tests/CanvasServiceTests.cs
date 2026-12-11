@@ -191,4 +191,81 @@ public class CanvasServiceTests
         await _service.SaveElementsAsync(BoardId, new SaveCanvasElementsDto());
         await _elements.DidNotReceive().SaveChangesAsync();
     }
+
+    private static DrawGraphDto Family() => new(
+        [new("jakob", "Jakob"), new("josef", "Josef"), new("benjamin", "Benjamin"), new("rakel", "Rakel")],
+        [new("jakob", "josef", "far till"), new("jakob", "benjamin", "far till"), new("rakel", "josef", "mor till")]);
+
+    [Fact]
+    public async Task DrawGraphAsync_DrawsBoxesAndFastenedArrows_WithoutOverlap()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([]);
+
+        var result = await _service.DrawGraphAsync(BoardId, Family());
+
+        var boxes = result.Where(e => e.Type == CanvasElementType.Rectangle).ToList();
+        var arrows = result.Where(e => e.Type == CanvasElementType.Arrow).ToList();
+        Assert.Equal(["Jakob", "Josef", "Benjamin", "Rakel"], boxes.Select(b => b.Data.GetProperty("text").GetString()));
+        Assert.Equal(3, arrows.Count);
+        Assert.Equal(boxes[0].Id.ToString(), arrows[0].Data.GetProperty("from").GetString());
+        Assert.Equal(boxes[1].Id.ToString(), arrows[0].Data.GetProperty("to").GetString());
+        Assert.Equal("far till", arrows[0].Data.GetProperty("text").GetString());
+        foreach (var a in boxes)
+        foreach (var b in boxes.Where(b => b != a))
+            Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
+        _elements.Received(7).Add(Arg.Any<CanvasElement>());
+    }
+
+    [Fact]
+    public async Task DrawGraphAsync_PlacesTheGraphRightOfWhatIsThere()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([
+            new CanvasElement { Id = Guid.NewGuid(), BoardId = BoardId, X = 0, Y = 50, Width = 500, Height = 100, Z = 9, Data = "{}" },
+        ]);
+
+        var result = await _service.DrawGraphAsync(BoardId, Family());
+
+        Assert.Equal(700, result.Min(e => e.X), 0.5);
+        Assert.All(result, e => Assert.True(e.Y >= 50 && e.Z > 9));
+    }
+
+    [Theory]
+    [InlineData("[]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"label\":\"A\"},{\"id\":\"a\",\"label\":\"B\"}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"label\":\" \"}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"label\":\"A\"}]", "[{\"from\":\"a\",\"to\":\"b\"}]")]
+    [InlineData("[{\"id\":\"a\",\"label\":\"A\"}]", "[{\"from\":\"a\",\"to\":\"a\"}]")]
+    public async Task DrawGraphAsync_RefusesBadGraphs(string nodes, string edges)
+    {
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var dto = new DrawGraphDto(
+            JsonSerializer.Deserialize<List<GraphNodeDto>>(nodes, web),
+            JsonSerializer.Deserialize<List<GraphEdgeDto>>(edges, web));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.DrawGraphAsync(BoardId, dto));
+        await _elements.DidNotReceive().SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task DrawGraphAsync_Throws_ForSomeoneElsesBoard()
+    {
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.DrawGraphAsync(9, Family()));
+    }
+
+    [Fact]
+    public async Task DrawGraphAsync_KeepsBoxesApart_OnALargerMap()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([]);
+        var nodes = Enumerable.Range(0, 30).Select(i => new GraphNodeDto($"n{i}", $"Person with a longer name {i}")).ToList();
+        // Three families, each a parent with children, and a few marriages between them.
+        var edges = Enumerable.Range(1, 29).Where(i => i % 10 != 0).Select(i => new GraphEdgeDto($"n{i / 10 * 10}", $"n{i}"))
+            .Concat([new("n0", "n10"), new("n10", "n20"), new("n5", "n15")]).ToList();
+
+        var result = await _service.DrawGraphAsync(BoardId, new DrawGraphDto(nodes, edges));
+
+        var boxes = result.Where(e => e.Type == CanvasElementType.Rectangle).ToList();
+        foreach (var a in boxes)
+        foreach (var b in boxes.Where(b => b != a))
+            Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
+    }
 }
