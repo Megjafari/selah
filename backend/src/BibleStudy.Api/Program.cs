@@ -130,6 +130,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("bible", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         UserPartition(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
+    // Laying out a graph is heavy, and keys for AI tools may call it in a loop.
+    options.AddPolicy("canvas-graph", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        UserPartition(httpContext),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("library-search", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         UserPartition(httpContext),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));

@@ -47,8 +47,9 @@ public class ApiKeyAuthentication : AuthenticationHandler<AuthenticationSchemeOp
     }
 }
 
-// What a key may do: read, and draw on canvases. Nothing that deletes,
-// changes the account or makes keys, so a leaked key cannot do much harm.
+// What a key may do: read, and draw a graph on a canvas, which only adds.
+// Nothing that changes or deletes what is there, touches the account or
+// makes keys, so a leaked key cannot destroy anything.
 public static partial class ApiKeyAccess
 {
     public static bool Allows(string method, string path)
@@ -56,13 +57,9 @@ public static partial class ApiKeyAccess
         if (HttpMethods.IsGet(method))
             return !path.StartsWith("/api/apikeys", StringComparison.OrdinalIgnoreCase)
                 && !path.StartsWith("/api/account", StringComparison.OrdinalIgnoreCase);
-        return (HttpMethods.IsPost(method) && GraphPath().IsMatch(path))
-            || (HttpMethods.IsPut(method) && ElementsPath().IsMatch(path));
+        return HttpMethods.IsPost(method) && GraphPath().IsMatch(path);
     }
 
     [GeneratedRegex(@"^/api/boards/\d+/graph/?$", RegexOptions.IgnoreCase)]
     private static partial Regex GraphPath();
-
-    [GeneratedRegex(@"^/api/boards/\d+/elements/?$", RegexOptions.IgnoreCase)]
-    private static partial Regex ElementsPath();
 }

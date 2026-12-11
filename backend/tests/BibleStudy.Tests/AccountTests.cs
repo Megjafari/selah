@@ -13,6 +13,7 @@ public class AccountTests
 {
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _tokens = Substitute.For<IRefreshTokenRepository>();
+    private readonly IApiKeyRepository _apiKeys = Substitute.For<IApiKeyRepository>();
     private readonly IGoogleTokenValidator _google = Substitute.For<IGoogleTokenValidator>();
     private readonly PasswordHasher _hasher = new();
     private readonly AuthService _service;
@@ -31,7 +32,7 @@ public class AccountTests
             AccessTokenExpiryMinutes = 15,
             RefreshTokenExpiryDays = 7
         });
-        _service = new AuthService(_users, _tokens, _hasher, jwt, currentUser, _google);
+        _service = new AuthService(_users, _tokens, _hasher, jwt, currentUser, _google, _apiKeys);
     }
 
     private User Account(string? password = "old-password", string? google = null)
@@ -72,6 +73,7 @@ public class AccountTests
 
         Assert.True(_hasher.Verify("new-password", user.PasswordHash));
         await _tokens.Received(1).RevokeAllForUserAsync(Me);
+        await _apiKeys.Received(1).DeleteAllForUserAsync(Me);
         Assert.False(string.IsNullOrEmpty(tokens.RefreshToken));
     }
 

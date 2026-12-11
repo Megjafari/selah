@@ -16,4 +16,7 @@ public class ApiKeyRepository : GenericRepository<ApiKey>, IApiKeyRepository
 
     public async Task<IReadOnlyList<ApiKey>> GetByUserAsync(int userId)
         => await Context.ApiKeys.Where(k => k.UserId == userId).OrderBy(k => k.CreatedAt).ToListAsync();
+
+    public Task DeleteAllForUserAsync(int userId)
+        => Context.ApiKeys.Where(k => k.UserId == userId).ExecuteDeleteAsync();
 }

@@ -11,7 +11,7 @@ export interface ApiKey {
 }
 
 // Keys for AI tools (such as Claude with Selah's MCP server). A key can read
-// everything and draw on canvases, nothing more; it is shown once.
+// everything and add drawings to canvases, nothing more; it is shown once.
 @Component({
   selector: 'app-api-keys',
   imports: [DatePipe],
@@ -21,8 +21,9 @@ export interface ApiKey {
       <div>
         <p class="font-semibold">Keys for AI tools</p>
         <p class="text-sm" style="color: var(--color-muted)">
-          Let an AI tool such as Claude read your notes and boards and draw on your canvases. A key
-          cannot delete anything or change your account.
+          Let an AI tool such as Claude read your notes and boards and draw new maps on your
+          canvases. A key cannot change or delete anything, or touch your account. Changing your
+          password removes all keys.
         </p>
       </div>
 
