@@ -52,7 +52,7 @@ The app is a PWA and works on phones and computers, with a light and a dark them
 | [`backend/`](backend) | ASP.NET Core 10 API (Clean Architecture, EF Core, PostgreSQL, xUnit tests) |
 | [`frontend/`](frontend) | Angular 21 PWA with Tailwind |
 | [`mcp/`](mcp) | MCP server for AI tools (TypeScript), hosted or run locally |
-| [`docker-compose.yml`](docker-compose.yml) | Deploying on Coolify (Postgres + backend + frontend + MCP server) |
+| [`docker-compose.yml`](docker-compose.yml) | Everything in one go (Postgres + backend + frontend + MCP server), locally or on Coolify |
 
 ## Running locally
 
@@ -78,34 +78,50 @@ Migrations run automatically on startup.
 
 ## Deploying on Coolify
 
-1. **New Resource → Docker Compose**, point it at this repo, compose file `docker-compose.yml`.
-2. Set the variables from [`.env.example`](.env.example):
+Selah runs as three Coolify **Applications** from this repository, behind Cloudflare, plus a PostgreSQL database (for example a Coolify PostgreSQL resource).
 
-   | Variable | Description |
-   | --- | --- |
-   | `FRONTEND_URL` / `BACKEND_URL` | The public domains (CORS and the API address) |
-   | `POSTGRES_PASSWORD` | Password for the bundled Postgres container |
-   | `JWT_SECRET` | At least 32 random characters (`openssl rand -base64 48`). The app does not start without it |
-   | `BIBLE_API_KEY` | Key for scripture.api.bible |
-   | `GOOGLE_BOOKS_API_KEY` | Optional. Google Books API key (book search, descriptions, Discover, recommendations). Without it Open Library is used |
-   | `GOOGLE_CLIENT_ID` | Optional. OAuth client ID for Google sign-in, see below |
+For each: **New Resource → Public repository** → `https://github.com/Megjafari/selah`, branch `main`, build pack **Dockerfile**, and:
 
-3. Attach a domain to each service: `frontend` → port `8080`, `backend` → port `8080`, `mcp` → port `8080` (optional; only needed for AI tools).
-4. Health check: `GET <BACKEND_URL>/health` (and `GET <mcp domain>/health`).
+| Application | Base directory | Port | Domain (example) |
+| --- | --- | --- | --- |
+| `backend` | `/backend` | `8080` | `selah-api.example.com` |
+| `frontend` | `/frontend` | `8080` | `selah.example.com` |
+| `mcp` (optional, for AI tools) | `/mcp` | `8080` | `selah-mcp.example.com` |
+
+**Environment variables**
+
+| Application | Variable | Description |
+| --- | --- | --- |
+| `backend` | `ConnectionStrings__DefaultConnection` | `Host=…;Port=5432;Database=selah;Username=…;Password=…` |
+| | `Jwt__Secret` | At least 32 random characters (`openssl rand -base64 48`). The app does not start without it |
+| | `Cors__AllowedOrigins__0` | The frontend's address, e.g. `https://selah.example.com` |
+| | `BibleApi__ApiKey` | Key for scripture.api.bible |
+| | `GoogleBooks__ApiKey` | Optional. Book search, descriptions, Discover and recommendations; Open Library without it |
+| | `Google__ClientId` | Optional. Google sign-in, see below |
+| `frontend` (build variables) | `API_URL` | The backend's address, e.g. `https://selah-api.example.com` |
+| | `GOOGLE_CLIENT_ID` | Optional. The same client ID as the backend |
+| `mcp` | `SELAH_API_URL` | The backend's address, e.g. `https://selah-api.example.com` |
+
+**Domains and Cloudflare.** Add a DNS record in Cloudflare for each domain (proxied, pointing at the Coolify server). With Cloudflare's SSL mode *Flexible*, Cloudflare serves HTTPS to visitors and talks to Coolify over HTTP, so set each domain's protocol to **http** in Coolify: with **https** there, Coolify redirects to HTTPS, Cloudflare comes back over HTTP, and the domain loops. Visitors and AI tools still use `https://`. (Safer is SSL mode *Full (strict)* with Coolify's certificates on every domain, so traffic is encrypted all the way; change it for all three at once.)
+
+**Checks:** `GET https://<backend>/health` answers `Healthy`, and `GET https://<mcp>/health` answers `{"ok":true}`.
 
 Open Library and Wikipedia need no key.
 
-> `BACKEND_URL` is baked into the frontend at **build** time – if it changes, the frontend must be rebuilt (Redeploy).
-> Migrations run when the backend starts. Deploy the backend before the frontend when a change has a migration.
+> `API_URL` is baked into the frontend at **build** time – if it changes, the frontend must be rebuilt (Redeploy).
+> Migrations run when the backend starts. Deploy the backend before the frontend (and the MCP server) when a change has a migration.
+
+**Docker Compose instead.** [`docker-compose.yml`](docker-compose.yml) runs everything, Postgres included, as one Coolify resource or locally (`docker compose up`), with the variables from [`.env.example`](.env.example). Attach a domain to each service (all listen on `8080`).
 
 ## Connecting an AI tool
 
 1. In Selah, *Settings → AI tools* → make a key and copy it.
 2. In Claude Code:
    ```bash
-   claude mcp add --transport http selah https://<mcp domain>/mcp \
+   claude mcp add --scope user --transport http selah https://<mcp domain>/mcp \
      --header "Authorization: Bearer selah_…"
    ```
+3. `claude mcp list` should show `selah ✔ Connected`; the tools are there in the next session. When the key expires or you change your password, make a new one and run `claude mcp remove selah -s user` before adding it again.
 
 The MCP server keeps no keys; each request carries its own, and the backend checks it. claude.ai and Claude Desktop custom connectors need OAuth, which Selah does not offer yet; run the server locally there instead (see [`mcp/README.md`](mcp/README.md)).
 

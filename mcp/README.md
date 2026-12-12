@@ -15,14 +15,16 @@ anything, or touch your account.
 
 ## Hosted (recommended)
 
-Runs as the `mcp` service in `docker-compose.yml` (Coolify): give it a domain,
-e.g. `mcp.example.com`. It talks to the backend inside the Docker network and
-keeps no keys of its own; each caller sends their own.
+Runs on Coolify as an Application from this repository: build pack
+Dockerfile, base directory `/mcp`, port `8080`, and `SELAH_API_URL` set to the
+backend's address (see the main [README](../README.md#deploying-on-coolify)).
+With Docker Compose it is the `mcp` service. It keeps no keys of its own; each
+caller sends their own, and the backend checks it.
 
 1. In Selah, go to **Settings → AI tools** and make a key. Copy it.
 2. Add the server to your AI tool:
    ```sh
-   claude mcp add --transport http selah https://mcp.example.com/mcp \
+   claude mcp add --scope user --transport http selah https://mcp.example.com/mcp \
      --header "Authorization: Bearer selah_…"
    ```
 
