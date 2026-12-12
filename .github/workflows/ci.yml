@@ -34,6 +34,14 @@ jobs:
       node-version: "22"
       working-directory: frontend
 
+  mcp:
+    uses: Megjafari/platform-pipelines/.github/workflows/reusable-node-ci.yml@v1
+    permissions:
+      contents: read
+    with:
+      node-version: "22"
+      working-directory: mcp
+
   codeql:
     uses: Megjafari/platform-pipelines/.github/workflows/reusable-codeql.yml@v1
     permissions:
