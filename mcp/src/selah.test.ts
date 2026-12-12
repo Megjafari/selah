@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SelahError, describeCanvas, selah } from './selah.js';
+import { SelahError, selah } from './selah.js';
 
 test('sends the key and reads JSON', async () => {
   let seen: Request | undefined;
@@ -18,18 +18,12 @@ test('explains a refused or expired key', async () => {
   await assert.rejects(api.get('/api/boards'), (err) => err instanceof SelahError && /expired/.test(err.message));
 });
 
-test('describes the canvas by its text and arrows', () => {
-  const described = describeCanvas([
-    { id: 'a', type: 'rectangle', data: { text: 'Jakob' } },
-    { id: 'b', type: 'ellipse', data: { text: 'Josef ' } },
-    { id: 'c', type: 'arrow', data: { from: 'a', to: 'b', text: 'far till' } },
-    { id: 'd', type: 'arrow', data: { to: 'gone' } },
-    { id: 'e', type: 'draw', data: {} },
-  ]);
-  assert.deepEqual(described.shapes.map((s) => s.text), ['Jakob', 'Josef']);
-  assert.deepEqual(described.arrows, [
-    { from: 'Jakob', to: 'Josef', label: 'far till' },
-    { from: null, to: 'gone', label: '' },
-  ]);
-  assert.equal(described.penStrokes, 1);
+test('reads an empty answer, e.g. after a delete', async () => {
+  const api = selah('https://selah.test', 'selah_k', async () => new Response(null, { status: 204 }));
+  assert.equal(await api.delete('/api/notes/4'), undefined);
+});
+
+test('tells how to get a full-access key when a change is refused', async () => {
+  const api = selah('https://selah.test', 'selah_k', async () => new Response('', { status: 403 }));
+  await assert.rejects(api.put('/api/notes/4', {}), (err) => err instanceof SelahError && /Full access/.test(err.message));
 });

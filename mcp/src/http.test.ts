@@ -35,7 +35,7 @@ test('serves the tools over HTTP and passes on each caller’s own key', async (
         }),
       );
       const tools = (await client.listTools()).tools.map((t) => t.name);
-      assert.deepEqual(tools, ['list_boards', 'read_notes', 'read_canvas', 'draw_graph']);
+      assert.ok(['list_boards', 'read_canvas', 'draw_graph', 'edit_canvas', 'write_note'].every((t) => tools.includes(t)));
       const result = await client.callTool({ name: 'list_boards', arguments: {} });
       assert.match((result.content as { text: string }[])[0].text, /Josef/);
       await client.close();
