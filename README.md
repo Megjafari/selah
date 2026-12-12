@@ -42,7 +42,8 @@ A personal app for Bible study and reading. Read Scripture and keep track of you
 - A canvas of its own for every book of the Bible and every book in the library.
 
 **AI tools**
-- Ask an AI such as Claude to read your notes and draw a map on a canvas: *"Read my notes on the Joseph board and draw the people in Genesis 37–50 and how they are related."* Selah lays the map out beside what is already there.
+- Ask an AI such as Claude to read your notes and draw a map on a canvas: *"Read my notes on the Joseph board and draw the people in Genesis 37–50 and how they are related."* Selah lays the map out beside what is already there, as a family tree, a journey from left to right or a web of ideas, with a title, shapes and colours. The board opens on the new map.
+- With a full-access key the AI can also work for you: annotate and tidy a canvas, write notes and put them on boards, highlight verses, mark chapters read, make reading plans and add books to the library. *"Add the key verse under each person on the map, and move my notes beside the people they are about."*
 - Works through Selah's [MCP server](mcp), with a key you make under *Settings → AI tools*. A key can read and add drawings; a key made with *Full access* can also write, change and delete notes, boards, drawings, highlights, plans and books. No key can touch your account. Keys expire after 30, 90 or 365 days, show when they were last used, and are removed when you change your password.
 
 The app is a PWA and works on phones and computers, with a light and a dark theme.
@@ -115,7 +116,7 @@ Open Library and Wikipedia need no key.
 
 ## Connecting an AI tool
 
-1. In Selah, *Settings → AI tools* → make a key and copy it.
+1. In Selah, *Settings → AI tools* → make a key and copy it. Choose *Read and add* to let the AI only read and draw new maps, or *Full access* to let it also change and delete.
 2. In Claude Code:
    ```bash
    claude mcp add --scope user --transport http selah https://<mcp domain>/mcp \
