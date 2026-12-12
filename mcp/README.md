@@ -1,17 +1,41 @@
 # Selah MCP server
 
-Lets an AI tool such as Claude read your notes and boards in Selah and draw
-maps on a canvas: character maps, family trees, journeys, how ideas connect.
+Lets an AI tool such as Claude work in Selah for you: read your notes, boards,
+highlights, plans and library, draw maps on a canvas (character maps, family
+trees, journeys, how ideas connect), and, with a full-access key, write and
+tidy them up.
+
+Every key can use these:
 
 | Tool | What it does |
 | --- | --- |
 | `list_boards` | Your boards, with their ids |
-| `read_notes` | Notes on a board (`boardId`), or matching a search (`q`) |
-| `read_canvas` | The text in each shape on a canvas and the arrows between them |
-| `draw_graph` | Draws boxes and labelled arrows; Selah lays them out beside what is there |
+| `read_notes` | Notes, filtered by board, text, passage, kind, workspace or library book |
+| `read_canvas` | Every shape, text and arrow on a canvas with ids, places and colours, the note cards, and the area in use |
+| `draw_graph` | Draws a titled map of shapes and labelled arrows, as a tree, a flow or a web, with colours and dashed lines; Selah lays it out beside what is there and the board opens on it |
+| `read_passage` | The text of a Bible chapter or some of its verses (KJV or SKB) |
+| `read_highlights` | Marked verses and their colours |
+| `read_reading_progress` | How much of the Bible is read, and which chapters |
+| `read_plans` | Reading plans, templates, and one plan's readings |
+| `read_library` | The books on your shelves |
+| `search_books` | Finds books by title, author, publisher or ISBN |
 
-It uses a key that can only read and add drawings: it cannot change or delete
-anything, or touch your account.
+A key with **Full access** can also use these:
+
+| Tool | What it does |
+| --- | --- |
+| `write_note`, `delete_note` | Make, change or delete notes, and put them on boards |
+| `write_board`, `delete_board` | Make, rename or delete boards |
+| `edit_canvas` | Add text, shapes and arrows exactly where wanted, change or remove them |
+| `move_note_cards` | Move note cards on a canvas |
+| `write_highlight`, `delete_highlight` | Mark verses with a colour, or unmark them |
+| `set_chapter_read` | Mark a chapter read or unread |
+| `create_plan`, `set_reading_done`, `delete_plan` | Make plans (from a template or your own), tick off readings, delete plans |
+| `add_library_book`, `update_library_book`, `delete_library_book` | Add books, move them between shelves, rate them, remove them |
+
+You choose when you make the key in **Settings → AI tools**: *Read and add*
+(the default) cannot change or delete anything, so a leaked key cannot destroy
+anything. *Full access* can. No key can touch your account, sign-in or keys.
 
 ## Hosted (recommended)
 
