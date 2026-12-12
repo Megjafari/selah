@@ -301,9 +301,10 @@ export class BoardCanvas implements OnDestroy {
       });
     });
 
-    // Remember where the user was looking, once the board is shown.
+    // Remember where the user was looking, and which drawings they have seen.
     effect(() => {
       this.view();
+      this.elements();
       if (!this.viewReady) return;
       clearTimeout(this.viewSaveTimer);
       this.viewSaveTimer = setTimeout(() => this.saveView(), 300);
@@ -1066,13 +1067,14 @@ export class BoardCanvas implements OnDestroy {
     this.view.update((v) => zoomAround(v, center, v.zoom * factor));
   }
 
-  fit() {
+  // Everything on the board, or only `rects`.
+  fit(rects?: Rect[]) {
     const cards: Rect[] = [...this.positions().values()].map((p) => ({
       ...p,
       width: CARD_WIDTH,
       height: CARD_HEIGHT_GUESS,
     }));
-    const bounds = boundsOf([...cards, ...this.elements().values()]);
+    const bounds = boundsOf(rects ?? [...cards, ...this.elements().values()]);
     const rect = this.viewport().nativeElement.getBoundingClientRect();
     if (!bounds || rect.width === 0) {
       this.view.set({ x: 0, y: 0, zoom: 1 });
@@ -1214,7 +1216,8 @@ export class BoardCanvas implements OnDestroy {
 
   // ---- Persistence ----
 
-  // Once cards and drawings are in: back to where the user left this board,
+  // Once cards and drawings are in: to what was drawn since the user last
+  // looked (e.g. a map an AI drew), else back to where they left this board,
   // or, the first time, fit everything on screen.
   private showInitialView() {
     if (!this.layoutDone || !this.elementsDone || this.viewReady) return;
@@ -1222,7 +1225,12 @@ export class BoardCanvas implements OnDestroy {
     const saved = readView(boardId);
     setTimeout(() => {
       if (boardId !== this.boardId()) return; // the board changed meanwhile
-      if (saved) this.view.set(saved);
+      const fresh =
+        saved?.seenZ === undefined
+          ? []
+          : [...this.elements().values()].filter((el) => el.z > saved.seenZ!);
+      if (fresh.length > 0) this.fit(fresh);
+      else if (saved) this.view.set({ x: saved.x, y: saved.y, zoom: saved.zoom });
       else this.fit();
       this.viewBoardId = boardId;
       this.viewReady = true;
@@ -1232,7 +1240,7 @@ export class BoardCanvas implements OnDestroy {
   private saveView() {
     clearTimeout(this.viewSaveTimer);
     if (!this.viewReady || this.viewBoardId === null) return;
-    writeView(this.viewBoardId, untracked(this.view));
+    writeView(this.viewBoardId, untracked(this.view), topZ(untracked(this.elements).values()));
   }
 
   private loadLayout(boardId: number) {
@@ -1395,7 +1403,7 @@ export class BoardCanvas implements OnDestroy {
 
 const VIEW_KEY = (boardId: number) => `canvasView:${boardId}`;
 
-function readView(boardId: number): View | null {
+function readView(boardId: number): (View & { seenZ?: number }) | null {
   try {
     const raw = localStorage.getItem(VIEW_KEY(boardId));
     const v = raw ? JSON.parse(raw) : null;
@@ -1404,18 +1412,20 @@ function readView(boardId: number): View | null {
       [v.x, v.y, v.zoom].every((n) => typeof n === 'number' && Number.isFinite(n)) &&
       v.zoom >= MIN_ZOOM &&
       v.zoom <= MAX_ZOOM;
-    return valid ? { x: v.x, y: v.y, zoom: v.zoom } : null;
+    if (!valid) return null;
+    return { x: v.x, y: v.y, zoom: v.zoom, seenZ: Number.isFinite(v.seenZ) ? v.seenZ : undefined };
   } catch {
     return null;
   }
 }
 
-function writeView(boardId: number, view: View) {
+// seenZ: the highest drawing when the user last looked; anything above it is new.
+function writeView(boardId: number, view: View, seenZ: number) {
   try {
     const round2 = (n: number) => Math.round(n * 100) / 100;
     localStorage.setItem(
       VIEW_KEY(boardId),
-      JSON.stringify({ x: round2(view.x), y: round2(view.y), zoom: round2(view.zoom) }),
+      JSON.stringify({ x: round2(view.x), y: round2(view.y), zoom: round2(view.zoom), seenZ }),
     );
   } catch {
     // Remembering the view is a convenience only.
