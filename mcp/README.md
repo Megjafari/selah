@@ -45,7 +45,8 @@ backend's address (see the main [README](../README.md#deploying-on-coolify)).
 With Docker Compose it is the `mcp` service. It keeps no keys of its own; each
 caller sends their own, and the backend checks it.
 
-1. In Selah, go to **Settings → AI tools** and make a key. Copy it.
+1. In Selah, go to **Settings → AI tools** and make a key (*Read and add* or
+   *Full access*). Copy it.
 2. Add the server to your AI tool:
    ```sh
    claude mcp add --scope user --transport http selah https://mcp.example.com/mcp \
@@ -57,7 +58,8 @@ send a key yet; use the local setup below there.
 
 ## Local (stdio)
 
-1. In Selah, go to **Settings → AI tools** and make a key. Copy it.
+1. In Selah, go to **Settings → AI tools** and make a key (*Read and add* or
+   *Full access*). Copy it.
 2. Build the server:
    ```sh
    cd mcp && npm ci && npm run build
@@ -85,11 +87,14 @@ send a key yet; use the local setup below there.
    }
    ```
 
-Then ask, for example: *"Read my notes on the Joseph board and draw a map of
-the people in Genesis 37–50 and how they are related."*
+Then ask, for example: *"Read my notes on the Joseph board and draw a family
+tree of the people in Genesis 37–50."* With a full-access key: *"Add the key
+verse under each person on the map, and move my notes beside the people they
+are about."*
 
 Keys expire (30, 90 or 365 days) and are removed when you change your
-password; make a new one in Selah when that happens.
+password; make a new one in Selah when that happens. To swap the key in Claude
+Code, run `claude mcp remove selah -s user` and add the server again.
 
 ## Develop
 
