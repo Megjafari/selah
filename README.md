@@ -37,8 +37,13 @@ A personal app for Bible study and reading. Read Scripture and keep track of you
 **Notes and boards**
 - Notes and quotes, tied to a Bible verse, a book or on their own.
 - Boards as a list or a free canvas: lay out note cards, draw shapes and text, and draw with a pen in different colours and thicknesses.
+- Arrows that fasten to shapes and follow them when they move, with a label on the line: for character maps, family trees and how ideas connect.
 - Undo and redo, and everything is saved automatically.
 - A canvas of its own for every book of the Bible and every book in the library.
+
+**AI tools**
+- Ask an AI such as Claude to read your notes and draw a map on a canvas: *"Read my notes on the Joseph board and draw the people in Genesis 37–50 and how they are related."* Selah lays the map out beside what is already there.
+- Works through Selah's [MCP server](mcp), with a key you make under *Settings → AI tools*. A key can read and add drawings, nothing more: it cannot change or delete anything or touch your account. Keys expire after 30, 90 or 365 days, show when they were last used, and are removed when you change your password.
 
 The app is a PWA and works on phones and computers, with a light and a dark theme.
 
@@ -46,7 +51,8 @@ The app is a PWA and works on phones and computers, with a light and a dark them
 | --- | --- |
 | [`backend/`](backend) | ASP.NET Core 10 API (Clean Architecture, EF Core, PostgreSQL, xUnit tests) |
 | [`frontend/`](frontend) | Angular 21 PWA with Tailwind |
-| [`docker-compose.yml`](docker-compose.yml) | Deploying on Coolify (Postgres + backend + frontend) |
+| [`mcp/`](mcp) | MCP server for AI tools (TypeScript), hosted or run locally |
+| [`docker-compose.yml`](docker-compose.yml) | Deploying on Coolify (Postgres + backend + frontend + MCP server) |
 
 ## Running locally
 
@@ -63,6 +69,9 @@ dotnet run
 
 # Frontend (http://localhost:4200) – point src/environments/environment.development.ts at the backend
 cd frontend && npm ci && npm start
+
+# MCP server (optional, http://localhost:8080/mcp)
+cd mcp && npm ci && npm run build && SELAH_API_URL=http://localhost:5266 node dist/http.js
 ```
 
 Migrations run automatically on startup.
@@ -81,13 +90,24 @@ Migrations run automatically on startup.
    | `GOOGLE_BOOKS_API_KEY` | Optional. Google Books API key (book search, descriptions, Discover, recommendations). Without it Open Library is used |
    | `GOOGLE_CLIENT_ID` | Optional. OAuth client ID for Google sign-in, see below |
 
-3. Attach a domain to each service: `frontend` → port `8080`, `backend` → port `8080`.
-4. Health check: `GET <BACKEND_URL>/health`.
+3. Attach a domain to each service: `frontend` → port `8080`, `backend` → port `8080`, `mcp` → port `8080` (optional; only needed for AI tools).
+4. Health check: `GET <BACKEND_URL>/health` (and `GET <mcp domain>/health`).
 
 Open Library and Wikipedia need no key.
 
 > `BACKEND_URL` is baked into the frontend at **build** time – if it changes, the frontend must be rebuilt (Redeploy).
 > Migrations run when the backend starts. Deploy the backend before the frontend when a change has a migration.
+
+## Connecting an AI tool
+
+1. In Selah, *Settings → AI tools* → make a key and copy it.
+2. In Claude Code:
+   ```bash
+   claude mcp add --transport http selah https://<mcp domain>/mcp \
+     --header "Authorization: Bearer selah_…"
+   ```
+
+The MCP server keeps no keys; each request carries its own, and the backend checks it. claude.ai and Claude Desktop custom connectors need OAuth, which Selah does not offer yet; run the server locally there instead (see [`mcp/README.md`](mcp/README.md)).
 
 ## Google sign-in
 
