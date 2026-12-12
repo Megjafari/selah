@@ -32,6 +32,16 @@ public class ApiKeyTests
         Assert.Equal("Claude Desktop", created.Name);
         await _keys.Received(1).AddAsync(Arg.Is<ApiKey>(k =>
             k.UserId == 1 && k.KeyHash == ApiKeyService.Hash(created.Key) && !k.KeyHash.Contains(created.Key)));
+        Assert.False(created.FullAccess);
+    }
+
+    [Fact]
+    public async Task CreateAsync_MakesAFullAccessKey_WhenAsked()
+    {
+        var created = await _service.CreateAsync(new CreateApiKeyDto("Claude", FullAccess: true));
+
+        Assert.True(created.FullAccess);
+        await _keys.Received(1).AddAsync(Arg.Is<ApiKey>(k => k.FullAccess));
     }
 
     [Theory]
@@ -132,5 +142,23 @@ public class ApiKeyTests
     public void Access_LetsAKeyOnlyReadAndDraw(string method, string path, bool allowed)
     {
         Assert.Equal(allowed, ApiKeyAccess.Allows(method, path));
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/notes", true)]
+    [InlineData("POST", "/api/notes", true)]
+    [InlineData("PUT", "/api/boards/3/elements", true)]
+    [InlineData("DELETE", "/api/boards/3", true)]
+    [InlineData("PATCH", "/api/notes/4", false)]
+    [InlineData("GET", "/api/apikeys", false)]
+    [InlineData("POST", "/api/apikeys", false)]
+    [InlineData("DELETE", "/api/apikeys/1", false)]
+    [InlineData("DELETE", "/api/account", false)]
+    [InlineData("PUT", "/api/account/password", false)]
+    [InlineData("POST", "/api/auth/logout", false)]
+    [InlineData("DELETE", "/api/notes/../account", false)]
+    public void Access_LetsAFullAccessKeyChangeThingsButNotTheAccount(string method, string path, bool allowed)
+    {
+        Assert.Equal(allowed, ApiKeyAccess.Allows(method, path, fullAccess: true));
     }
 }

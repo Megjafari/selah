@@ -166,11 +166,14 @@ if (app.Environment.IsDevelopment())
 app.UseForwardedHeaders();
 app.UseCors();
 app.UseAuthentication();
-// A key may only read and draw on canvases.
+// What a key may do: see ApiKeyAccess.
 app.Use(async (context, next) =>
 {
     if (context.User.HasClaim(c => c.Type == ApiKeyAuthentication.KeyClaim)
-        && !ApiKeyAccess.Allows(context.Request.Method, context.Request.Path))
+        && !ApiKeyAccess.Allows(
+            context.Request.Method,
+            context.Request.Path,
+            context.User.HasClaim(c => c.Type == ApiKeyAuthentication.FullAccessClaim)))
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;

@@ -15,6 +15,8 @@ public class ApiKeyAuthentication : AuthenticationHandler<AuthenticationSchemeOp
     public const string Scheme = "ApiKey";
     // Marks a request signed in with a key, so ApiKeyAccess can limit it.
     public const string KeyClaim = "api_key";
+    // Present when the key may also change and delete (ApiKey.FullAccess).
+    public const string FullAccessClaim = "api_key_full";
 
     private readonly IApiKeyRepository _keys;
 
@@ -40,23 +42,32 @@ public class ApiKeyAuthentication : AuthenticationHandler<AuthenticationSchemeOp
         if (stored is null)
             return AuthenticateResult.Fail("Unknown or expired key.");
 
-        var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, stored.UserId.ToString()), new Claim(KeyClaim, stored.Id.ToString())],
-            Scheme);
+        List<Claim> claims = [new(ClaimTypes.NameIdentifier, stored.UserId.ToString()), new(KeyClaim, stored.Id.ToString())];
+        if (stored.FullAccess)
+            claims.Add(new(FullAccessClaim, "true"));
+        var identity = new ClaimsIdentity(claims, Scheme);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme));
     }
 }
 
-// What a key may do: read, and draw a graph on a canvas, which only adds.
-// Nothing that changes or deletes what is there, touches the account or
-// makes keys, so a leaked key cannot destroy anything.
+// What a key may do. Every key: read, and draw a graph on a canvas, which
+// only adds, so a leaked key cannot destroy anything. A full-access key: also
+// change and delete the user's notes, boards, drawings, highlights, plans and
+// library. No key touches the account, sign-in or keys.
 public static partial class ApiKeyAccess
 {
-    public static bool Allows(string method, string path)
+    public static bool Allows(string method, string path, bool fullAccess = false)
     {
+        // ".." could climb out of an allowed path (Kestrel resolves it first; this is a second guard).
+        if (path.Contains("..")
+            || path.StartsWith("/api/apikeys", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/account", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/auth", StringComparison.OrdinalIgnoreCase))
+            return false;
         if (HttpMethods.IsGet(method))
-            return !path.StartsWith("/api/apikeys", StringComparison.OrdinalIgnoreCase)
-                && !path.StartsWith("/api/account", StringComparison.OrdinalIgnoreCase);
+            return true;
+        if (fullAccess)
+            return HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsDelete(method);
         return HttpMethods.IsPost(method) && GraphPath().IsMatch(path);
     }
 
