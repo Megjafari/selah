@@ -52,6 +52,59 @@ public static class GraphLayout
         return pos;
     }
 
+    // Layers for a tree or a flow: each node one step past the furthest node
+    // pointing to it (edges that close a cycle are ignored), then ordered in
+    // its layer to sit near the nodes pointing to it. Slots are centred on 0.
+    public static (int Layer, double Slot)[] Layer(int count, IReadOnlyList<(int From, int To)> edges)
+    {
+        var outgoing = Enumerable.Range(0, count).Select(_ => new List<int>()).ToArray();
+        foreach (var (a, b) in edges)
+            outgoing[a].Add(b);
+
+        // Depth-first: an edge back to a node still being visited closes a cycle.
+        var state = new int[count]; // 0 new, 1 visiting, 2 done
+        var order = new List<int>();
+        var kept = new List<(int From, int To)>();
+        void Visit(int v)
+        {
+            state[v] = 1;
+            foreach (var w in outgoing[v])
+            {
+                if (state[w] == 1) continue;
+                kept.Add((v, w));
+                if (state[w] == 0) Visit(w);
+            }
+            state[v] = 2;
+            order.Add(v);
+        }
+        for (var v = 0; v < count; v++)
+            if (state[v] == 0) Visit(v);
+        order.Reverse();
+
+        var layer = new int[count];
+        var parents = Enumerable.Range(0, count).Select(_ => new List<int>()).ToArray();
+        foreach (var (a, b) in kept)
+            parents[b].Add(a);
+        foreach (var v in order)
+            foreach (var p in parents[v])
+                layer[v] = Math.Max(layer[v], layer[p] + 1);
+
+        // Two sweeps down: sort each layer by where its nodes' parents sit.
+        var slot = new double[count];
+        var layers = Enumerable.Range(0, count).GroupBy(v => layer[v]).OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
+        for (var sweep = 0; sweep < 2; sweep++)
+            foreach (var nodes in layers)
+            {
+                var sorted = nodes
+                    .OrderBy(v => parents[v].Count > 0 ? parents[v].Average(p => slot[p]) : slot[v])
+                    .ThenBy(v => v)
+                    .ToList();
+                for (var i = 0; i < sorted.Count; i++)
+                    slot[sorted[i]] = i - (sorted.Count - 1) / 2.0;
+            }
+        return Enumerable.Range(0, count).Select(v => (layer[v], slot[v])).ToArray();
+    }
+
     private static (double Dx, double Dy, double D) Delta((double X, double Y) a, (double X, double Y) b)
     {
         var dx = a.X - b.X;

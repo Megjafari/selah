@@ -235,6 +235,8 @@ public class CanvasServiceTests
     [InlineData("[{\"id\":\"a\",\"label\":\" \"}]", "[]")]
     [InlineData("[{\"id\":\"a\",\"label\":\"A\"}]", "[{\"from\":\"a\",\"to\":\"b\"}]")]
     [InlineData("[{\"id\":\"a\",\"label\":\"A\"}]", "[{\"from\":\"a\",\"to\":\"a\"}]")]
+    [InlineData("[{\"id\":\"a\",\"label\":\"A\",\"shape\":\"star\"}]", "[]")]
+    [InlineData("[{\"id\":\"a\",\"label\":\"A\",\"color\":\"pink\"}]", "[]")]
     public async Task DrawGraphAsync_RefusesBadGraphs(string nodes, string edges)
     {
         var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -267,5 +269,54 @@ public class CanvasServiceTests
         foreach (var a in boxes)
             foreach (var b in boxes.Where(b => b != a))
                 Assert.False(a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
+    }
+
+    [Fact]
+    public async Task DrawGraphAsync_Tree_PutsChildrenBelowParents_UnderATitle()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([]);
+        var dto = Family() with { Layout = "tree", Title = "Jakobs familj" };
+
+        var result = await _service.DrawGraphAsync(BoardId, dto);
+
+        var title = Assert.Single(result, e => e.Type == CanvasElementType.Text);
+        Assert.Equal("Jakobs familj", title.Data.GetProperty("text").GetString());
+        var box = result.Where(e => e.Type == CanvasElementType.Rectangle)
+            .ToDictionary(e => e.Data.GetProperty("text").GetString()!);
+        Assert.True(box["Josef"].Y > box["Jakob"].Y + box["Jakob"].Height);
+        Assert.Equal(box["Josef"].Y, box["Benjamin"].Y);
+        Assert.Equal(box["Jakob"].Y, box["Rakel"].Y);
+        Assert.All(box.Values, b => Assert.True(b.Y > title.Y + title.Height));
+    }
+
+    [Fact]
+    public async Task DrawGraphAsync_Flow_GoesLeftToRight_AndSurvivesCycles()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([]);
+        var dto = new DrawGraphDto(
+            [new("a", "Ur"), new("b", "Haran"), new("c", "Kanaan")],
+            [new("a", "b"), new("b", "c"), new("c", "a")],
+            Layout: "flow");
+
+        var result = await _service.DrawGraphAsync(BoardId, dto);
+
+        var boxes = result.Where(e => e.Type == CanvasElementType.Rectangle).ToList();
+        Assert.True(boxes[0].X < boxes[1].X && boxes[1].X < boxes[2].X);
+    }
+
+    [Fact]
+    public async Task DrawGraphAsync_UsesShapesColoursAndLineStyles()
+    {
+        _elements.GetByBoardAsync(BoardId).Returns([]);
+        var dto = new DrawGraphDto(
+            [new("a", "Jerusalem", "ellipse", "gold"), new("b", "Babel", "diamond")],
+            [new("a", "b", "bortförd till", "dashed")]);
+
+        var result = await _service.DrawGraphAsync(BoardId, dto);
+
+        var city = Assert.Single(result, e => e.Type == CanvasElementType.Ellipse);
+        Assert.Equal("gold", city.Data.GetProperty("fill").GetString());
+        Assert.Single(result, e => e.Type == CanvasElementType.Diamond);
+        Assert.Equal("dashed", Assert.Single(result, e => e.Type == CanvasElementType.Arrow).Data.GetProperty("strokeStyle").GetString());
     }
 }
