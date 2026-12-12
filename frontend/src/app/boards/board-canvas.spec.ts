@@ -69,6 +69,7 @@ describe('BoardCanvas', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     http.verify();
   });
 
@@ -618,7 +619,31 @@ describe('BoardCanvas', () => {
         x: 10,
         y: 20,
         zoom: 0.5,
+        seenZ: 0,
       });
+    });
+
+    it('opens on drawings made since the user last looked, e.g. by an AI', () => {
+      vi.useFakeTimers();
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        width: 800,
+        height: 600,
+      } as DOMRect);
+      localStorage.setItem('canvasView:3', JSON.stringify({ x: -120, y: 40, zoom: 2.5, seenZ: 1 }));
+      const box = (id: string, x: number, z: number): CanvasElement => ({
+        id,
+        type: 'rectangle',
+        x,
+        y: 0,
+        width: 100,
+        height: 50,
+        z,
+        data: { ...DEFAULT_STYLE, text: '' },
+      });
+      const fixture = create([], [], [box('old', 0, 1), box('new', 5000, 2)]);
+
+      vi.advanceTimersByTime(0);
+      expect(fixture.componentInstance.view()).toEqual({ x: -4650, y: 275, zoom: 1 });
     });
 
     it('ignores a saved view that makes no sense', () => {
