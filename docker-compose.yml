@@ -1,6 +1,6 @@
 # Selah – Coolify / local deployment.
 # Coolify: New Resource -> Docker Compose -> this repo. Set the variables from
-# .env.example, then attach a domain to each service (both listen on 8080).
+# .env.example, then attach a domain to each service (all listen on 8080).
 services:
   db:
     image: postgres:17-alpine
@@ -42,6 +42,20 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 3
+
+  # MCP server for AI tools (Claude Code etc.): give it a domain and connect
+  # to https://<domain>/mcp with a Selah key. It talks to the backend inside
+  # the network and keeps no secrets of its own.
+  mcp:
+    build:
+      context: ./mcp
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      SELAH_API_URL: http://backend:8080
+    expose:
+      - "8080"
 
   frontend:
     build:

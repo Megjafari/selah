@@ -13,7 +13,23 @@ maps on a canvas: character maps, family trees, journeys, how ideas connect.
 It uses a key that can only read and add drawings: it cannot change or delete
 anything, or touch your account.
 
-## Set up
+## Hosted (recommended)
+
+Runs as the `mcp` service in `docker-compose.yml` (Coolify): give it a domain,
+e.g. `mcp.example.com`. It talks to the backend inside the Docker network and
+keeps no keys of its own; each caller sends their own.
+
+1. In Selah, go to **Settings → AI tools** and make a key. Copy it.
+2. Add the server to your AI tool:
+   ```sh
+   claude mcp add --transport http selah https://mcp.example.com/mcp \
+     --header "Authorization: Bearer selah_…"
+   ```
+
+claude.ai and Claude Desktop custom connectors sign in with OAuth and cannot
+send a key yet; use the local setup below there.
+
+## Local (stdio)
 
 1. In Selah, go to **Settings → AI tools** and make a key. Copy it.
 2. Build the server:
@@ -52,5 +68,6 @@ password; make a new one in Selah when that happens.
 ## Develop
 
 ```sh
-npm test   # builds, then runs the tests
+npm test                                         # builds, then runs the tests
+SELAH_API_URL=http://localhost:5266 node dist/http.js   # the hosted server, on :8080
 ```
