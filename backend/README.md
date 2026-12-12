@@ -78,14 +78,22 @@ The solution follows Clean Architecture, with dependencies pointing in towards t
 ### Notes and boards
 - Notes and quotes in the Bible or the Library workspace, tied to a verse, a book or on
   their own.
-- Boards with note cards, and a canvas of shapes, text and pen strokes saved as elements.
+- Boards with note cards, and a canvas of shapes, text, pen strokes and arrows saved as
+  elements. Arrows can be fastened to two elements (`data.from` / `data.to`).
   Every Bible book and every library book has a canvas of its own.
+- **Graphs**: `POST boards/{id}/graph` takes nodes and edges (e.g. people and how they are
+  related) and draws them as boxes and fastened, labelled arrows, laid out by a small
+  force-directed layout beside what is already on the canvas. It only adds.
 
 ### Accounts
 - Sign up and sign in with a username and password (BCrypt), or with Google. Google ID
   tokens are checked for signature, issuer, expiry and audience.
 - Short-lived JWT access tokens and rotating refresh tokens.
 - Link or unlink Google, change the password, or delete the account.
+- **Keys for AI tools** (`Authorization: Bearer selah_…`), used by the [MCP server](../mcp).
+  Only a SHA-256 hash is stored; keys expire after 30, 90 or 365 days and record when they
+  were last used. A key may only read (except keys and the account) and draw graphs;
+  everything else is refused with 403. Changing the password removes all keys.
 
 ## Architecture
 
@@ -110,8 +118,8 @@ limited per IP address, and Scripture, search and lookups per user.
 
 ## API reference
 
-Every route is under `/api` and needs a signed-in user, except registration, sign-in and
-token refresh. `GET /health` reports whether the API is up.
+Every route is under `/api` and needs a signed-in user (or a key for AI tools, within
+what a key may do), except registration, sign-in and token refresh. `GET /health` reports whether the API is up.
 
 | Area | Routes | What for |
 | --- | --- | --- |
@@ -121,7 +129,8 @@ token refresh. `GET /health` reports whether the API is up.
 | `highlights`, `notes` | `GET` · `GET {id}` · `POST` · `PUT {id}` · `DELETE {id}` | Highlights, and notes and quotes. |
 | `readingprogress` | `GET` · `POST toggle` · `GET stats` · `GET full-stats` · `GET activity` · `POST mark-book` · `POST mark-already-read` · `POST unmark` | Reading history, the activity graph and progress. |
 | `plans`, `readings` | CRUD, `GET plans/templates`, `POST plans/from-template`, `GET plans/{id}/progress`, `PUT readings/{id}/toggle` | Reading plans and their readings. |
-| `boards` | CRUD, `GET bible/{book}`, note cards, `GET`/`PUT {id}/layout`, `GET`/`PUT {id}/elements` | Boards, their layout and their canvas. |
+| `boards` | CRUD, `GET bible/{book}`, note cards, `GET`/`PUT {id}/layout`, `GET`/`PUT {id}/elements`, `POST {id}/graph` | Boards, their layout, their canvas, and drawing a graph on it. |
+| `apikeys` | `GET` · `POST` · `DELETE {id}` | Keys for AI tools; only with a signed-in user, never with a key. |
 | `library` | `GET search` · CRUD on `books` · `PUT shelves/order` · `GET books/{id}/board` · `POST books/{id}/details` · `GET books/{id}/similar` · `GET books/{id}/cover-thumbnail` · `GET authors` | Search, your books, shelf order, recommendations, covers and authors. |
 | `library/discover` | `GET`/`PUT categories` · `GET {categoryId}` · `GET {categoryId}/all` | Discover and its "view all" pages. |
 

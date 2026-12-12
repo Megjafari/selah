@@ -89,8 +89,11 @@ On a computer the pages sit beside a sidebar; on a phone a floating dock takes i
 
 ### Notes and canvases
 - Notes and quotes, tied to a verse, a book or on their own.
-- Boards as a list or a free canvas: note cards, shapes, text and a pen. Undo and redo, and
-  everything saves on its own.
+- Boards as a list or a free canvas: note cards, shapes, text, a pen, and arrows that fasten
+  to shapes and follow them, with a label on the line. Undo and redo, and everything saves
+  on its own.
+- **Settings → AI tools**: make and remove keys that let an AI tool read your notes and draw
+  maps on your canvases (see [`mcp/`](../mcp)).
 
 ### Everywhere
 - Sign in with a username and password or with Google.
