@@ -21,6 +21,13 @@ public record SaveCanvasElementsDto(
 
 // A graph to draw on a canvas: things (people, places, ideas) and how they
 // relate. Positions are worked out by the server.
-public record GraphNodeDto(string Id, string Label);
-public record GraphEdgeDto(string From, string To, string? Label = null);
-public record DrawGraphDto(IReadOnlyList<GraphNodeDto>? Nodes, IReadOnlyList<GraphEdgeDto>? Edges = null);
+// Shape: rectangle, ellipse or diamond. Color: ink, brown, red, blue, green or gold.
+public record GraphNodeDto(string Id, string Label, string? Shape = null, string? Color = null);
+// Style: solid, dashed or dotted.
+public record GraphEdgeDto(string From, string To, string? Label = null, string? Style = null);
+// Layout: force (a web), tree (top to bottom) or flow (left to right).
+public record DrawGraphDto(
+    IReadOnlyList<GraphNodeDto>? Nodes,
+    IReadOnlyList<GraphEdgeDto>? Edges = null,
+    string? Layout = null,
+    string? Title = null);

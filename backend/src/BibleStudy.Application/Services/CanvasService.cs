@@ -100,25 +100,34 @@ public class CanvasService : ICanvasService
     // between an arrow's end and its box.
     private const double Margin = 200;
     private const double ArrowGap = 6;
+    private static readonly string[] Shapes = ["rectangle", "ellipse", "diamond"];
+    private static readonly string[] Colors = ["ink", "brown", "red", "blue", "green", "gold"];
+    private static readonly string[] LineStyles = ["solid", "dashed", "dotted"];
+    private static readonly string[] Layouts = ["force", "tree", "flow"];
 
-    // Draws the graph as boxes joined by fastened arrows, to the right of
-    // what is already on the canvas.
+    // Draws the graph as shapes joined by fastened arrows, under an optional
+    // title, to the right of what is already on the canvas.
     public async Task<IReadOnlyList<CanvasElementDto>> DrawGraphAsync(int boardId, DrawGraphDto dto)
     {
         await EnsureOwnedBoardAsync(boardId);
 
         var nodes = dto.Nodes ?? [];
         var edges = dto.Edges ?? [];
+        var title = dto.Title?.Trim() ?? "";
         if (nodes.Count == 0)
             throw new ArgumentException("A graph needs at least one node.");
-        if (nodes.Count + edges.Count > MaxChangesPerSave)
-            throw new ArgumentException($"A graph can have at most {MaxChangesPerSave} nodes and edges together.");
+        if (nodes.Count + edges.Count + 1 > MaxChangesPerSave)
+            throw new ArgumentException($"A graph can have at most {MaxChangesPerSave - 1} nodes and edges together.");
+        CheckOneOf(dto.Layout, Layouts, "layout");
+        CheckLabel(title, required: false);
         var index = new Dictionary<string, int>();
         foreach (var node in nodes)
         {
             if (string.IsNullOrWhiteSpace(node.Id) || !index.TryAdd(node.Id, index.Count))
                 throw new ArgumentException("Every node needs its own id.");
             CheckLabel(node.Label, required: true);
+            CheckOneOf(node.Shape, Shapes, "shape");
+            CheckOneOf(node.Color, Colors, "color");
         }
         foreach (var edge in edges)
         {
@@ -127,30 +136,57 @@ public class CanvasService : ICanvasService
             if (edge.From == edge.To)
                 throw new ArgumentException("An edge must join two different nodes.");
             CheckLabel(edge.Label, required: false);
+            CheckOneOf(edge.Style, LineStyles, "edge style");
         }
 
-        var sizes = nodes.Select(n => NodeSize(n.Label.Trim())).ToList();
-        var centres = GraphLayout.Place(
-            nodes.Count,
-            edges.Select(e => (index[e.From], index[e.To])).ToList(),
-            sizes.Max(s => s.Width) + 120);
+        var shapes = nodes.Select(n => n.Shape ?? "rectangle").ToList();
+        var sizes = nodes.Select((n, i) => NodeSize(n.Label.Trim(), shapes[i])).ToList();
+        var pairs = edges.Select(e => (index[e.From], index[e.To])).ToList();
+        var maxW = sizes.Max(s => s.Width);
+        var maxH = sizes.Max(s => s.Height);
+        var centres = dto.Layout switch
+        {
+            // Rows top to bottom; room between rows for arrow labels.
+            "tree" => GraphLayout.Layer(nodes.Count, pairs).Select(p => (p.Slot * (maxW + 60), p.Layer * (maxH + 110.0))).ToArray(),
+            // Columns left to right.
+            "flow" => GraphLayout.Layer(nodes.Count, pairs).Select(p => (p.Layer * (maxW + 160.0), p.Slot * (maxH + 60))).ToArray(),
+            _ => GraphLayout.Place(nodes.Count, pairs, maxW + 120),
+        };
 
         var existing = await _elements.GetByBoardAsync(boardId);
         var originX = existing.Count > 0 ? existing.Max(e => e.X + e.Width) + Margin : 0;
         var originY = existing.Count > 0 ? existing.Min(e => e.Y) : 0;
         var z = existing.Count > 0 ? existing.Max(e => e.Z) : 0;
-        var minX = centres.Select((c, i) => c.X - sizes[i].Width / 2).Min();
-        var minY = centres.Select((c, i) => c.Y - sizes[i].Height / 2).Min();
+        var minX = centres.Select((c, i) => c.Item1 - sizes[i].Width / 2).Min();
+        var minY = centres.Select((c, i) => c.Item2 - sizes[i].Height / 2).Min();
+        var graphWidth = centres.Select((c, i) => c.Item1 + sizes[i].Width / 2).Max() - minX;
+
+        var created = new List<CanvasElementDto>();
+        if (title.Length > 0)
+        {
+            // Title text is the canvas's xl size: 38px, lines 1.4 apart.
+            var width = Math.Max(graphWidth, Math.Min(title.Length * 21 + 8, 1200));
+            var lines = Math.Ceiling(title.Length * 21 / width);
+            var height = Math.Round(lines * 54, 1);
+            created.Add(new CanvasElementDto(
+                Guid.NewGuid(), CanvasElementType.Text, originX, originY, Math.Round(width, 1), height, ++z,
+                JsonSerializer.SerializeToElement(new { text = title, fontSize = "xl" }, ElementJson)));
+            originY += height + 40;
+        }
 
         var boxes = nodes.Select((node, i) => new CanvasElementDto(
             Guid.NewGuid(),
-            CanvasElementType.Rectangle,
-            Math.Round(originX + centres[i].X - sizes[i].Width / 2 - minX, 1),
-            Math.Round(originY + centres[i].Y - sizes[i].Height / 2 - minY, 1),
+            Enum.Parse<CanvasElementType>(shapes[i], ignoreCase: true),
+            Math.Round(originX + centres[i].Item1 - sizes[i].Width / 2 - minX, 1),
+            Math.Round(originY + centres[i].Item2 - sizes[i].Height / 2 - minY, 1),
             sizes[i].Width,
             sizes[i].Height,
             ++z,
-            JsonSerializer.SerializeToElement(new { text = node.Label.Trim() }, ElementJson))).ToList();
+            JsonSerializer.SerializeToElement(
+                node.Color is null
+                    ? new Dictionary<string, string> { ["text"] = node.Label.Trim() }
+                    : new Dictionary<string, string> { ["text"] = node.Label.Trim(), ["stroke"] = node.Color, ["fill"] = node.Color },
+                ElementJson))).ToList();
 
         var arrows = edges.Select(edge =>
         {
@@ -166,6 +202,7 @@ public class CanvasService : ICanvasService
                 from = from.Id,
                 to = to.Id,
                 points = new[] { start.X - x, start.Y - y, end.X - x, end.Y - y }.Select(n => Math.Round(n, 1)),
+                strokeStyle = edge.Style ?? "solid",
             };
             return new CanvasElementDto(
                 Guid.NewGuid(),
@@ -178,7 +215,8 @@ public class CanvasService : ICanvasService
                 JsonSerializer.SerializeToElement(data, ElementJson));
         }).ToList();
 
-        var created = boxes.Concat(arrows).ToList();
+        created.AddRange(boxes);
+        created.AddRange(arrows);
         await SaveElementsAsync(boardId, new SaveCanvasElementsDto(created));
         return created;
     }
@@ -194,16 +232,28 @@ public class CanvasService : ICanvasService
             throw new ArgumentException($"Labels can be at most {MaxLabelLength} characters.");
     }
 
-    // Wide enough for a short label on one line; longer ones wrap.
-    private static (double Width, double Height) NodeSize(string label)
+    private static void CheckOneOf(string? value, string[] allowed, string what)
     {
-        var width = Math.Clamp(label.Length * 10 + 48, 120, 280);
-        return (width, label.Length > 24 ? NodeHeight * 1.5 : NodeHeight);
+        if (value is not null && !allowed.Contains(value))
+            throw new ArgumentException($"Unknown {what} '{value}': use {string.Join(", ", allowed)}.");
+    }
+
+    // Wide enough for a short line; longer lines wrap, and a label can have
+    // several lines (a name, then a verse). Ellipses and diamonds need more
+    // room around the same text.
+    private static (double Width, double Height) NodeSize(string label, string shape)
+    {
+        var lines = label.Split('\n');
+        var width = Math.Clamp(lines.Max(l => l.Trim().Length) * 10 + 48, 120, 280);
+        var rows = lines.Sum(l => Math.Max(1, Math.Ceiling(l.Trim().Length * 10.0 / (width - 48))));
+        var height = Math.Max(NodeHeight, rows * 26 + 32);
+        var grow = shape switch { "ellipse" => 1.3, "diamond" => 1.6, _ => 1.0 };
+        return (Math.Round(width * grow), Math.Round(height * grow));
     }
 
     private static (double X, double Y) Centre(CanvasElementDto e) => (e.X + e.Width / 2, e.Y + e.Height / 2);
 
-    // Where a line from the box's centre toward `toward` leaves the box, plus a gap.
+    // Where a line from the shape's centre toward `toward` leaves its outline, plus a gap.
     private static (double X, double Y) EdgePoint(CanvasElementDto box, (double X, double Y) toward)
     {
         var (cx, cy) = Centre(box);
@@ -212,7 +262,13 @@ public class CanvasService : ICanvasService
         var length = Math.Sqrt(dx * dx + dy * dy);
         if (length < 1e-6)
             return (cx, cy);
-        var t = Math.Min(box.Width / 2 / Math.Max(Math.Abs(dx), 1e-9), box.Height / 2 / Math.Max(Math.Abs(dy), 1e-9));
+        var (rx, ry) = (box.Width / 2, box.Height / 2);
+        var t = box.Type switch
+        {
+            CanvasElementType.Ellipse => 1 / Math.Sqrt(dx * dx / (rx * rx) + dy * dy / (ry * ry)),
+            CanvasElementType.Diamond => 1 / (Math.Abs(dx) / rx + Math.Abs(dy) / ry),
+            _ => Math.Min(rx / Math.Max(Math.Abs(dx), 1e-9), ry / Math.Max(Math.Abs(dy), 1e-9)),
+        };
         var gap = ArrowGap / length;
         return (cx + dx * (t + gap), cy + dy * (t + gap));
     }
