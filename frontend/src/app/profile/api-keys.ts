@@ -10,10 +10,12 @@ export interface ApiKey {
   createdAt: string;
   expiresAt: string;
   lastUsedAt: string | null;
+  fullAccess: boolean;
 }
 
 // Keys for AI tools (such as Claude with Selah's MCP server). A key can read
-// everything and add drawings to canvases, nothing more; it is shown once.
+// everything and add drawings to canvases; a full-access key can also change
+// and delete. Never the account or keys. A key is shown once.
 @Component({
   selector: 'app-api-keys',
   imports: [DatePipe],
@@ -24,8 +26,9 @@ export interface ApiKey {
         <p class="font-semibold">Keys for AI tools</p>
         <p class="text-sm" style="color: var(--color-muted)">
           Let an AI tool such as Claude read your notes and boards and draw new maps on your
-          canvases. A key cannot change or delete anything, or touch your account. Changing your
-          password removes all keys.
+          canvases. With full access it can also write, change and delete notes, boards, drawings,
+          highlights and plans. No key can touch your account. Changing your password removes all
+          keys.
         </p>
       </div>
 
@@ -55,7 +58,12 @@ export interface ApiKey {
           @for (k of keys(); track k.id) {
             <li class="flex items-center justify-between gap-4">
               <div>
-                <p>{{ k.name }}</p>
+                <p>
+                  {{ k.name }}
+                  <span class="text-xs" style="color: var(--color-muted)">
+                    · {{ k.fullAccess ? 'full access' : 'read and add' }}
+                  </span>
+                </p>
                 <p class="text-xs" style="color: var(--color-muted)">
                   {{ expired(k) ? 'Expired' : 'Expires' }} {{ k.expiresAt | date: 'mediumDate' }}
                   ·
@@ -76,7 +84,7 @@ export interface ApiKey {
         </ul>
       }
 
-      <form class="flex gap-2" novalidate (submit)="create($event)">
+      <form class="flex flex-wrap gap-2" novalidate (submit)="create($event)">
         <input
           class="auth-input"
           placeholder="Name, e.g. Claude Desktop"
@@ -95,6 +103,14 @@ export interface ApiKey {
               {{ d === 365 ? '1 year' : d + ' days' }}
             </option>
           }
+        </select>
+        <select
+          class="auth-input w-auto shrink-0"
+          aria-label="What the key may do"
+          (change)="fullAccess.set($any($event.target).value === 'full')"
+        >
+          <option value="add" [selected]="!fullAccess()">Read and add</option>
+          <option value="full" [selected]="fullAccess()">Full access</option>
         </select>
         <button
           type="submit"
@@ -120,6 +136,7 @@ export class ApiKeys implements OnInit {
   name = signal('');
   readonly lifetimes = [30, 90, 365];
   days = signal(90);
+  fullAccess = signal(false);
   busy = signal(false);
   error = signal('');
   created = signal<(ApiKey & { key: string }) | null>(null);
@@ -139,7 +156,11 @@ export class ApiKeys implements OnInit {
     this.busy.set(true);
     this.error.set('');
     this.http
-      .post<ApiKey & { key: string }>(this.base, { name, expiresInDays: this.days() })
+      .post<ApiKey & { key: string }>(this.base, {
+        name,
+        expiresInDays: this.days(),
+        fullAccess: this.fullAccess(),
+      })
       .subscribe({
         next: (created) => {
           const { key: _, ...listed } = created;

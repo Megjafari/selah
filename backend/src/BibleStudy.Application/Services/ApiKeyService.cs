@@ -55,8 +55,9 @@ public class ApiKeyService : IApiKeyService
             KeyHash = Hash(key),
             CreatedAt = now,
             ExpiresAt = now.AddDays(days),
+            FullAccess = dto.FullAccess,
         });
-        return new CreatedApiKeyDto(apiKey.Id, apiKey.Name, apiKey.CreatedAt, apiKey.ExpiresAt, key);
+        return new CreatedApiKeyDto(apiKey.Id, apiKey.Name, apiKey.CreatedAt, apiKey.ExpiresAt, apiKey.FullAccess, key);
     }
 
     public async Task DeleteAsync(int id)
@@ -78,5 +79,5 @@ public class ApiKeyService : IApiKeyService
         return stored;
     }
 
-    private static ApiKeyDto ToDto(ApiKey k) => new(k.Id, k.Name, k.CreatedAt, k.ExpiresAt, k.LastUsedAt);
+    private static ApiKeyDto ToDto(ApiKey k) => new(k.Id, k.Name, k.CreatedAt, k.ExpiresAt, k.LastUsedAt, k.FullAccess);
 }

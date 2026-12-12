@@ -43,7 +43,7 @@ A personal app for Bible study and reading. Read Scripture and keep track of you
 
 **AI tools**
 - Ask an AI such as Claude to read your notes and draw a map on a canvas: *"Read my notes on the Joseph board and draw the people in Genesis 37–50 and how they are related."* Selah lays the map out beside what is already there.
-- Works through Selah's [MCP server](mcp), with a key you make under *Settings → AI tools*. A key can read and add drawings, nothing more: it cannot change or delete anything or touch your account. Keys expire after 30, 90 or 365 days, show when they were last used, and are removed when you change your password.
+- Works through Selah's [MCP server](mcp), with a key you make under *Settings → AI tools*. A key can read and add drawings; a key made with *Full access* can also write, change and delete notes, boards, drawings, highlights, plans and books. No key can touch your account. Keys expire after 30, 90 or 365 days, show when they were last used, and are removed when you change your password.
 
 The app is a PWA and works on phones and computers, with a light and a dark theme.
 
